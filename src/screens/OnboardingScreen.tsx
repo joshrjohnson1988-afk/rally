@@ -6,6 +6,7 @@ import { ftInToCm, lbToKg, mlToOz, ozToMl, roundTo } from '../domain/units.ts'
 import type { SetupFile, SetupGoal } from '../import/setup.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { todayIso } from '../domain/dates.ts'
+import { isStandaloneDisplay } from '../import/url.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
 
@@ -36,6 +37,9 @@ export function OnboardingScreen() {
   const [protein, setProtein] = useState('')
   const [water, setWater] = useState('')
   const [error, setError] = useState('')
+  const [setupCode, setSetupCode] = useState('')
+  const [clipboardError, setClipboardError] = useState('')
+  const standalone = isStandaloneDisplay()
 
   const suggestion = useMemo(() => {
     if (!sex || !activity) return null
@@ -159,6 +163,24 @@ export function OnboardingScreen() {
         <section>
           <h1>Who is this for?</h1>
           <p className="lede">A private log on this phone. No account. Your goals, not a template.</p>
+          <section className="card">
+            <h2>Paste setup code</h2>
+            <p className="muted">The installed app keeps its own data, separate from Safari. Paste the code after #import=, or the whole link. You'll confirm before anything is saved.</p>
+            <textarea
+              data-testid="setup-code"
+              value={setupCode}
+              placeholder="z.… or https://…/#import=…"
+              onChange={(event) => setSetupCode(event.target.value)}
+            />
+            {rally.setupError ? <p className="error" role="alert">{rally.setupError}</p> : null}
+            {clipboardError ? <p className="error" role="alert">{clipboardError}</p> : null}
+            <div className="actions column">
+              <Button testId="import-setup" onClick={() => rally.stageSetupText(setupCode)}>Import</Button>
+              {standalone && rally.profiles.length === 0 ? (
+                <Button tone="ghost" testId="paste-clipboard" onClick={() => void pasteFromClipboard()}>Paste from clipboard</Button>
+              ) : null}
+            </div>
+          </section>
           <Field label="Name">
             <input data-testid="profile-name" value={name} placeholder="Alex" onChange={(event) => setName(event.target.value)} />
           </Field>
@@ -355,6 +377,17 @@ export function OnboardingScreen() {
       </div>
     </main>
   )
+
+  async function pasteFromClipboard() {
+    setClipboardError('')
+    try {
+      const text = await navigator.clipboard.readText()
+      setSetupCode(text)
+      rally.stageSetupText(text)
+    } catch {
+      setClipboardError('Could not read the clipboard. Paste the code into the box instead.')
+    }
+  }
 
   function updateGoal(index: number, patch: Partial<SetupGoal>) {
     setGoals((current) => current.map((goal, item) => (item === index ? { ...goal, ...patch } : goal)))

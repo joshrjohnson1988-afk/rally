@@ -138,11 +138,11 @@ export function SettingsScreen() {
         ) : null}
       </section>
       <section className="card">
-        <h2>Import goals</h2>
-        <p className="muted">Paste a setup JSON. You'll confirm before it changes anything. A link ending in #import=… opens the same screen.</p>
-        <textarea value={setupText} onChange={(event) => setSetupText(event.target.value)} placeholder='{"version":1,"profile":{…}}' />
+        <h2>Paste setup code</h2>
+        <p className="muted">Paste the code after #import=, the whole link, or setup JSON. You'll confirm before anything changes. Logs stay, and a meal plan replaces only that week.</p>
+        <textarea data-testid="settings-setup-code" value={setupText} onChange={(event) => setSetupText(event.target.value)} placeholder="z.… or https://…/#import=…" />
         {rally.setupError ? <p className="error">{rally.setupError}</p> : null}
-        <Button tone="soft" onClick={() => rally.stageSetupText(setupText)}>Review setup</Button>
+        <Button tone="soft" testId="settings-import-setup" onClick={() => rally.stageSetupText(setupText)}>Import</Button>
       </section>
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>
     </main>

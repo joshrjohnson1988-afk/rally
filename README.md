@@ -59,8 +59,8 @@ Each record has an `id`, `updatedAt`, and, when deleted, a `deletedAt` tombstone
 
 Onboarding asks for a profile, then "What are your goals?". Someone else can prepare that setup as JSON and hand it over in either of these ways:
 
-- Paste the JSON in Settings → Import goals. Rally shows a confirm screen before it writes anything.
-- Open a link. Both of these work:
+- Paste the code on the first screen (**Paste setup code**) or in Settings. The box takes the raw text after `#import=` (including a `z.` code), the whole link, or the JSON. The installed home-screen app does not share Safari's storage, so paste the code there. Rally shows a confirm screen before it writes anything. Nothing reads the clipboard until you tap **Paste from clipboard** on that first screen, and that button only appears in the installed app when there is no profile yet.
+- Open a link in Safari. Both of these work:
 
 ```text
 https://your-host/#import=<base64url of the JSON>

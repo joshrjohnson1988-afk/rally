@@ -33,6 +33,7 @@ import { displayLengthToCm, displayWeightToKg } from '../domain/units.ts'
 import { REGULAR_SODA_CALORIES, SODA_CAN_ML } from '../domain/nutrition.ts'
 import { estimateWorkoutCalories } from '../domain/workouts.ts'
 import { materializeSetup, parseSetup } from '../import/setup.ts'
+import { setupTextToPayload } from '../import/url.ts'
 import type { SetupFile } from '../import/setup.ts'
 import { getRecipe } from '../meals/library.ts'
 import { ruleBasedGenerator } from '../meals/generate.ts'
@@ -255,7 +256,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       dismissCelebration: () => setState((current) => ({ ...current, celebration: null })),
       clearPending: () => setState((current) => ({ ...current, pending: null, setupError: null })),
       stageSetupText: (raw) => {
-        const parsed = parseSetup(raw)
+        const parsed = parseSetup(setupTextToPayload(raw))
         if (!parsed.ok) setState((current) => ({ ...current, setupError: parsed.error, pending: null }))
         else setState((current) => ({ ...current, pending: parsed.value, setupError: null }))
       },
