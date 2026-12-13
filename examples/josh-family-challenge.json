@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "profile": {
+    "name": "Josh",
+    "sex": "male",
+    "age": 38,
+    "heightIn": 70,
+    "weightLb": 219,
+    "activityLevel": "light",
+    "units": "us",
+    "dietaryNeeds": ["gluten-free"],
+    "allergies": "",
+    "foodPreferences": "Home-cooked meals. Simple food. Cutting soda and late-night snacks."
+  },
+  "settings": {
+    "bedtimeTarget": "22:30",
+    "nightSnackHour": 20,
+    "weekStartsOn": 1,
+    "checkInWeekday": 0,
+    "strictSoda": false
+  },
+  "program": {
+    "name": "Family fitness challenge",
+    "lengthWeeks": 8,
+    "startDate": "2026-12-14"
+  },
+  "goals": [
+    {
+      "kind": "weight",
+      "title": "8-week weight",
+      "direction": "decrease",
+      "target": 205,
+      "unit": "lb",
+      "start": 219,
+      "horizonWeeks": 8
+    },
+    {
+      "kind": "weight",
+      "title": "Long-term weight",
+      "direction": "decrease",
+      "target": 190,
+      "unit": "lb",
+      "start": 219,
+      "horizonWeeks": 30
+    },
+    {
+      "kind": "no_soda",
+      "title": "No regular soda",
+      "strict": false,
+      "notes": "Zero-sugar does not break this goal. Set strict to true to count every soda."
+    },
+    {
+      "kind": "workouts_per_week",
+      "title": "Workouts",
+      "target": 4,
+      "minimum": 3
+    },
+    {
+      "kind": "bedtime",
+      "title": "In bed by 10:30 PM",
+      "targetTime": "22:30",
+      "nightsPerWeek": 5
+    },
+    {
+      "kind": "night_snacks",
+      "title": "Night snacks",
+      "target": 2,
+      "direction": "at_most"
+    },
+    {
+      "kind": "custom",
+      "title": "Home-cooked dinners",
+      "target": 5,
+      "unit": "dinners",
+      "manual": true
+    }
+  ]
+}
