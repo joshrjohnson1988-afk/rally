@@ -5,6 +5,7 @@ import { DateStepper, Meter, Ring, StatusPill } from '../components/ui.tsx'
 import { buildDashboard } from '../domain/dashboard.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
 import { formatHourLabel } from '../domain/dates.ts'
+import type { ProfileData } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 
 export function TodayScreen() {
@@ -34,6 +35,7 @@ export function TodayScreen() {
         <Ring tone="pro" label={model.protein.label} display={model.protein.display} sub={model.protein.sub} value={model.protein.value} max={model.protein.max} />
         <Ring tone="water" label={model.water.label} display={model.water.display} sub={model.water.sub} value={model.water.value} max={model.water.max} />
       </section>
+      <PlannedToday data={data} date={rally.viewDate} onEat={(planId, mealId) => void rally.logPlannedMeal(planId, mealId)} />
       <section className="tile-grid">
         <article className={model.sodaRegular > 0 ? 'tile hot' : 'tile good'}>
           <header><span>Soda</span><strong>{model.sodaRegular}</strong></header>
@@ -138,6 +140,35 @@ export function TodayScreen() {
       ) : null}
       <p className="fine">After {formatHourLabel(data.settings.nightSnackHour)} counts as a night snack when you log it the same day.</p>
     </main>
+  )
+}
+
+function PlannedToday({ data, date, onEat }: { data: ProfileData; date: string; onEat: (planId: string, mealId: string) => void }) {
+  const imported = data.mealPlans.find((plan) => plan.generatorId === 'import' && plan.days.some((day) => day.date === date))
+  const plan = imported ?? data.mealPlans.find((item) => item.days.some((day) => day.date === date))
+  const meals = plan?.days.find((day) => day.date === date)?.meals ?? []
+  if (!meals.length) return null
+  return (
+    <section className="card">
+      <header className="row-head">
+        <h2>Today's meals</h2>
+        <Link to="/plan">{plan?.generatorId === 'import' ? 'Plan' : 'Suggested'}</Link>
+      </header>
+      {meals.map((meal) => {
+        const eaten = data.foods.some((food) => food.date === date && food.name === meal.name)
+        return (
+          <article key={meal.id} className="plan-meal">
+            <div>
+              <span>{MEAL_LABEL[meal.slot]}</span>
+              <strong>{meal.name}</strong>
+              <p>{meal.portion}</p>
+              <p className="muted">{meal.calories} cal · {meal.protein}g protein</p>
+            </div>
+            <button type="button" data-testid="ate-this" disabled={eaten} onClick={() => onEat(plan!.id, meal.id)}>{eaten ? 'Ate' : 'Ate this'}</button>
+          </article>
+        )
+      })}
+    </section>
   )
 }
 

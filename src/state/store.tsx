@@ -17,6 +17,7 @@ import type {
   MealPlan,
   MealType,
   MeasurementEntry,
+  ProgressPhoto,
   Profile,
   ProfileSettings,
   Program,
@@ -37,7 +38,7 @@ import { getRecipe } from '../meals/library.ts'
 import { ruleBasedGenerator } from '../meals/generate.ts'
 import { EMPTY_DB, profileBundle } from './select.ts'
 
-type StoreValue = Profile | ProfileSettings | Program | Goal | WeekPlan | FoodEntry | FavoriteFood | DrinkEntry | WorkoutEntry | WeightEntry | MeasurementEntry | SleepEntry | StepsEntry | MealPlan
+type StoreValue = Profile | ProfileSettings | Program | Goal | WeekPlan | FoodEntry | FavoriteFood | DrinkEntry | WorkoutEntry | WeightEntry | MeasurementEntry | SleepEntry | StepsEntry | MealPlan | ProgressPhoto
 
 interface Write {
   store: StoreName
@@ -90,6 +91,8 @@ export interface RallyApi extends RallyState {
   removeWorkout: (id: string) => Promise<void>
   addWeight: (input: WeightInput) => Promise<void>
   removeWeight: (id: string) => Promise<void>
+  saveBodyCheckIn: (input: CheckInInput) => Promise<void>
+  removePhoto: (id: string) => Promise<void>
   addMeasurement: (input: MeasurementInput) => Promise<void>
   saveSleep: (input: { date: string; bedtime: string; wakeDate?: string; wakeTime?: string }) => Promise<void>
   removeSleep: (id: string) => Promise<void>
@@ -132,7 +135,21 @@ interface MeasurementInput {
   chest?: number
   hips?: number
   neck?: number
+  arm?: number
+  thigh?: number
   date?: string
+}
+
+interface CheckInInput extends MeasurementInput {
+  weight: number
+  bodyFatPct?: number
+  muscle?: number
+  waterPct?: number
+  bone?: number
+  visceralFat?: number
+  bmi?: number
+  note?: string
+  photos?: { mime: string; blob: Blob }[]
 }
 
 const RallyContext = createContext<RallyApi | null>(null)
@@ -252,20 +269,20 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
               profileId: data.profile.id,
               createdAt: data.profile.createdAt,
             })
-            for (const goal of data.goals) await repo.softDelete('goals', goal.id)
-            for (const program of db.programs.filter((item) => item.profileId === data.profile.id && item.status === 'active')) {
-              await repo.softDelete('programs', program.id)
+            const writes: Write[] = [write('profiles', made.profile)]
+            if (pending.settings) writes.push(write('settings', made.settings))
+            if (pending.goals !== undefined || pending.program !== undefined) {
+              for (const goal of data.goals) await repo.softDelete('goals', goal.id)
+              for (const program of db.programs.filter((item) => item.profileId === data.profile.id && item.status === 'active')) {
+                await repo.softDelete('programs', program.id)
+              }
+              const existingWeek = data.weeks.find((week) => week.weekStart === made.week.weekStart)
+              if (existingWeek) await repo.softDelete('weeks', existingWeek.id)
+              writes.push(write('programs', made.program), write('weeks', made.week), ...made.goals.map((goal) => write('goals', goal)))
             }
-            const existingWeek = data.weeks.find((week) => week.weekStart === made.week.weekStart)
-            if (existingWeek) await repo.softDelete('weeks', existingWeek.id)
-            await repo.putMany([
-              write('profiles', made.profile),
-              write('settings', made.settings),
-              write('programs', made.program),
-              ...made.goals.map((goal) => write('goals', goal)),
-              write('weeks', made.week),
-            ])
-            if (!data.weights.some((entry) => entry.date === made.weight.date)) await repo.put('weights', made.weight)
+            await repo.putMany(writes)
+            if (data.weights.length === 0) await repo.put('weights', made.weight)
+            await upsertMealPlans(repo, data.mealPlans, made.mealPlans)
           } else {
             const made = materializeSetup(pending)
             await repo.putMany([
@@ -275,11 +292,13 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
               ...made.goals.map((goal) => write('goals', goal)),
               write('weeks', made.week),
               write('weights', made.weight),
+              ...made.mealPlans.map((plan) => write('mealPlans', plan)),
             ])
             await repo.setActiveProfile(made.profile.id)
           }
           setState((current) => ({ ...current, pending: null, creating: false, setupError: null }))
-          return `Goals saved for ${pending.profile.name}`
+          const weeks = pending.mealPlan || pending.mealPlans?.length ? ' Meal plan saved.' : ''
+          return `Saved for ${pending.profile.name}.${weeks}`
         }),
       finishOnboarding: (file) =>
         run(async (repo) => {
@@ -291,6 +310,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ...made.goals.map((goal) => write('goals', goal)),
             write('weeks', made.week),
             write('weights', made.weight),
+            ...made.mealPlans.map((plan) => write('mealPlans', plan)),
           ])
           await repo.setActiveProfile(made.profile.id)
           setState((current) => ({ ...current, creating: false, viewDate: todayIso() }))
@@ -515,6 +535,55 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           return 'Weight logged'
         }),
       removeWeight: (id) => run(async (repo) => { await repo.softDelete('weights', id) }),
+      saveBodyCheckIn: (input) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const iso = new Date().toISOString()
+          const units = data.profile.units
+          const date = input.date ?? state.viewDate
+          const toCm = (value?: number) => (value == null ? undefined : displayLengthToCm(value, units))
+          const existingWeight = data.weights.find((entry) => entry.date === date)
+          const weight: WeightEntry = {
+            id: existingWeight?.id ?? crypto.randomUUID(),
+            profileId: data.profile.id,
+            date,
+            weightKg: displayWeightToKg(input.weight, units),
+            bodyFatPct: input.bodyFatPct,
+            muscleKg: input.muscle != null ? displayWeightToKg(input.muscle, units) : undefined,
+            waterPct: input.waterPct,
+            boneKg: input.bone != null ? displayWeightToKg(input.bone, units) : undefined,
+            visceralFat: input.visceralFat,
+            bmi: input.bmi,
+            note: input.note,
+            loggedAt: existingWeight?.loggedAt ?? iso,
+            updatedAt: iso,
+          }
+          const existingMeasure = data.measurements.find((entry) => entry.date === date)
+          const measurement: MeasurementEntry = {
+            id: existingMeasure?.id ?? crypto.randomUUID(),
+            profileId: data.profile.id,
+            date,
+            waistCm: toCm(input.waist),
+            chestCm: toCm(input.chest),
+            hipsCm: toCm(input.hips),
+            neckCm: toCm(input.neck),
+            armCm: toCm(input.arm),
+            thighCm: toCm(input.thigh),
+            loggedAt: existingMeasure?.loggedAt ?? iso,
+            updatedAt: iso,
+          }
+          const photos: ProgressPhoto[] = (input.photos ?? []).map((photo) => ({
+            id: crypto.randomUUID(),
+            profileId: data.profile.id,
+            date,
+            mime: photo.mime,
+            blob: photo.blob,
+            updatedAt: iso,
+          }))
+          await repo.putMany([write('weights', weight), write('measurements', measurement), ...photos.map((photo) => write('photos', photo))])
+          return 'Check-in saved'
+        }),
+      removePhoto: (id) => run(async (repo) => { await repo.softDelete('photos', id) }),
       addMeasurement: (input) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
@@ -529,6 +598,8 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             chestCm: toCm(input.chest),
             hipsCm: toCm(input.hips),
             neckCm: toCm(input.neck),
+            armCm: toCm(input.arm),
+            thighCm: toCm(input.thigh),
             loggedAt: iso,
             updatedAt: iso,
           }
@@ -593,7 +664,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ...day,
             meals: day.meals.map((meal) =>
               meal.id === mealId
-                ? { ...meal, recipeId: recipe.id, name: recipe.name, calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat, tags: recipe.tags, ingredients: recipe.ingredients, note: recipe.note }
+                ? { ...meal, recipeId: recipe.id, name: recipe.name, portion: recipe.ingredients.join(', '), calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat, tags: recipe.tags, ingredients: recipe.ingredients, note: recipe.note }
                 : meal,
             ),
           }))
@@ -696,6 +767,14 @@ function alignGoals(goals: Goal[], settings: ProfileSettings, iso: string): Goal
     if (goal.kind === 'water') return { ...goal, target: settings.waterTargetMl, updatedAt: iso }
     return goal
   })
+}
+
+async function upsertMealPlans(repo: Repository, existing: MealPlan[], incoming: MealPlan[]) {
+  for (const plan of incoming) {
+    const previous = existing.filter((item) => item.weekStart === plan.weekStart)
+    for (const old of previous) await repo.softDelete('mealPlans', old.id)
+    await repo.put('mealPlans', plan)
+  }
 }
 
 function applyTheme(theme: ProfileSettings['theme']) {

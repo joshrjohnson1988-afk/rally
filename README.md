@@ -41,15 +41,13 @@ The build is a static site. Point any of these at the repository, with build com
 | Cloudflare Pages | Framework preset None or Vite. Build `npm run build`, output `dist`. |
 | Netlify | Same build and output. `public/_redirects` is copied into `dist` for client routes. |
 | Vercel | Framework Vite. `vercel.json` rewrites unknown paths to `index.html`. |
-| GitHub Pages | The workflow in `.github/workflows/pages.yml` publishes `dist` on every push to `main`. In the repo settings, enable Pages with **GitHub Actions** as the source. |
+| GitHub Pages | `.github/workflows/pages.yml` builds with `VITE_BASE=/rally/` and deploys `dist` on every push to `main`. Enable Pages with **GitHub Actions** as the source. The live site is `https://joshrjohnson1988-afk.github.io/rally/`. |
 
-Routes use a hash (`/#/eat`), so a refresh on any host still loads the app. If the site is served from a subpath, such as `https://username.github.io/rally/`, set the Vite base before building:
+Routes use a hash (`/#/eat`), so a refresh still loads the app. The Pages workflow sets the base to `/rally/` so the manifest, icons, and service worker are scoped to that path. For a local production build of the Pages site:
 
 ```bash
 VITE_BASE=/rally/ npm run build
 ```
-
-For GitHub Actions, add a repository variable named `VITE_BASE` with that value, including the trailing slash. Leave it unset when the site lives at the domain root.
 
 ## Backups
 
@@ -111,6 +109,8 @@ Confirming **Save as a new profile** keeps any existing profiles. **Update curre
 | `settings.theme` | no | `system`, `dark`, or `light` |
 | `goals` | no | See kinds below |
 | `weekGoals` | no | Overrides the generated goals for the current week |
+| `mealPlan` | no | One imported week. See below. Does not delete logs |
+| `mealPlans` | no | More weeks in the same file |
 
 Goal `kind` is one of: `weight`, `waist`, `body_fat`, `workouts_per_week`, `no_soda`, `bedtime`, `steps`, `calories`, `protein`, `water`, `night_snacks`, `custom`.
 
@@ -140,9 +140,43 @@ Soda-free, workout-week, and bedtime streaks are on Today. A regular soda breaks
 
 ## Meal plans
 
-Plan builds a Monday–Sunday menu from calorie target, protein, diet tags, allergies, and preference words. Every recipe is tagged. Gluten-free requests never receive a recipe that lacks that tag. Swap picks another match. Log copies the meal into the food log.
+The Plan tab shows an imported family week. Each meal has a name, a portion for this person, optional ingredients, and calories plus protein for that portion. Today lists those meals, and **Ate this** writes the calories and protein into the food log.
 
-The generator is `ruleBasedGenerator` in `src/meals/generate.ts`. It implements `MealPlanGenerator`:
+Send a week in the setup JSON:
+
+```json
+"mealPlan": {
+  "weekStart": "2026-12-14",
+  "notes": "Optional note",
+  "days": [
+    {
+      "date": "2026-12-14",
+      "meals": [
+        {
+          "slot": "lunch",
+          "name": "Chicken rice bowl",
+          "portion": "6 oz grilled chicken, 1 cup rice, 2 cups roasted vegetables",
+          "ingredients": ["chicken breast", "rice", "broccoli"],
+          "calories": 560,
+          "protein": 48
+        }
+      ]
+    }
+  ]
+}
+```
+
+`slot` is `breakfast`, `lunch`, `dinner`, or `snack` (`snacks` is accepted and stored as `snack`). `weekStart` defaults to the week containing the first day. Importing again with the same `weekStart` replaces that week only. Other weeks and every log stay. Omit `goals` on a later link if you only want to add a meal plan.
+
+`examples/josh-family-challenge.json` includes a short sample week. Generate a link:
+
+```bash
+node scripts/encode-setup.mjs examples/josh-family-challenge.json https://joshrjohnson1988-afk.github.io/rally/
+```
+
+The script prints `#import=` and `?import=` URLs. Payloads longer than 1,500 characters are raw-deflated and prefixed with `z.`. Both forms open the confirm screen.
+
+**Suggest meals** on the Plan tab is the optional built-in generator. It is not the default. It still implements `MealPlanGenerator`:
 
 ```ts
 interface MealPlanGenerator {
@@ -154,7 +188,15 @@ interface MealPlanGenerator {
 
 Register another implementation in `MEAL_GENERATORS` when you want a model to write the week. The screens only call `getMealGenerator`.
 
-Food calories in the catalog and the recipe library are approximate home and fast-food portions, not a medical database.
+Food calories in the catalog, the sample plan, and the recipe library are approximate, not a medical database.
+
+## Body check-in
+
+Body is one check-in: date, weight, waist, chest, hips, neck, arm, and thigh, plus optional smart-scale fields (body fat, muscle, BMI, water, bone, visceral fat) and progress photos. Photos stay in IndexedDB on the phone and are not part of the JSON backup.
+
+The screen shows BMR (Mifflin–St Jeor), TDEE, a calorie target paced to the weight goal and capped at 1.5 lb per week (never under 1,500 for men, 1,200 for women, or 1,400 otherwise), and protein at 0.9 g per lb of goal weight (0.8 g per lb of current weight when there is no goal). Navy body fat appears when neck and waist are logged, and hips as well for women. Saving a check-in asks before it replaces the saved calorie and protein targets.
+
+**Share with coach** uses the Web Share API when the phone has it, and copies the same plain-text summary otherwise: latest measurements, change since the start and since last week, the calculated targets, and this week's workouts, soda, water, and after-8 PM eating.
 
 ## Layout
 

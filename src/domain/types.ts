@@ -225,6 +225,8 @@ export interface WeightEntry {
   waterPct?: number
   boneKg?: number
   visceralFat?: number
+  /** Optional reading from a smart scale. Calculated BMI is shown separately. */
+  bmi?: number
   note?: string
   loggedAt: string
   updatedAt: string
@@ -239,6 +241,8 @@ export interface MeasurementEntry {
   chestCm?: number
   hipsCm?: number
   neckCm?: number
+  armCm?: number
+  thighCm?: number
   loggedAt: string
   updatedAt: string
   deletedAt?: string
@@ -269,15 +273,27 @@ export interface StepsEntry {
 export interface PlannedMeal {
   id: string
   slot: MealType
-  recipeId: string
   name: string
+  /** Portion for this person, for example "6 oz chicken, 1 cup rice". */
+  portion: string
+  ingredients: string[]
   calories: number
   protein: number
-  carbs: number
-  fat: number
-  tags: string[]
-  ingredients: string[]
+  carbs?: number
+  fat?: number
+  recipeId?: string
+  tags?: string[]
   note?: string
+}
+
+export interface ProgressPhoto {
+  id: string
+  profileId: string
+  date: string
+  mime: string
+  blob: Blob
+  updatedAt: string
+  deletedAt?: string
 }
 
 export interface PlannedDay {
@@ -334,6 +350,7 @@ export interface ProfileData {
   sleep: SleepEntry[]
   steps: StepsEntry[]
   mealPlans: MealPlan[]
+  photos: ProgressPhoto[]
 }
 
 export const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']

@@ -3,8 +3,8 @@ import { Icon } from '../components/Icon.tsx'
 import { useRally } from '../state/store.tsx'
 
 const LINKS = [
-  { to: '/plan', label: 'Meal plan', hint: 'A week of meals from your targets', icon: 'eat' },
-  { to: '/body', label: 'Body', hint: 'Weight, measurements, scale fields', icon: 'scale' },
+  { to: '/plan', label: 'Meal plan', hint: 'The imported family week, plus an optional suggestion', icon: 'eat' },
+  { to: '/body', label: 'Body', hint: 'Check-in, photos, and targets', icon: 'scale' },
   { to: '/sleep', label: 'Sleep', hint: 'Bedtime against your target', icon: 'bed' },
   { to: '/goals', label: 'Goals', hint: 'The challenge and overall progress', icon: 'check' },
   { to: '/settings', label: 'Settings', hint: 'Targets, backup, profiles', icon: 'more' },

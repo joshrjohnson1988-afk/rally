@@ -408,6 +408,10 @@ textarea { min-height: 84px; resize: vertical; }
 .tabbar a.active { color: var(--text); }
 .tabbar a.active .icon { color: var(--lime); }
 :root[data-theme='light'] .tabbar a.active .icon { color: var(--ring-cal); }
+.photo-row { display: flex; gap: 8px; overflow-x: auto; }
+.photo-row figure { margin: 0; position: relative; }
+.photo-row img { width: 84px; height: 112px; object-fit: cover; border-radius: 12px; display: block; }
+.photo-row button { position: absolute; top: 4px; right: 4px; }
 .file { display: none; }
 summary { cursor: pointer; font-weight: 650; }
 details { display: flex; flex-direction: column; gap: 10px; }

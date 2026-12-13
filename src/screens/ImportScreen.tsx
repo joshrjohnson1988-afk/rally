@@ -45,6 +45,7 @@ export function ImportScreen() {
         <ul className="plain">
           {made.goals.map((goal) => <li key={goal.id}>{describeGoal(goal, units)}</li>)}
         </ul>
+        {made.mealPlans.length ? <p>{made.mealPlans.map((plan) => `Meal plan week of ${plan.weekStart}: ${plan.days.reduce((sum, day) => sum + day.meals.length, 0)} meals`).join('. ')}. Logs stay. A repeat week replaces that week only.</p> : null}
       </article>
       {error ? <p className="error">{error}</p> : null}
       <div className="actions column">

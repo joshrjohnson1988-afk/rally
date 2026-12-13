@@ -17,7 +17,7 @@ describe('meal plans', () => {
     const meals = plan.days.flatMap((day) => day.meals)
     expect(plan.days).toHaveLength(7)
     expect(meals.length).toBe(28)
-    expect(meals.every((meal) => meal.tags.includes('gluten-free'))).toBe(true)
+    expect(meals.every((meal) => meal.tags?.includes('gluten-free'))).toBe(true)
     expect(meals.some((meal) => meal.name === 'Bagel with cream cheese')).toBe(false)
   })
 

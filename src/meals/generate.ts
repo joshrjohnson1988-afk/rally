@@ -140,6 +140,7 @@ function toPlanned(recipe: Recipe, date: string, slot: MealType): PlannedMeal {
     protein: recipe.protein,
     carbs: recipe.carbs,
     fat: recipe.fat,
+    portion: recipe.ingredients.join(', '),
     tags: recipe.tags,
     ingredients: recipe.ingredients,
     note: recipe.note,

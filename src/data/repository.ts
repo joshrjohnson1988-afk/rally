@@ -8,6 +8,7 @@ import type {
   Goal,
   MealPlan,
   MeasurementEntry,
+  ProgressPhoto,
   Profile,
   ProfileSettings,
   Program,
@@ -39,6 +40,7 @@ const STORE_NAMES = [
   'sleep',
   'steps',
   'mealPlans',
+  'photos',
 ] as const
 
 export type StoreName = (typeof STORE_NAMES)[number]
@@ -58,6 +60,7 @@ interface RallyDB extends DBSchema {
   sleep: { key: string; value: SleepEntry; indexes: { 'by-profile': string } }
   steps: { key: string; value: StepsEntry; indexes: { 'by-profile': string } }
   mealPlans: { key: string; value: MealPlan; indexes: { 'by-profile': string } }
+  photos: { key: string; value: ProgressPhoto; indexes: { 'by-profile': string } }
   meta: { key: string; value: { key: string; value: string } }
 }
 
@@ -77,6 +80,7 @@ export interface LoadedDatabase {
   sleep: SleepEntry[]
   steps: StepsEntry[]
   mealPlans: MealPlan[]
+  photos: ProgressPhoto[]
 }
 
 type StoreValue = {
@@ -94,6 +98,7 @@ type StoreValue = {
   sleep: SleepEntry
   steps: StepsEntry
   mealPlans: MealPlan
+  photos: ProgressPhoto
 }
 
 export interface Repository {
@@ -112,14 +117,19 @@ export function createRepository(name = 'rally'): Repository {
   let dbPromise: Promise<IDBPDatabase<RallyDB>> | null = null
 
   function db() {
-    dbPromise ??= openDB<RallyDB>(name, 1, {
-      upgrade(database) {
-        database.createObjectStore('profiles', { keyPath: 'id' })
-        database.createObjectStore('meta', { keyPath: 'key' })
-        for (const store of STORE_NAMES) {
-          if (store === 'profiles') continue
-          const objectStore = database.createObjectStore(store, { keyPath: 'id' })
-          objectStore.createIndex('by-profile', 'profileId')
+    dbPromise ??= openDB<RallyDB>(name, 2, {
+      upgrade(database, oldVersion) {
+        if (oldVersion < 1) {
+          database.createObjectStore('profiles', { keyPath: 'id' })
+          database.createObjectStore('meta', { keyPath: 'key' })
+          for (const store of STORE_NAMES) {
+            if (store === 'profiles') continue
+            const objectStore = database.createObjectStore(store, { keyPath: 'id' })
+            objectStore.createIndex('by-profile', 'profileId')
+          }
+        } else if (oldVersion < 2 && !database.objectStoreNames.contains('photos')) {
+          const photos = database.createObjectStore('photos', { keyPath: 'id' })
+          photos.createIndex('by-profile', 'profileId')
         }
       },
     })
@@ -146,6 +156,7 @@ export function createRepository(name = 'rally'): Repository {
         sleep: alive(await database.getAll('sleep')),
         steps: alive(await database.getAll('steps')),
         mealPlans: alive(await database.getAll('mealPlans')),
+        photos: alive(await database.getAll('photos')),
       }
       return loaded
     },
@@ -253,6 +264,7 @@ async function readAll(database: IDBPDatabase<RallyDB>): Promise<LoadedDatabase>
     sleep: await database.getAll('sleep'),
     steps: await database.getAll('steps'),
     mealPlans: await database.getAll('mealPlans'),
+    photos: await database.getAll('photos'),
   }
 }
 

@@ -6,6 +6,8 @@ import type {
   Direction,
   Goal,
   GoalKind,
+  MealPlan,
+  MealType,
   Profile,
   ProfileSettings,
   Program,
@@ -17,6 +19,9 @@ import type {
   WeightEntry,
 } from '../domain/types.ts'
 import { displayWaterToMl, ftInToCm, inToCm, lbToKg } from '../domain/units.ts'
+import { decodePayload, encodePayload } from './payload.ts'
+
+export { decodePayload, encodePayload }
 
 const SEXES: Sex[] = ['female', 'male', 'other']
 const ACTIVITIES: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'active', 'very']
@@ -81,6 +86,32 @@ export interface SetupFile {
   goals?: SetupGoal[]
   /** Goals for the current week. Omit to build them from the overall goals. */
   weekGoals?: SetupGoal[]
+  /** One imported week. Replaces only that week and leaves logs alone. */
+  mealPlan?: SetupMealPlan
+  /** Extra weeks in the same import. */
+  mealPlans?: SetupMealPlan[]
+}
+
+export interface SetupMeal {
+  slot: MealType | 'snacks'
+  name: string
+  portion: string
+  ingredients?: string[]
+  calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
+}
+
+export interface SetupMealDay {
+  date: string
+  meals: SetupMeal[]
+}
+
+export interface SetupMealPlan {
+  weekStart?: string
+  notes?: string
+  days: SetupMealDay[]
 }
 
 export interface MaterializedSetup {
@@ -90,6 +121,7 @@ export interface MaterializedSetup {
   goals: Goal[]
   week: WeekPlan
   weight: WeightEntry
+  mealPlans: MealPlan[]
 }
 
 export function parseSetup(input: string): { ok: true; value: SetupFile } | { ok: false; error: string } {
@@ -111,22 +143,6 @@ export function parseSetup(input: string): { ok: true; value: SetupFile } | { ok
   const validated = validateSetup(raw)
   if (typeof validated === 'string') return { ok: false, error: validated }
   return { ok: true, value: validated }
-}
-
-export function encodePayload(value: unknown): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(value))
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '')
-}
-
-export function decodePayload(payload: string): string {
-  const trimmed = decodeURIComponent(payload.trim())
-  if (trimmed.startsWith('{')) return trimmed
-  const pad = trimmed.length % 4 === 0 ? '' : '='.repeat(4 - (trimmed.length % 4))
-  const binary = atob(trimmed.replaceAll('-', '+').replaceAll('_', '/') + pad)
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
 }
 
 export function materializeSetup(
@@ -251,7 +267,42 @@ export function materializeSetup(
     loggedAt: iso,
     updatedAt: iso,
   }
-  return { profile, settings, program, goals, week, weight }
+  return { profile, settings, program, goals, week, weight, mealPlans: mealPlansFromSetup(file, profileId, id, now) }
+}
+
+export function mealPlansFromSetup(file: SetupFile, profileId: string, id: () => string, now = new Date()): MealPlan[] {
+  const blocks = [...(file.mealPlan ? [file.mealPlan] : []), ...(file.mealPlans ?? [])]
+  const startsOn = file.settings?.weekStartsOn ?? 1
+  const iso = now.toISOString()
+  return blocks.map((block) => {
+    const days = block.days.map((day) => ({
+      date: day.date,
+      meals: day.meals.map((meal) => ({
+        id: id(),
+        slot: meal.slot === 'snacks' ? 'snack' as const : meal.slot,
+        name: meal.name.trim(),
+        portion: meal.portion.trim(),
+        ingredients: meal.ingredients ?? [],
+        calories: Math.round(meal.calories),
+        protein: Math.round(meal.protein ?? 0),
+        carbs: meal.carbs,
+        fat: meal.fat,
+      })),
+    }))
+    const weekStartDate = block.weekStart ?? weekStart(days[0]?.date ?? formatISODate(now), startsOn)
+    return {
+      id: id(),
+      profileId,
+      weekStart: weekStartDate,
+      generatorId: 'import',
+      calorieTarget: file.settings?.calorieTarget ?? 0,
+      proteinTarget: file.settings?.proteinTargetG ?? 0,
+      notes: block.notes ? [block.notes] : [],
+      days,
+      createdAt: iso,
+      updatedAt: iso,
+    }
+  })
 }
 
 function toGoal(raw: SetupGoal, profile: Profile, weightKg: number, profileId: string, programId: string, id: () => string, iso: string): Goal {
@@ -370,8 +421,46 @@ function validateSetup(raw: unknown): SetupFile | string {
       if (error) return error
     }
   }
+  if (record.mealPlan != null) {
+    const error = validateMealPlan(record.mealPlan)
+    if (error) return error
+  }
+  if (record.mealPlans != null) {
+    if (!Array.isArray(record.mealPlans)) return 'mealPlans must be a list.'
+    for (const plan of record.mealPlans) {
+      const error = validateMealPlan(plan)
+      if (error) return error
+    }
+  }
 
   return raw as SetupFile
+}
+
+const MEAL_SLOTS = new Set(['breakfast', 'lunch', 'dinner', 'snack', 'snacks'])
+
+function validateMealPlan(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return 'mealPlan must be an object.'
+  const plan = value as Record<string, unknown>
+  if (plan.weekStart != null && (typeof plan.weekStart !== 'string' || !isValidISODate(plan.weekStart))) return 'mealPlan.weekStart must be YYYY-MM-DD.'
+  if (plan.notes != null && typeof plan.notes !== 'string') return 'mealPlan.notes must be a string.'
+  if (!Array.isArray(plan.days) || plan.days.length === 0) return 'mealPlan.days needs at least one day.'
+  for (const day of plan.days) {
+    if (!day || typeof day !== 'object') return 'Each meal-plan day must be an object.'
+    const record = day as Record<string, unknown>
+    if (typeof record.date !== 'string' || !isValidISODate(record.date)) return 'Each meal-plan day needs a YYYY-MM-DD date.'
+    if (!Array.isArray(record.meals) || record.meals.length === 0) return `Add at least one meal on ${record.date}.`
+    for (const meal of record.meals) {
+      if (!meal || typeof meal !== 'object') return 'Each meal must be an object.'
+      const item = meal as Record<string, unknown>
+      if (typeof item.slot !== 'string' || !MEAL_SLOTS.has(item.slot)) return 'Meal slot must be breakfast, lunch, dinner, or snack.'
+      if (typeof item.name !== 'string' || !item.name.trim()) return 'Each meal needs a name.'
+      if (typeof item.portion !== 'string' || !item.portion.trim()) return `Add a portion for ${item.name}.`
+      if (typeof item.calories !== 'number' || item.calories < 0) return `Calories for ${item.name} must be a number.`
+      if (item.protein != null && typeof item.protein !== 'number') return `Protein for ${item.name} must be a number.`
+      if (item.ingredients != null && !stringArray(item.ingredients)) return `Ingredients for ${item.name} must be a list of strings.`
+    }
+  }
+  return null
 }
 
 function validateSettings(value: unknown): string | null {

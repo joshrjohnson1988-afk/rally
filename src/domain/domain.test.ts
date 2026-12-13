@@ -65,6 +65,7 @@ function emptyData(overrides: Partial<ProfileData> = {}): ProfileData {
     sleep: [],
     steps: [],
     mealPlans: [],
+    photos: [],
     ...overrides,
   }
 }

@@ -2,8 +2,10 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
+const base = process.env.VITE_BASE ?? '/'
+
 export default defineConfig({
-  base: process.env.VITE_BASE ?? '/',
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -17,8 +19,8 @@ export default defineConfig({
         background_color: '#101410',
         display: 'standalone',
         orientation: 'portrait',
-        scope: '/',
-        start_url: '/',
+        scope: base,
+        start_url: base,
         lang: 'en',
         categories: ['health', 'fitness', 'lifestyle'],
         icons: [
@@ -28,7 +30,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallback: '/index.html',
+        navigateFallback: `${base}index.html`,
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
       },
     }),

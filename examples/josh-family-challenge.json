@@ -74,5 +74,69 @@
       "unit": "dinners",
       "manual": true
     }
-  ]
+  ],
+  "mealPlan": {
+    "weekStart": "2026-12-14",
+    "notes": "Sample family plan. Replace these days with the real week.",
+    "days": [
+      {
+        "date": "2026-12-14",
+        "meals": [
+          {
+            "slot": "breakfast",
+            "name": "Eggs and potatoes",
+            "portion": "2 eggs, 1 cup roasted potatoes, salsa",
+            "ingredients": ["eggs", "potatoes", "salsa"],
+            "calories": 420,
+            "protein": 24
+          },
+          {
+            "slot": "lunch",
+            "name": "Chicken rice bowl",
+            "portion": "6 oz grilled chicken, 1 cup rice, 2 cups roasted vegetables",
+            "ingredients": ["chicken breast", "rice", "broccoli", "peppers"],
+            "calories": 560,
+            "protein": 48
+          },
+          {
+            "slot": "dinner",
+            "name": "Salmon and potatoes",
+            "portion": "5 oz salmon, 1 medium potato, 1 cup green beans",
+            "ingredients": ["salmon", "potato", "green beans"],
+            "calories": 610,
+            "protein": 40
+          },
+          {
+            "slot": "snack",
+            "name": "Greek yogurt",
+            "portion": "1 cup plain Greek yogurt",
+            "ingredients": ["greek yogurt"],
+            "calories": 150,
+            "protein": 20
+          }
+        ]
+      },
+      {
+        "date": "2026-12-15",
+        "meals": [
+          {
+            "slot": "breakfast",
+            "name": "Yogurt and berries",
+            "portion": "1 cup Greek yogurt, 1 cup berries",
+            "ingredients": ["greek yogurt", "berries"],
+            "calories": 280,
+            "protein": 24
+          },
+          {
+            "slot": "dinner",
+            "name": "Turkey taco bowl",
+            "portion": "5 oz ground turkey, 1 cup rice, salsa, lettuce",
+            "ingredients": ["ground turkey", "rice", "salsa", "lettuce"],
+            "calories": 540,
+            "protein": 42
+          }
+        ]
+      }
+    ]
+  }
 }

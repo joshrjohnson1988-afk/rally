@@ -17,6 +17,7 @@ export const EMPTY_DB: LoadedDatabase = {
   sleep: [],
   steps: [],
   mealPlans: [],
+  photos: [],
 }
 
 export function profileBundle(db: LoadedDatabase, profileId: string | null): ProfileData | null {
@@ -42,5 +43,6 @@ export function profileBundle(db: LoadedDatabase, profileId: string | null): Pro
     sleep: db.sleep.filter((item) => item.profileId === profileId),
     steps: db.steps.filter((item) => item.profileId === profileId),
     mealPlans: db.mealPlans.filter((item) => item.profileId === profileId),
+    photos: db.photos.filter((item) => item.profileId === profileId),
   }
 }

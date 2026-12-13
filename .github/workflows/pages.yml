@@ -28,8 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          # Project sites (username.github.io/repo) need this. User/org sites should leave it as /.
-          VITE_BASE: ${{ vars.VITE_BASE || '/' }}
+          # Project site: https://joshrjohnson1988-afk.github.io/rally/
+          VITE_BASE: /rally/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
