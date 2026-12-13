@@ -11,11 +11,54 @@ describe('import payloads', () => {
     const parsed = parseSetup(JSON.stringify(example))
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
-    expect(parsed.value.mealPlan?.days[0]?.meals[1]?.portion).toContain('6 oz grilled chicken')
-    const encoded = encodePayload(parsed.value)
+    expect(parsed.value.mealPlan).toBeUndefined()
+    expect(parsed.value.profile.name).toBe('Josh')
+
+    const withPlan = {
+      version: 1 as const,
+      profile: parsed.value.profile,
+      mealPlan: {
+        weekStart: '2026-12-14',
+        days: [
+          {
+            date: '2026-12-14',
+            meals: [
+              {
+                slot: 'breakfast' as const,
+                name: 'Eggs',
+                portion: '2 eggs',
+                calories: 140,
+                protein: 12,
+              },
+              {
+                slot: 'lunch' as const,
+                name: 'Chicken rice bowl',
+                portion: '6 oz grilled chicken, 1 cup rice, 2 cups roasted vegetables',
+                calories: 560,
+                protein: 48,
+              },
+            ],
+          },
+          {
+            date: '2026-12-15',
+            meals: [
+              {
+                slot: 'dinner' as const,
+                name: 'Salmon',
+                portion: '5 oz salmon',
+                calories: 300,
+                protein: 34,
+              },
+            ],
+          },
+        ],
+      },
+    }
+    const encoded = encodePayload(withPlan)
     const again = parseSetup(encoded)
     expect(again.ok).toBe(true)
     if (!again.ok) return
+    expect(again.value.mealPlan?.days[0]?.meals[1]?.portion).toContain('6 oz grilled chicken')
     expect(again.value.mealPlan?.weekStart).toBe('2026-12-14')
     expect(again.value.mealPlan?.days).toHaveLength(2)
 

@@ -10,29 +10,32 @@
     "units": "us",
     "dietaryNeeds": ["gluten-free"],
     "allergies": "",
-    "foodPreferences": "Home-cooked meals. Simple food. Cutting soda and late-night snacks."
+    "foodPreferences": "Gluten-free household. Simple food. Protein at every meal."
   },
   "settings": {
-    "bedtimeTarget": "22:30",
+    "waterTargetOz": 64,
     "nightSnackHour": 20,
     "weekStartsOn": 1,
     "checkInWeekday": 0,
-    "strictSoda": false
+    "strictSoda": false,
+    "workoutDays": 4,
+    "workoutMinimum": 3
   },
   "program": {
-    "name": "Family fitness challenge",
+    "name": "8-week challenge",
     "lengthWeeks": 8,
     "startDate": "2026-12-14"
   },
   "goals": [
     {
       "kind": "weight",
-      "title": "8-week weight",
+      "title": "Lose 12-15 lb",
       "direction": "decrease",
       "target": 205,
       "unit": "lb",
       "start": 219,
-      "horizonWeeks": 8
+      "horizonWeeks": 8,
+      "notes": "Starting about 219 lb. Eight-week target is 205 lb, a loss of 12-15 lb. Long-term target is 190 lb."
     },
     {
       "kind": "weight",
@@ -41,102 +44,78 @@
       "target": 190,
       "unit": "lb",
       "start": 219,
-      "horizonWeeks": 30
+      "horizonWeeks": 30,
+      "notes": "Long-term target is 190 lb. The longer horizon keeps the first week from demanding the whole change."
     },
     {
       "kind": "no_soda",
-      "title": "No regular soda",
+      "title": "No soda",
       "strict": false,
-      "notes": "Zero-sugar does not break this goal. Set strict to true to count every soda."
+      "notes": "Eight-week goal is no regular soda. Diet soda does not count. Week 1 cuts regular soda from 4-6 a day to at most 2; the rest is diet soda or water."
     },
     {
       "kind": "workouts_per_week",
       "title": "Workouts",
       "target": 4,
-      "minimum": 3
+      "minimum": 3,
+      "notes": "Work out 3-4 days a week. Week 1 is three sessions: two 30-minute walks and one beginner strength session (push-ups, squats, and planks)."
     },
     {
-      "kind": "bedtime",
-      "title": "In bed by 10:30 PM",
-      "targetTime": "22:30",
-      "nightsPerWeek": 5
+      "kind": "water",
+      "title": "Water",
+      "direction": "at_least",
+      "target": 64,
+      "unit": "oz",
+      "notes": "At least 64 oz of water a day."
     },
     {
       "kind": "night_snacks",
-      "title": "Night snacks",
-      "target": 2,
-      "direction": "at_most"
+      "title": "No eating after 8 PM",
+      "direction": "at_most",
+      "target": 0,
+      "notes": "No eating after 8 PM."
     },
     {
       "kind": "custom",
-      "title": "Home-cooked dinners",
-      "target": 5,
-      "unit": "dinners",
-      "manual": true
+      "title": "Protein at every meal",
+      "manual": true,
+      "notes": "Protein at every meal."
     }
   ],
-  "mealPlan": {
-    "weekStart": "2026-12-14",
-    "notes": "Sample family plan. Replace these days with the real week.",
-    "days": [
-      {
-        "date": "2026-12-14",
-        "meals": [
-          {
-            "slot": "breakfast",
-            "name": "Eggs and potatoes",
-            "portion": "2 eggs, 1 cup roasted potatoes, salsa",
-            "ingredients": ["eggs", "potatoes", "salsa"],
-            "calories": 420,
-            "protein": 24
-          },
-          {
-            "slot": "lunch",
-            "name": "Chicken rice bowl",
-            "portion": "6 oz grilled chicken, 1 cup rice, 2 cups roasted vegetables",
-            "ingredients": ["chicken breast", "rice", "broccoli", "peppers"],
-            "calories": 560,
-            "protein": 48
-          },
-          {
-            "slot": "dinner",
-            "name": "Salmon and potatoes",
-            "portion": "5 oz salmon, 1 medium potato, 1 cup green beans",
-            "ingredients": ["salmon", "potato", "green beans"],
-            "calories": 610,
-            "protein": 40
-          },
-          {
-            "slot": "snack",
-            "name": "Greek yogurt",
-            "portion": "1 cup plain Greek yogurt",
-            "ingredients": ["greek yogurt"],
-            "calories": 150,
-            "protein": 20
-          }
-        ]
-      },
-      {
-        "date": "2026-12-15",
-        "meals": [
-          {
-            "slot": "breakfast",
-            "name": "Yogurt and berries",
-            "portion": "1 cup Greek yogurt, 1 cup berries",
-            "ingredients": ["greek yogurt", "berries"],
-            "calories": 280,
-            "protein": 24
-          },
-          {
-            "slot": "dinner",
-            "name": "Turkey taco bowl",
-            "portion": "5 oz ground turkey, 1 cup rice, salsa, lettuce",
-            "ingredients": ["ground turkey", "rice", "salsa", "lettuce"],
-            "calories": 540,
-            "protein": 42
-          }
-        ]
-      }
-    ]
-  }
+  "weekGoals": [
+    {
+      "kind": "workouts_per_week",
+      "title": "Week 1 workouts",
+      "target": 3,
+      "minimum": 3,
+      "notes": "Three workouts: two 30-minute walks and one beginner strength session (push-ups, squats, and planks)."
+    },
+    {
+      "kind": "custom",
+      "title": "Soda cap",
+      "manual": true,
+      "notes": "Cut regular soda from 4-6 a day to at most 2. The rest is diet soda or water."
+    },
+    {
+      "kind": "night_snacks",
+      "title": "No eating after 8 PM",
+      "direction": "at_most",
+      "target": 0,
+      "notes": "No eating after 8 PM."
+    },
+    {
+      "kind": "custom",
+      "title": "Protein at every meal",
+      "manual": true,
+      "notes": "Protein at every meal."
+    },
+    {
+      "kind": "water",
+      "title": "Water",
+      "direction": "at_least",
+      "target": 64,
+      "unit": "oz",
+      "notes": "At least 64 oz of water a day."
+    }
+  ]
 }

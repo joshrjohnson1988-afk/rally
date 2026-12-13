@@ -75,7 +75,7 @@ node scripts/encode-setup.mjs examples/josh-family-challenge.json https://your-h
 
 Confirming **Save as a new profile** keeps any existing profiles. **Update current profile** replaces that profile's goals, targets, and active program. Food, workout, and weight logs stay.
 
-`examples/josh-family-challenge.json` is one ready-to-import 8-week setup (gluten-free, weight, soda, workouts, bedtime, night snacks, home-cooked dinners). The app does not load it unless you import it. Leave `calorieTarget` out and Rally computes one. For that example the computed daily targets are about **1,760 calories**, **180 g protein**, and **3,500 ml water**.
+`examples/josh-family-challenge.json` is Josh's ready-to-import 8-week setup: 5'10", male, 38, gluten-free household, lose 12–15 lb from about 219 lb to 205 lb (long-term 190 lb), no regular soda, and 3–4 workouts a week. Week 1 is three workouts (two 30-minute walks and one beginner strength session of push-ups, squats, and planks), at most 2 regular sodas a day with the rest diet or water, no eating after 8 PM, protein at every meal, and at least 64 oz of water. The file has no meal plan. The app does not load it unless you import it. Leave `calorieTarget` out and Rally computes one. For this profile the computed daily targets are about **1,760 calories** and **180 g protein**, with water set to **64 oz**.
 
 ### Setup JSON
 
@@ -168,7 +168,7 @@ Send a week in the setup JSON:
 
 `slot` is `breakfast`, `lunch`, `dinner`, or `snack` (`snacks` is accepted and stored as `snack`). `weekStart` defaults to the week containing the first day. Importing again with the same `weekStart` replaces that week only. Other weeks and every log stay. Omit `goals` on a later link if you only want to add a meal plan.
 
-`examples/josh-family-challenge.json` includes a short sample week. Generate a link:
+`examples/josh-family-challenge.json` has no meal plan yet. Add `mealPlan` when the real week is ready. Generate a link:
 
 ```bash
 node scripts/encode-setup.mjs examples/josh-family-challenge.json https://joshrjohnson1988-afk.github.io/rally/
