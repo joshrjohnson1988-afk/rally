@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "profile": {
+    "name": "Josh",
+    "sex": "male",
+    "age": 38,
+    "heightIn": 70,
+    "weightLb": 219,
+    "activityLevel": "light",
+    "units": "us",
+    "dietaryNeeds": ["gluten-free"],
+    "allergies": "",
+    "foodPreferences": "Home-cooked meals. Simple food. Cutting soda and late-night snacks."
+  },
+  "settings": {
+    "bedtimeTarget": "22:30",
+    "nightSnackHour": 20,
+    "weekStartsOn": 1,
+    "checkInWeekday": 0,
+    "strictSoda": false
+  },
+  "program": {
+    "name": "Family fitness challenge",
+    "lengthWeeks": 8,
+    "startDate": "2026-12-14"
+  },
+  "goals": [
+    {
+      "kind": "weight",
+      "title": "8-week weight",
+      "direction": "decrease",
+      "target": 205,
+      "unit": "lb",
+      "start": 219,
+      "horizonWeeks": 8
+    },
+    {
+      "kind": "weight",
+      "title": "Long-term weight",
+      "direction": "decrease",
+      "target": 190,
+      "unit": "lb",
+      "start": 219,
+      "horizonWeeks": 30
+    },
+    {
+      "kind": "no_soda",
+      "title": "No regular soda",
+      "strict": false,
+      "notes": "Zero-sugar does not break this goal. Set strict to true to count every soda."
+    },
+    {
+      "kind": "workouts_per_week",
+      "title": "Workouts",
+      "target": 4,
+      "minimum": 3
+    },
+    {
+      "kind": "bedtime",
+      "title": "In bed by 10:30 PM",
+      "targetTime": "22:30",
+      "nightsPerWeek": 5
+    },
+    {
+      "kind": "night_snacks",
+      "title": "Night snacks",
+      "target": 2,
+      "direction": "at_most"
+    },
+    {
+      "kind": "custom",
+      "title": "Home-cooked dinners",
+      "target": 5,
+      "unit": "dinners",
+      "manual": true
+    }
+  ],
+  "mealPlan": {
+    "weekStart": "2026-12-14",
+    "notes": "Sample family plan. Replace these days with the real week.",
+    "days": [
+      {
+        "date": "2026-12-14",
+        "meals": [
+          {
+            "slot": "breakfast",
+            "name": "Eggs and potatoes",
+            "portion": "2 eggs, 1 cup roasted potatoes, salsa",
+            "ingredients": ["eggs", "potatoes", "salsa"],
+            "calories": 420,
+            "protein": 24
+          },
+          {
+            "slot": "lunch",
+            "name": "Chicken rice bowl",
+            "portion": "6 oz grilled chicken, 1 cup rice, 2 cups roasted vegetables",
+            "ingredients": ["chicken breast", "rice", "broccoli", "peppers"],
+            "calories": 560,
+            "protein": 48
+          },
+          {
+            "slot": "dinner",
+            "name": "Salmon and potatoes",
+            "portion": "5 oz salmon, 1 medium potato, 1 cup green beans",
+            "ingredients": ["salmon", "potato", "green beans"],
+            "calories": 610,
+            "protein": 40
+          },
+          {
+            "slot": "snack",
+            "name": "Greek yogurt",
+            "portion": "1 cup plain Greek yogurt",
+            "ingredients": ["greek yogurt"],
+            "calories": 150,
+            "protein": 20
+          }
+        ]
+      },
+      {
+        "date": "2026-12-15",
+        "meals": [
+          {
+            "slot": "breakfast",
+            "name": "Yogurt and berries",
+            "portion": "1 cup Greek yogurt, 1 cup berries",
+            "ingredients": ["greek yogurt", "berries"],
+            "calories": 280,
+            "protein": 24
+          },
+          {
+            "slot": "dinner",
+            "name": "Turkey taco bowl",
+            "portion": "5 oz ground turkey, 1 cup rice, salsa, lettuce",
+            "ingredients": ["ground turkey", "rice", "salsa", "lettuce"],
+            "calories": 540,
+            "protein": 42
+          }
+        ]
+      }
+    ]
+  }
+}
