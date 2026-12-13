@@ -75,7 +75,7 @@ node scripts/encode-setup.mjs examples/josh-family-challenge.json https://your-h
 
 Confirming **Save as a new profile** keeps any existing profiles. **Update current profile** replaces that profile's goals, targets, and active program. Food, workout, and weight logs stay.
 
-`examples/josh-family-challenge.json` is Josh's ready-to-import 8-week setup: 5'10", male, 38, gluten-free household, lose 12–15 lb from about 219 lb to 205 lb (long-term 190 lb), no regular soda, and 3–4 workouts a week. Week 1 is three workouts (two 30-minute walks and one beginner strength session of push-ups, squats, and planks), at most 2 regular sodas a day with the rest diet or water, no eating after 8 PM, protein at every meal, and at least 64 oz of water. The file has no meal plan. The app does not load it unless you import it. Leave `calorieTarget` out and Rally computes one. For this profile the computed daily targets are about **1,760 calories** and **180 g protein**, with water set to **64 oz**.
+`examples/josh-family-challenge.json` is Josh's ready-to-import 8-week setup: 5'11", male, 38, gluten-free household, lose 12–15 lb from 213.6 lb to about 200 lb (long-term 190 lb), no regular soda, and 3–4 workouts a week. Week 1 is three workouts (two 30-minute walks and one beginner strength session of push-ups, squats, and planks), at most 2 regular sodas a day with the rest diet or water, no eating after 8 PM, protein at every meal, and at least 64 oz of water. Daily targets are **2,050 calories**, **170 g protein**, and **64 oz** water. A body check-in on 2026-12-13 is the Body-tab baseline. The file has no meal plan. The app does not load it unless you import it. Leave `calorieTarget` out and Rally computes one.
 
 ### Setup JSON
 
@@ -88,7 +88,7 @@ Confirming **Save as a new profile** keeps any existing profiles. **Update curre
 | `profile.age` | yes | 13–100 |
 | `profile.activityLevel` | yes | `sedentary`, `light`, `moderate`, `active`, `very` |
 | `profile.heightIn` or `profile.heightCm` | one of them | |
-| `profile.weightLb` or `profile.weightKg` | one of them | Stored as the first weigh-in |
+| `profile.weightLb` or `profile.weightKg` | one of them | First weigh-in, unless `bodyCheckIn` sets the date and weight |
 | `profile.units` | no | `us` or `metric`. Inferred if omitted |
 | `profile.dietaryNeeds` | no | String list. `gluten-free` is honored by the meal planner |
 | `profile.allergies` | no | Comma-separated. Matching meals are excluded |
@@ -111,6 +111,7 @@ Confirming **Save as a new profile** keeps any existing profiles. **Update curre
 | `weekGoals` | no | Overrides the generated goals for the current week |
 | `mealPlan` | no | One imported week. See below. Does not delete logs |
 | `mealPlans` | no | More weeks in the same file |
+| `bodyCheckIn` | no | Baseline for the Body tab. `date` is `YYYY-MM-DD`. Weight is `weightLb` or `weightKg`. Lengths accept `waistIn` or `waistCm`, and the same pair for `chest`, `hips`, `neck`, `arm`, and `thigh` |
 
 Goal `kind` is one of: `weight`, `waist`, `body_fat`, `workouts_per_week`, `no_soda`, `bedtime`, `steps`, `calories`, `protein`, `water`, `night_snacks`, `custom`.
 
@@ -192,7 +193,7 @@ Food calories in the catalog, the sample plan, and the recipe library are approx
 
 ## Body check-in
 
-Body is one check-in: date, weight, waist, chest, hips, neck, arm, and thigh, plus optional smart-scale fields (body fat, muscle, BMI, water, bone, visceral fat) and progress photos. Photos stay in IndexedDB on the phone and are not part of the JSON backup.
+Body is one check-in: date, weight, waist, chest, hips, neck, arm, and thigh, plus optional smart-scale fields (body fat, muscle, BMI, water, bone, visceral fat) and progress photos. Photos stay in IndexedDB on the phone and are not part of the JSON backup. A setup file can seed the first row with `bodyCheckIn`.
 
 The screen shows BMR (Mifflin–St Jeor), TDEE, a calorie target paced to the weight goal and capped at 1.5 lb per week (never under 1,500 for men, 1,200 for women, or 1,400 otherwise), and protein at 0.9 g per lb of goal weight (0.8 g per lb of current weight when there is no goal). Navy body fat appears when neck and waist are logged, and hips as well for women. Saving a check-in asks before it replaces the saved calorie and protein targets.
 

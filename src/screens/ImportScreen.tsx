@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { formatHeight, formatWater, formatWeight, mlToOz } from '../domain/units.ts'
+import { formatHeight, formatLength, formatWater, formatWeight, mlToOz } from '../domain/units.ts'
 import { materializeSetup } from '../import/setup.ts'
-import type { Goal, Units } from '../domain/types.ts'
+import type { Goal, MeasurementEntry, Units } from '../domain/types.ts'
 import { Button } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
 
@@ -45,6 +45,7 @@ export function ImportScreen() {
         <ul className="plain">
           {made.goals.map((goal) => <li key={goal.id}>{describeGoal(goal, units)}</li>)}
         </ul>
+        {made.measurement ? <p>Body check-in {made.measurement.date}: {describeCheckIn(made.weight.weightKg, made.measurement, units)}</p> : null}
         {made.mealPlans.length ? <p>{made.mealPlans.map((plan) => `Meal plan week of ${plan.weekStart}: ${plan.days.reduce((sum, day) => sum + day.meals.length, 0)} meals`).join('. ')}. Logs stay. A repeat week replaces that week only.</p> : null}
       </article>
       {error ? <p className="error">{error}</p> : null}
@@ -64,6 +65,22 @@ export function ImportScreen() {
       setError(caught instanceof Error ? caught.message : 'Could not apply that setup.')
     }
   }
+}
+
+function describeCheckIn(weightKg: number, measurement: MeasurementEntry, units: Units): string {
+  const parts = [formatWeight(weightKg, units)]
+  const lengths: [string, number | undefined][] = [
+    ['waist', measurement.waistCm],
+    ['chest', measurement.chestCm],
+    ['hips', measurement.hipsCm],
+    ['neck', measurement.neckCm],
+    ['arm', measurement.armCm],
+    ['thigh', measurement.thighCm],
+  ]
+  for (const [label, value] of lengths) {
+    if (value != null) parts.push(`${label} ${formatLength(value, units)}`)
+  }
+  return parts.join(' · ')
 }
 
 function describeGoal(goal: Goal, units: Units): string {

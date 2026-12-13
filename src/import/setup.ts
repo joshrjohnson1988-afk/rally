@@ -8,6 +8,7 @@ import type {
   GoalKind,
   MealPlan,
   MealType,
+  MeasurementEntry,
   Profile,
   ProfileSettings,
   Program,
@@ -90,6 +91,27 @@ export interface SetupFile {
   mealPlan?: SetupMealPlan
   /** Extra weeks in the same import. */
   mealPlans?: SetupMealPlan[]
+  /** Baseline body check-in. Shown on the Body tab with the first weigh-in. */
+  bodyCheckIn?: SetupBodyCheckIn
+}
+
+export interface SetupBodyCheckIn {
+  date?: string
+  weightLb?: number
+  weightKg?: number
+  waistIn?: number
+  waistCm?: number
+  chestIn?: number
+  chestCm?: number
+  hipsIn?: number
+  hipsCm?: number
+  neckIn?: number
+  neckCm?: number
+  armIn?: number
+  armCm?: number
+  thighIn?: number
+  thighCm?: number
+  note?: string
 }
 
 export interface SetupMeal {
@@ -121,6 +143,7 @@ export interface MaterializedSetup {
   goals: Goal[]
   week: WeekPlan
   weight: WeightEntry
+  measurement?: MeasurementEntry
   mealPlans: MealPlan[]
 }
 
@@ -259,15 +282,19 @@ export function materializeSetup(
     createdAt: iso,
     updatedAt: iso,
   }
+  const checkIn = file.bodyCheckIn
+  const checkWeightKg = checkInWeightKg(checkIn)
+  const measurement = measurementFromCheckIn(checkIn, profileId, id, iso, today)
   const weight: WeightEntry = {
     id: id(),
     profileId,
-    date: today,
-    weightKg,
+    date: measurement || checkWeightKg != null ? (checkIn?.date ?? today) : today,
+    weightKg: checkWeightKg ?? weightKg,
+    note: checkIn?.note,
     loggedAt: iso,
     updatedAt: iso,
   }
-  return { profile, settings, program, goals, week, weight, mealPlans: mealPlansFromSetup(file, profileId, id, now) }
+  return { profile, settings, program, goals, week, weight, measurement, mealPlans: mealPlansFromSetup(file, profileId, id, now) }
 }
 
 export function mealPlansFromSetup(file: SetupFile, profileId: string, id: () => string, now = new Date()): MealPlan[] {
@@ -380,6 +407,49 @@ function defaultTitle(kind: GoalKind): string {
   return titles[kind]
 }
 
+function checkInWeightKg(checkIn?: SetupBodyCheckIn): number | undefined {
+  if (!checkIn) return undefined
+  if (checkIn.weightKg != null) return checkIn.weightKg
+  if (checkIn.weightLb != null) return lbToKg(checkIn.weightLb)
+  return undefined
+}
+
+function lengthToCm(inches?: number, cm?: number): number | undefined {
+  if (cm != null) return cm
+  if (inches != null) return inToCm(inches)
+  return undefined
+}
+
+function measurementFromCheckIn(
+  checkIn: SetupBodyCheckIn | undefined,
+  profileId: string,
+  id: () => string,
+  iso: string,
+  today: string,
+): MeasurementEntry | undefined {
+  if (!checkIn) return undefined
+  const waistCm = lengthToCm(checkIn.waistIn, checkIn.waistCm)
+  const chestCm = lengthToCm(checkIn.chestIn, checkIn.chestCm)
+  const hipsCm = lengthToCm(checkIn.hipsIn, checkIn.hipsCm)
+  const neckCm = lengthToCm(checkIn.neckIn, checkIn.neckCm)
+  const armCm = lengthToCm(checkIn.armIn, checkIn.armCm)
+  const thighCm = lengthToCm(checkIn.thighIn, checkIn.thighCm)
+  if ([waistCm, chestCm, hipsCm, neckCm, armCm, thighCm].every((value) => value == null)) return undefined
+  return {
+    id: id(),
+    profileId,
+    date: checkIn.date ?? today,
+    waistCm,
+    chestCm,
+    hipsCm,
+    neckCm,
+    armCm,
+    thighCm,
+    loggedAt: iso,
+    updatedAt: iso,
+  }
+}
+
 function validateSetup(raw: unknown): SetupFile | string {
   if (!raw || typeof raw !== 'object') return 'The setup needs to be a JSON object.'
   const record = raw as Record<string, unknown>
@@ -432,8 +502,41 @@ function validateSetup(raw: unknown): SetupFile | string {
       if (error) return error
     }
   }
+  if (record.bodyCheckIn != null) {
+    const error = validateBodyCheckIn(record.bodyCheckIn)
+    if (error) return error
+  }
 
   return raw as SetupFile
+}
+
+function validateBodyCheckIn(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return 'bodyCheckIn must be an object.'
+  const checkIn = value as Record<string, unknown>
+  if (typeof checkIn.date !== 'string' || !isValidISODate(checkIn.date)) return 'bodyCheckIn.date must be YYYY-MM-DD.'
+  if (checkIn.note != null && typeof checkIn.note !== 'string') return 'bodyCheckIn.note must be a string.'
+  const error =
+    optionalRange(checkIn.weightLb, 'bodyCheckIn.weightLb', 70, 700) ??
+    optionalRange(checkIn.weightKg, 'bodyCheckIn.weightKg', 30, 320) ??
+    optionalRange(checkIn.waistIn, 'bodyCheckIn.waistIn', 8, 80) ??
+    optionalRange(checkIn.waistCm, 'bodyCheckIn.waistCm', 20, 200) ??
+    optionalRange(checkIn.chestIn, 'bodyCheckIn.chestIn', 8, 80) ??
+    optionalRange(checkIn.chestCm, 'bodyCheckIn.chestCm', 20, 200) ??
+    optionalRange(checkIn.hipsIn, 'bodyCheckIn.hipsIn', 8, 80) ??
+    optionalRange(checkIn.hipsCm, 'bodyCheckIn.hipsCm', 20, 200) ??
+    optionalRange(checkIn.neckIn, 'bodyCheckIn.neckIn', 8, 30) ??
+    optionalRange(checkIn.neckCm, 'bodyCheckIn.neckCm', 20, 80) ??
+    optionalRange(checkIn.armIn, 'bodyCheckIn.armIn', 8, 40) ??
+    optionalRange(checkIn.armCm, 'bodyCheckIn.armCm', 20, 100) ??
+    optionalRange(checkIn.thighIn, 'bodyCheckIn.thighIn', 8, 50) ??
+    optionalRange(checkIn.thighCm, 'bodyCheckIn.thighCm', 20, 130)
+  return error
+}
+
+function optionalRange(value: unknown, label: string, min: number, max: number): string | null {
+  if (value == null) return null
+  if (!inRange(value, min, max)) return `${label} looks out of range.`
+  return null
 }
 
 const MEAL_SLOTS = new Set(['breakfast', 'lunch', 'dinner', 'snack', 'snacks'])

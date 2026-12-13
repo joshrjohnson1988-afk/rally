@@ -282,6 +282,9 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             }
             await repo.putMany(writes)
             if (data.weights.length === 0) await repo.put('weights', made.weight)
+            if (made.measurement && !data.measurements.some((entry) => entry.date === made.measurement?.date)) {
+              await repo.put('measurements', made.measurement)
+            }
             await upsertMealPlans(repo, data.mealPlans, made.mealPlans)
           } else {
             const made = materializeSetup(pending)
@@ -292,6 +295,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
               ...made.goals.map((goal) => write('goals', goal)),
               write('weeks', made.week),
               write('weights', made.weight),
+              ...(made.measurement ? [write('measurements', made.measurement)] : []),
               ...made.mealPlans.map((plan) => write('mealPlans', plan)),
             ])
             await repo.setActiveProfile(made.profile.id)
@@ -310,6 +314,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ...made.goals.map((goal) => write('goals', goal)),
             write('weeks', made.week),
             write('weights', made.weight),
+            ...(made.measurement ? [write('measurements', made.measurement)] : []),
             ...made.mealPlans.map((plan) => write('mealPlans', plan)),
           ])
           await repo.setActiveProfile(made.profile.id)

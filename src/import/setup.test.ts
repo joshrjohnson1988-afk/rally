@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { lbToKg, ozToMl } from '../domain/units.ts'
+import { inToCm, lbToKg, ozToMl } from '../domain/units.ts'
 import { decodePayload, encodePayload, materializeSetup, parseSetup } from './setup.ts'
 
 const example = JSON.parse(readFileSync(new URL('../../examples/josh-family-challenge.json', import.meta.url), 'utf8')) as unknown
@@ -10,16 +10,16 @@ describe('setup import', () => {
     const parsed = parseSetup(JSON.stringify(example))
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
-    const made = materializeSetup(parsed.value, { now: new Date(2026, 11, 13, 9, 0), id: sequence() })
+    const made = materializeSetup(parsed.value, { now: new Date(2026, 11, 16, 9, 0), id: sequence() })
     expect(made.profile.name).toBe('Josh')
     expect(made.profile.sex).toBe('male')
     expect(made.profile.age).toBe(38)
-    expect(made.profile.heightCm).toBeCloseTo(70 * 2.54, 4)
+    expect(made.profile.heightCm).toBeCloseTo(71 * 2.54, 4)
     expect(made.profile.dietaryNeeds).toEqual(['gluten-free'])
     expect(made.profile.foodPreferences).toContain('Gluten-free household')
     expect(made.profile.units).toBe('us')
-    expect(made.settings.calorieTarget).toBe(1760)
-    expect(made.settings.proteinTargetG).toBe(180)
+    expect(made.settings.calorieTarget).toBe(2050)
+    expect(made.settings.proteinTargetG).toBe(170)
     expect(made.settings.waterTargetMl).toBeCloseTo(ozToMl(64), 4)
     expect(made.settings.nightSnackHour).toBe(20)
     expect(made.settings.bedtimeTarget).toBe('22:30')
@@ -31,12 +31,20 @@ describe('setup import', () => {
     expect(made.program.startDate).toBe('2026-12-14')
     expect(made.week.weekStart).toBe('2026-12-14')
     expect(made.week.weekIndex).toBe(1)
-    expect(made.weight.weightKg).toBeCloseTo(lbToKg(219), 4)
+    expect(made.weight.date).toBe('2026-12-13')
+    expect(made.weight.weightKg).toBeCloseTo(lbToKg(213.6), 4)
+    expect(made.measurement?.date).toBe('2026-12-13')
+    expect(made.measurement?.waistCm).toBeCloseTo(inToCm(42), 4)
+    expect(made.measurement?.chestCm).toBeCloseTo(inToCm(43.5), 4)
+    expect(made.measurement?.hipsCm).toBeCloseTo(inToCm(45), 4)
+    expect(made.measurement?.neckCm).toBeCloseTo(inToCm(15.5), 4)
+    expect(made.measurement?.armCm).toBeCloseTo(inToCm(14), 4)
+    expect(made.measurement?.thighCm).toBeCloseTo(inToCm(24), 4)
     expect(made.mealPlans).toEqual([])
     const short = made.goals.find((goal) => goal.title === 'Lose 12-15 lb')
     const long = made.goals.find((goal) => goal.title === 'Long-term weight')
-    expect(short?.target).toBeCloseTo(lbToKg(205), 4)
-    expect(short?.startValue).toBeCloseTo(lbToKg(219), 4)
+    expect(short?.target).toBeCloseTo(lbToKg(200), 4)
+    expect(short?.startValue).toBeCloseTo(lbToKg(213.6), 4)
     expect(long?.target).toBeCloseTo(lbToKg(190), 4)
     expect(made.goals.find((goal) => goal.kind === 'no_soda')?.strict).toBe(false)
     expect(made.goals.find((goal) => goal.kind === 'workouts_per_week')?.target).toBe(4)
@@ -61,8 +69,17 @@ describe('setup import', () => {
     const encoded = encodePayload(parsed.value)
     const again = parseSetup(encoded)
     expect(again.ok).toBe(true)
-    if (again.ok) expect(again.value.profile.name).toBe('Josh')
+    if (again.ok) {
+      expect(again.value.profile.name).toBe('Josh')
+      expect(again.value.bodyCheckIn?.waistIn).toBe(42)
+      expect(again.value.bodyCheckIn?.weightLb).toBe(213.6)
+    }
     expect(decodePayload(encoded)).toContain('Josh')
+  })
+
+  it('rejects a body check-in without a date', () => {
+    const result = parseSetup(JSON.stringify({ version: 1, profile: { name: 'Josh', sex: 'male', age: 38, heightIn: 71, weightLb: 213.6, activityLevel: 'light' }, bodyCheckIn: { waistIn: 42 } }))
+    expect(result.ok).toBe(false)
   })
 
   it('rejects a payload without a profile', () => {

@@ -4,8 +4,8 @@
     "name": "Josh",
     "sex": "male",
     "age": 38,
-    "heightIn": 70,
-    "weightLb": 219,
+    "heightIn": 71,
+    "weightLb": 213.6,
     "activityLevel": "light",
     "units": "us",
     "dietaryNeeds": ["gluten-free"],
@@ -13,6 +13,8 @@
     "foodPreferences": "Gluten-free household. Simple food. Protein at every meal."
   },
   "settings": {
+    "calorieTarget": 2050,
+    "proteinTargetG": 170,
     "waterTargetOz": 64,
     "nightSnackHour": 20,
     "weekStartsOn": 1,
@@ -31,11 +33,11 @@
       "kind": "weight",
       "title": "Lose 12-15 lb",
       "direction": "decrease",
-      "target": 205,
+      "target": 200,
       "unit": "lb",
-      "start": 219,
+      "start": 213.6,
       "horizonWeeks": 8,
-      "notes": "Starting about 219 lb. Eight-week target is 205 lb, a loss of 12-15 lb. Long-term target is 190 lb."
+      "notes": "Starting at 213.6 lb. Eight-week target is about 200 lb, a loss of 12-15 lb. Long-term target is 190 lb."
     },
     {
       "kind": "weight",
@@ -43,7 +45,7 @@
       "direction": "decrease",
       "target": 190,
       "unit": "lb",
-      "start": 219,
+      "start": 213.6,
       "horizonWeeks": 30,
       "notes": "Long-term target is 190 lb. The longer horizon keeps the first week from demanding the whole change."
     },
@@ -117,5 +119,15 @@
       "unit": "oz",
       "notes": "At least 64 oz of water a day."
     }
-  ]
+  ],
+  "bodyCheckIn": {
+    "date": "2026-12-13",
+    "weightLb": 213.6,
+    "waistIn": 42,
+    "chestIn": 43.5,
+    "hipsIn": 45,
+    "neckIn": 15.5,
+    "armIn": 14,
+    "thighIn": 24
+  }
 }
