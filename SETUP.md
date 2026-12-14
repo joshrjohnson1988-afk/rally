@@ -28,6 +28,9 @@ Do this after the staging worker exists. The one-command script in section 6 cre
 4. Choose **Add**, type **Secret**, name `GEMINI_API_KEY`, and paste the Gemini key. Save.
 5. Add another secret named `TOKEN_SECRET`. The value is a long random string you invent (a password manager can generate one). This signs the 12-hour session and the lock-screen cookie. It is not the Gemini key.
 6. Add another secret named `ACCESS_PASSPHRASE`. This is the household passphrase you will type on the lock screen and in Rally Settings. It is not the Gemini key.
+7. Food search uses two more secrets, both on `rally-staging`, neither of them the Gemini key:
+   - `FDC_API_KEY` — the free USDA FoodData Central key. This one is already set on staging.
+   - `FATSECRET_CONSUMER_KEY` and `FATSECRET_CONSUMER_SECRET` — the FatSecret OAuth 1.0 consumer key and shared secret. Use OAuth 1.0. OAuth 2.0 token requests are limited to allowlisted IPs, and IP ranges need Premier, so they do not fit a Worker. If either FatSecret secret is missing, restaurant search is skipped and the phone says fatsecret is not connected. USDA is skipped the same way when `FDC_API_KEY` is missing.
 
 Production secrets, if you add them later, go on the worker named `rally-capture`, not on `rally-staging`. Do not deploy that worker until staging looks right.
 

@@ -93,9 +93,9 @@ const ICONS: Record<IconName, LucideIcon> = {
   wheat: Wheat,
 }
 
-export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
+export function Icon({ name, size = 22, filled = false }: { name: IconName; size?: number; filled?: boolean }) {
   const Glyph = ICONS[name]
-  return <Glyph className="icon" size={size} strokeWidth={1.8} aria-hidden />
+  return <Glyph className="icon" size={size} strokeWidth={1.8} aria-hidden fill={filled ? 'currentColor' : 'none'} />
 }
 
 export function Wordmark() {

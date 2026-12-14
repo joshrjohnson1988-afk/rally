@@ -36,7 +36,7 @@ export type GoalKind =
   | 'custom'
 
 export type Direction = 'decrease' | 'increase' | 'at_least' | 'at_most' | 'avoid'
-export type RecordSource = 'manual' | 'ai-estimate' | 'ai-extracted'
+export type RecordSource = 'manual' | 'ai-estimate' | 'ai-extracted' | 'usda' | 'fatsecret' | 'open-food-facts'
 export type ProgramStatus = 'active' | 'completed' | 'archived'
 
 export interface Profile {
@@ -174,6 +174,10 @@ export interface FoodEntry {
   occurredAt?: string
   favoriteId?: string
   recipeId?: string
+  /** Upstream food id. FatSecret allows this to be kept. */
+  externalId?: string
+  /** Upstream serving id. FatSecret allows this to be kept. */
+  servingId?: string
   source?: RecordSource
   updatedAt: string
   deletedAt?: string
@@ -189,6 +193,9 @@ export interface FavoriteFood {
   fat?: number
   useCount: number
   lastUsedAt: string
+  source?: RecordSource
+  externalId?: string
+  servingId?: string
   updatedAt: string
   deletedAt?: string
 }

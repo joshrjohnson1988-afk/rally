@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { dedupeFoods, groupFoods, parseFatSecretDescription, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, totalsForQuantity } from './model.ts'
+import type { FoodHit } from './model.ts'
+
+const egg = (source: FoodHit['source'], servings: number): FoodHit => ({
+  source,
+  externalId: source,
+  name: 'Egg',
+  brand: '',
+  servings: Array.from({ length: servings }, (_, index) => ({ id: String(index), label: '1 large', calories: 72, protein: 6, carbs: 0, fat: 5 })),
+})
+
+describe('food catalog math', () => {
+  it('multiplies a per-serving base once', () => {
+    const serving = { id: '1', label: '1 burger', calories: 220, protein: 12, carbs: 20, fat: 9 }
+    expect(totalsForQuantity(serving, 2).calories).toBe(440)
+    expect(totalsForQuantity(serving, 2).calories).not.toBe(880)
+    expect(totalsForQuantity(serving, 1).protein).toBe(12)
+  })
+
+  it('dedupes the same food and groups brands', () => {
+    const groups = groupFoods([
+      egg('usda', 1),
+      egg('fatsecret', 3),
+      { source: 'fatsecret', externalId: 'm', name: 'Big Mac', brand: "McDonald's", servings: [{ id: 's', label: '1 item', calories: 590 }] },
+    ])
+    expect(groups[0]?.name).toBe('Foods')
+    expect(groups[0]?.items).toHaveLength(1)
+    expect(groups[0]?.items[0]?.source).toBe('fatsecret')
+    expect(groups[1]?.name).toBe("McDonald's")
+    expect(dedupeFoods([egg('usda', 2), egg('fatsecret', 2)])).toHaveLength(1)
+  })
+
+  it('reads a FatSecret description and a USDA search row', () => {
+    const serving = parseFatSecretDescription('Per 1 large - Calories: 72kcal | Fat: 4.75g | Carbs: 0.36g | Protein: 6.28g', '9')
+    expect(serving).toMatchObject({ id: '9', label: '1 large', calories: 72, protein: 6.28 })
+    const hits = parseFatSecretSearch({
+      foods: { food: { food_id: '9', food_name: 'Egg', food_type: 'Generic', food_description: 'Per 1 large - Calories: 72kcal | Fat: 4.75g | Carbs: 0.36g | Protein: 6.28g' } },
+    })
+    expect(hits[0]?.brand).toBe('')
+    const usda = parseUsdaSearch({
+      foods: [{ fdcId: 171477, description: 'Egg, whole, raw', dataType: 'SR Legacy', foodNutrients: [{ nutrientId: 1008, value: 143 }, { nutrientId: 1003, value: 12.6 }] }],
+    })
+    expect(usda[0]).toMatchObject({ source: 'usda', externalId: '171477', servings: [{ label: '100 g', calories: 143 }] })
+  })
+
+  it('keeps a gluten-free mark only when Open Food Facts states it', () => {
+    const plain = parseOpenFoodFacts({ product: { product_name: 'Oats', nutriments: { 'energy-kcal_100g': 379 } } }, '12345678')
+    expect(plain?.glutenFree).toBeUndefined()
+    const marked = parseOpenFoodFacts({
+      product: { product_name: 'Oats', labels_tags: ['en:gluten-free'], nutriments: { 'energy-kcal_serving': 150, proteins_serving: 5 } },
+    }, '12345678')
+    expect(marked?.glutenFree).toBe(true)
+    expect(marked?.servings[0]?.calories).toBe(150)
+  })
+})

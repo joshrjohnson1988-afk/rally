@@ -129,7 +129,9 @@ interface FoodInput {
   date?: string
   loggedAt?: string
   occurredAt?: string
-  source?: 'manual' | 'ai-estimate' | 'ai-extracted'
+  source?: FoodEntry['source']
+  externalId?: string
+  servingId?: string
 }
 
 interface WeightInput {
@@ -458,12 +460,14 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             occurredAt: input.occurredAt ?? existing?.occurredAt,
             recipeId: input.recipeId ?? existing?.recipeId,
             source: input.source ?? existing?.source,
+            externalId: input.externalId ?? existing?.externalId,
+            servingId: input.servingId ?? existing?.servingId,
             updatedAt: iso,
           }
           const writes: Write[] = [write('foods', entry)]
           const favorite = data.favorites.find((item) => item.name.toLowerCase() === entry.name.toLowerCase())
           if (favorite) {
-            writes.push(write('favorites', { ...favorite, useCount: favorite.useCount + 1, lastUsedAt: iso, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat, updatedAt: iso }))
+            writes.push(write('favorites', { ...favorite, useCount: favorite.useCount + 1, lastUsedAt: iso, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat, source: entry.source ?? favorite.source, externalId: entry.externalId ?? favorite.externalId, servingId: entry.servingId ?? favorite.servingId, updatedAt: iso }))
           } else if (input.saveFavorite) {
             writes.push(write('favorites', favoriteFrom(data.profile.id, entry, iso)))
           }
@@ -479,7 +483,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const iso = new Date().toISOString()
           const existing = data.favorites.find((item) => item.name.toLowerCase() === input.name.trim().toLowerCase())
           if (existing) {
-            await repo.put('favorites', { ...existing, calories: Math.round(input.calories), protein: input.protein, carbs: input.carbs, fat: input.fat, updatedAt: iso })
+            await repo.put('favorites', { ...existing, calories: Math.round(input.calories), protein: input.protein, carbs: input.carbs, fat: input.fat, source: input.source ?? existing.source, externalId: input.externalId ?? existing.externalId, servingId: input.servingId ?? existing.servingId, updatedAt: iso })
             return
           }
           await repo.put('favorites', favoriteFrom(data.profile.id, {
@@ -488,6 +492,9 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             protein: input.protein,
             carbs: input.carbs,
             fat: input.fat,
+            source: input.source,
+            externalId: input.externalId,
+            servingId: input.servingId,
           }, iso))
         }),
       removeFavorite: (id) => run(async (repo) => { await repo.softDelete('favorites', id) }),
@@ -841,7 +848,7 @@ function write<T extends StoreValue>(store: StoreName, value: T): Write {
   return { store, value }
 }
 
-function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fat'>, iso: string): FavoriteFood {
+function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fat' | 'source' | 'externalId' | 'servingId'>, iso: string): FavoriteFood {
   return {
     id: crypto.randomUUID(),
     profileId,
@@ -850,6 +857,9 @@ function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calorie
     protein: food.protein,
     carbs: food.carbs,
     fat: food.fat,
+    source: food.source,
+    externalId: food.externalId,
+    servingId: food.servingId,
     useCount: 1,
     lastUsedAt: iso,
     updatedAt: iso,

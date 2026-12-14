@@ -328,6 +328,15 @@ textarea { min-height: 84px; resize: vertical; }
 .meal-line { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
 .meal-line em { font-style: normal; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scroller { overflow-x: auto; padding-bottom: 4px; }
+.food-search { min-width: 0; }
+.food-search p, .food-search strong, .food-search a, .food-hit { overflow-wrap: anywhere; }
+.food-local { display: flex; flex-wrap: wrap; gap: 8px; }
+.food-local .mini { min-width: 0; max-width: 100%; flex: 1 1 140px; }
+.food-hit { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; }
+.food-barcode { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.food-barcode input { width: 100%; }
+.attr-row { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 0.82rem; }
+.attr-row a { color: var(--muted); }
 .mini {
   min-width: 140px;
   text-align: left;

@@ -36,6 +36,14 @@ Recommendation: Workers static assets or Pages on the same Cloudflare account as
 
 A private repo alone hides the current source and history from new visitors. It does not hide the github.io site, and it does not delete clones or the Pages artifacts already stored by GitHub. That is why a history rewrite is optional once the repo is private: the public can no longer browse the commits, which was the main exposure. Rewrite only if you also want the objects gone from GitHub’s copy of the repo.
 
+## FatSecret food diary — flag for review
+
+Food search calls FatSecret with OAuth 1.0 (consumer key and secret on the worker). Their published storage rule says only `food_id` and `serving_id` may be kept indefinitely. Other fields, including calories, must be dropped or requested again within 24 hours unless they are marked storable.
+
+Rally stores `food_id` and `serving_id` on the logged row. It also stores the calories and macros Josh confirmed, on that private diary entry, as his own log of what he ate. That copy stays in IndexedDB on his phone. It is not a shared catalog and it is not sent back to FatSecret. This is the reading we are using. It is stricter than Nutritionix, which explicitly allows a personal food log, and it should be confirmed with FatSecret before the household depends on it. Attribution stays in the Eat screen: “Powered by fatsecret Platform API”.
+
+USDA FoodData Central is public domain (CC0); the screen cites it. Open Food Facts is ODbL: the screen links the project, and Rally does not republish their database.
+
 ## Safeguards already on rally-v2
 
 - `.gitignore` ignores `.env`, `.env.*`, `.dev.vars`, `.dev.vars.*`, `.wrangler`, `*.rally-backup.json`, `rally-backup-*.json`, `photos/`, and `*.heic`.

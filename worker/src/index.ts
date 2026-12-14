@@ -12,6 +12,7 @@ import {
 } from '../../src/capture/protocol.ts'
 import type { CaptureResult } from '../../src/capture/protocol.ts'
 import { HouseholdBudget, runBudget } from './budget.ts'
+import { foodBarcode, foodItem, searchFoods } from './food.ts'
 import { generateCapture, ProviderError } from './provider.ts'
 
 export { HouseholdBudget }
@@ -27,6 +28,12 @@ export interface Env {
   REQUIRE_BUDGET?: string
   CAPTURE_KV?: KVNamespace
   HOUSEHOLD?: { idFromName(name: string): unknown; get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> } }
+  /** USDA FoodData Central. Food search skips USDA when this is unset. */
+  FDC_API_KEY?: string
+  /** FatSecret OAuth 1.0 consumer key. Not the OAuth 2.0 client id. */
+  FATSECRET_CONSUMER_KEY?: string
+  /** FatSecret OAuth 1.0 consumer secret. */
+  FATSECRET_CONSUMER_SECRET?: string
 }
 
 interface KVNamespace {
@@ -43,6 +50,7 @@ export default {
       if (url.pathname === '/v1/session' && request.method === 'POST') return await session(request, env, origin)
       if (url.pathname === '/v1/analyze' && request.method === 'POST') return await analyze(request, env, origin)
       if (url.pathname === '/v1/usage' && request.method === 'GET') return await usage(request, env, origin)
+      if (url.pathname.startsWith('/v1/food/')) return await foodRoute(request, env, origin)
       if (url.pathname === '/v1/revoke' && request.method === 'POST') return await revoke(request, env, origin)
       if (url.pathname === '/v1/test/seed-spend' && request.method === 'POST') return await seedSpend(request, env, origin)
       return json({ error: 'Not found' }, 404, env, origin)
@@ -184,6 +192,40 @@ async function seedSpend(request: Request, env: Env, origin: string): Promise<Re
     recent: body?.recent,
   })
   return json(seeded, 200, env, origin)
+}
+
+async function foodRoute(request: Request, env: Env, origin: string): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'Not found' }, 404, env, origin)
+  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const device = await authorize(request, env)
+  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  const body = await request.json().catch(() => null) as { query?: string; code?: string; source?: string; id?: string } | null
+  const url = new URL(request.url)
+  try {
+    if (url.pathname === '/v1/food/search') {
+      const query = body?.query?.trim() ?? ''
+      if (query.length < 2) return json({ groups: [], unavailable: [] }, 200, env, origin)
+      return json(await searchFoods(env, query, device), 200, env, origin)
+    }
+    if (url.pathname === '/v1/food/item') {
+      const source = body?.source ?? ''
+      const id = body?.id?.trim() ?? ''
+      if (!id || (source !== 'usda' && source !== 'fatsecret')) return json({ error: 'Send a food id.' }, 400, env, origin)
+      return json(await foodItem(env, source, id, device), 200, env, origin)
+    }
+    if (url.pathname === '/v1/food/barcode') {
+      const code = body?.code?.trim() ?? ''
+      if (!/^\d{8,14}$/.test(code)) return json({ error: 'Type the barcode number.' }, 400, env, origin)
+      const item = await foodBarcode(code, device)
+      if (!item) return json({ error: 'No product was found for that barcode.' }, 404, env, origin)
+      return json({ item }, 200, env, origin)
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === 'FoodLimit') return json({ error: 'Too many food lookups. Wait a bit and try again.' }, 429, env, origin)
+    if (url.pathname === '/v1/food/barcode') return json({ error: 'The barcode lookup failed. Type it again or search by name.' }, 502, env, origin)
+    throw error
+  }
+  return json({ error: 'Not found' }, 404, env, origin)
 }
 
 async function usage(request: Request, env: Env, origin: string): Promise<Response> {

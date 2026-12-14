@@ -1,0 +1,276 @@
+export type FoodSource = 'usda' | 'fatsecret' | 'open-food-facts' | 'ai-estimate'
+
+export interface FoodServing {
+  id: string
+  label: string
+  calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
+}
+
+export interface FoodHit {
+  source: FoodSource
+  externalId: string
+  name: string
+  brand: string
+  /** True only when the source itself says the food is gluten-free. */
+  glutenFree?: boolean
+  servings: FoodServing[]
+}
+
+export interface FoodGroup {
+  name: string
+  kind: 'generic' | 'brand'
+  items: FoodHit[]
+}
+
+export interface FoodSearchPayload {
+  groups: FoodGroup[]
+  unavailable: FoodSource[]
+}
+
+const SOURCE_LABEL: Record<FoodSource, string> = {
+  usda: 'USDA',
+  fatsecret: 'fatsecret',
+  'open-food-facts': 'Open Food Facts',
+  'ai-estimate': 'Estimate',
+}
+
+export function foodSourceLabel(source: FoodSource): string {
+  return SOURCE_LABEL[source]
+}
+
+export function totalsForQuantity(serving: FoodServing, quantity: number): { calories: number; protein?: number; carbs?: number; fat?: number } {
+  const count = quantity > 0 ? quantity : 1
+  const scale = (value?: number) => value == null ? undefined : Math.round(value * count * 10) / 10
+  return {
+    calories: Math.round(serving.calories * count),
+    protein: scale(serving.protein),
+    carbs: scale(serving.carbs),
+    fat: scale(serving.fat),
+  }
+}
+
+function norm(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+function dedupeKey(hit: FoodHit): string {
+  return `${norm(hit.brand)}|${norm(hit.name)}`
+}
+
+/** Keep one row per brand and name. Prefer the hit that lists more real servings. */
+export function dedupeFoods(hits: FoodHit[]): FoodHit[] {
+  const byKey = new Map<string, FoodHit>()
+  for (const hit of hits) {
+    const key = dedupeKey(hit)
+    const current = byKey.get(key)
+    if (!current || hit.servings.length > current.servings.length) byKey.set(key, hit)
+  }
+  return [...byKey.values()]
+}
+
+export function groupFoods(hits: FoodHit[]): FoodGroup[] {
+  const groups = new Map<string, FoodGroup>()
+  for (const hit of dedupeFoods(hits)) {
+    const name = hit.brand.trim() || 'Foods'
+    const kind = hit.brand.trim() ? 'brand' : 'generic'
+    const group = groups.get(`${kind}|${norm(name)}`) ?? { name, kind, items: [] }
+    group.items.push(hit)
+    groups.set(`${kind}|${norm(name)}`, group)
+  }
+  return [...groups.values()].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'generic' ? -1 : 1
+    return a.name.localeCompare(b.name)
+  })
+}
+
+function num(value: unknown): number | undefined {
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function list<T>(value: T | T[] | undefined | null): T[] {
+  if (value == null) return []
+  return Array.isArray(value) ? value : [value]
+}
+
+export function parseFatSecretDescription(description: string, foodId: string): FoodServing | null {
+  const match = /Per\s+(.+?)\s+-\s+Calories:\s*([\d.]+)\s*kcal.*?Fat:\s*([\d.]+)\s*g.*?Carbs:\s*([\d.]+)\s*g.*?Protein:\s*([\d.]+)\s*g/i.exec(description)
+  if (!match) return null
+  const calories = num(match[2])
+  if (calories == null) return null
+  return {
+    id: foodId,
+    label: match[1].trim(),
+    calories,
+    fat: num(match[3]),
+    carbs: num(match[4]),
+    protein: num(match[5]),
+  }
+}
+
+export function parseFatSecretSearch(payload: unknown): FoodHit[] {
+  const root = payload as { foods?: { food?: unknown } }
+  return list(root.foods?.food).flatMap((item) => {
+    const food = item as { food_id?: unknown; food_name?: unknown; food_type?: unknown; brand_name?: unknown; food_description?: unknown }
+    const id = String(food.food_id ?? '')
+    const name = String(food.food_name ?? '').trim()
+    const serving = parseFatSecretDescription(String(food.food_description ?? ''), id)
+    if (!id || !name || !serving) return []
+    const brand = food.food_type === 'Brand' ? String(food.brand_name ?? '').trim() : ''
+    return [{ source: 'fatsecret' as const, externalId: id, name, brand, servings: [serving] }]
+  })
+}
+
+export function parseFatSecretFood(payload: unknown): FoodHit | null {
+  const food = (payload as { food?: { food_id?: unknown; food_name?: unknown; food_type?: unknown; brand_name?: unknown; servings?: { serving?: unknown } } }).food
+  if (!food) return null
+  const id = String(food.food_id ?? '')
+  const name = String(food.food_name ?? '').trim()
+  const servings = list(food.servings?.serving).flatMap((item) => {
+    const serving = item as { serving_id?: unknown; serving_description?: unknown; calories?: unknown; protein?: unknown; carbohydrate?: unknown; fat?: unknown }
+    const calories = num(serving.calories)
+    const servingId = String(serving.serving_id ?? '')
+    if (!servingId || calories == null) return []
+    return [{
+      id: servingId,
+      label: String(serving.serving_description ?? '1 serving'),
+      calories,
+      protein: num(serving.protein),
+      carbs: num(serving.carbohydrate),
+      fat: num(serving.fat),
+    }]
+  })
+  if (!id || !name || !servings.length) return null
+  const brand = food.food_type === 'Brand' ? String(food.brand_name ?? '').trim() : ''
+  return { source: 'fatsecret', externalId: id, name, brand, servings }
+}
+
+interface UsdaNutrient { nutrientId?: number; nutrientName?: string; value?: number; amount?: number; nutrient?: { id?: number; name?: string } }
+
+function usdaAmount(nutrients: UsdaNutrient[], ids: number[]): number | undefined {
+  for (const id of ids) {
+    const found = nutrients.find((item) => item.nutrientId === id || item.nutrient?.id === id)
+    const value = num(found?.value ?? found?.amount)
+    if (value != null) return value
+  }
+  return undefined
+}
+
+function usdaServing(nutrients: UsdaNutrient[], label: string, id: string, grams?: number): FoodServing | null {
+  const per100 = grams != null && grams > 0 ? grams / 100 : 1
+  const calories = usdaAmount(nutrients, [1008, 2047, 2048])
+  if (calories == null) return null
+  const scale = (value?: number) => value == null ? undefined : Math.round(value * per100 * 10) / 10
+  return {
+    id,
+    label,
+    calories: Math.round(calories * per100),
+    protein: scale(usdaAmount(nutrients, [1003])),
+    carbs: scale(usdaAmount(nutrients, [1005])),
+    fat: scale(usdaAmount(nutrients, [1004])),
+  }
+}
+
+export function parseUsdaSearch(payload: unknown): FoodHit[] {
+  const foods = (payload as { foods?: unknown[] }).foods ?? []
+  return foods.flatMap((item) => {
+    const food = item as {
+      fdcId?: number
+      description?: string
+      dataType?: string
+      brandOwner?: string
+      brandName?: string
+      householdServingFullText?: string
+      servingSize?: number
+      servingSizeUnit?: string
+      foodNutrients?: UsdaNutrient[]
+    }
+    const id = food.fdcId ? String(food.fdcId) : ''
+    const name = food.description?.trim() ?? ''
+    const branded = food.dataType === 'Branded'
+    const label = food.householdServingFullText
+      || (food.servingSize ? `${food.servingSize} ${food.servingSizeUnit || 'g'}` : '100 g')
+    const grams = branded ? undefined : (food.servingSize && food.servingSize !== 100 ? food.servingSize : undefined)
+    const serving = usdaServing(food.foodNutrients ?? [], label, id, branded ? undefined : grams ?? (label === '100 g' ? 100 : undefined))
+    if (!id || !name || !serving) return []
+    const brand = branded ? (food.brandOwner || food.brandName || '').trim() : ''
+    return [{ source: 'usda' as const, externalId: id, name, brand, servings: [serving] }]
+  })
+}
+
+export function parseUsdaFood(payload: unknown): FoodHit | null {
+  const food = payload as {
+    fdcId?: number
+    description?: string
+    dataType?: string
+    brandOwner?: string
+    brandName?: string
+    foodNutrients?: UsdaNutrient[]
+    foodPortions?: { id?: number; gramWeight?: number; portionDescription?: string; modifier?: string; amount?: number }[]
+    householdServingFullText?: string
+    servingSize?: number
+    servingSizeUnit?: string
+    labelNutrients?: { calories?: { value?: number }; protein?: { value?: number }; carbohydrates?: { value?: number }; fat?: { value?: number } }
+  }
+  const id = food.fdcId ? String(food.fdcId) : ''
+  const name = food.description?.trim() ?? ''
+  if (!id || !name) return null
+  const branded = food.dataType === 'Branded'
+  const brand = branded ? (food.brandOwner || food.brandName || '').trim() : ''
+  if (branded && food.labelNutrients?.calories?.value != null) {
+    return {
+      source: 'usda',
+      externalId: id,
+      name,
+      brand,
+      servings: [{
+        id,
+        label: food.householdServingFullText || (food.servingSize ? `${food.servingSize} ${food.servingSizeUnit || 'g'}` : '1 serving'),
+        calories: food.labelNutrients.calories.value,
+        protein: food.labelNutrients.protein?.value,
+        carbs: food.labelNutrients.carbohydrates?.value,
+        fat: food.labelNutrients.fat?.value,
+      }],
+    }
+  }
+  const portions = food.foodPortions ?? []
+  const servings = portions.flatMap((portion) => {
+    const grams = portion.gramWeight
+    const label = [portion.amount, portion.modifier, portion.portionDescription].filter(Boolean).join(' ').trim() || (grams ? `${grams} g` : '')
+    const serving = usdaServing(food.foodNutrients ?? [], label || '100 g', String(portion.id ?? id), grams ?? 100)
+    return serving ? [serving] : []
+  })
+  const fallback = usdaServing(food.foodNutrients ?? [], '100 g', id, 100)
+  const chosen = servings.length ? servings : (fallback ? [fallback] : [])
+  if (!chosen.length) return null
+  return { source: 'usda', externalId: id, name, brand, servings: chosen }
+}
+
+export function parseOpenFoodFacts(payload: unknown, code: string): FoodHit | null {
+  const product = (payload as { product?: { product_name?: string; brands?: string; serving_size?: string; labels_tags?: string[]; nutriments?: Record<string, number> } }).product
+  if (!product?.product_name) return null
+  const nutriments = product.nutriments ?? {}
+  const perServing = nutriments['energy-kcal_serving'] != null
+  const calories = perServing ? nutriments['energy-kcal_serving'] : nutriments['energy-kcal_100g']
+  if (calories == null) return null
+  const pick = (servingKey: string, per100Key: string) => perServing ? nutriments[servingKey] : nutriments[per100Key]
+  const glutenFree = product.labels_tags?.includes('en:gluten-free') ? true : undefined
+  return {
+    source: 'open-food-facts',
+    externalId: code,
+    name: product.product_name.trim(),
+    brand: (product.brands ?? '').split(',')[0]?.trim() ?? '',
+    glutenFree,
+    servings: [{
+      id: code,
+      label: perServing ? (product.serving_size || '1 serving') : '100 g',
+      calories,
+      protein: pick('proteins_serving', 'proteins_100g'),
+      carbs: pick('carbohydrates_serving', 'carbohydrates_100g'),
+      fat: pick('fat_serving', 'fat_100g'),
+    }],
+  }
+}

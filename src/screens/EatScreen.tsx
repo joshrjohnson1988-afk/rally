@@ -1,30 +1,25 @@
-import { useMemo, useState } from 'react'
-import { searchCatalog } from '../data/catalog.ts'
+import { useState } from 'react'
 import { Icon } from '../components/Icon.tsx'
-import { Chip, SegmentedControl } from '../components/system.tsx'
+import { SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { MEAL_LABEL, MEAL_ORDER } from '../domain/types.ts'
+import { MEAL_LABEL } from '../domain/types.ts'
 import type { MealType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
-
-type Catalog = ReturnType<typeof searchCatalog>[number]
+import { FoodSearch } from './FoodSearch.tsx'
 
 export function EatScreen() {
   const rally = useRally()
   const data = rally.bundle
   const [tab, setTab] = useState<'food' | 'drinks'>('food')
   const [meal, setMeal] = useState<MealType>(defaultMealForHour(new Date().getHours()))
-  const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', favorite: true })
-  const glutenFree = data?.profile.dietaryNeeds.includes('gluten-free') ?? false
   const foods = (data?.foods ?? []).filter((food) => food.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const drinks = (data?.drinks ?? []).filter((drink) => drink.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const favorites = [...(data?.favorites ?? [])].sort((a, b) => b.useCount - a.useCount || b.lastUsedAt.localeCompare(a.lastUsedAt))
   const recent = recentFoods(data?.foods ?? [])
-  const catalog = useMemo(() => searchCatalog(query, glutenFree).slice(0, 20), [query, glutenFree])
   if (!data) return null
   const water = drinks.filter((drink) => drink.kind === 'water').reduce((sum, drink) => sum + drink.amountMl, 0)
 
@@ -48,18 +43,6 @@ export function EatScreen() {
     setOpen(false)
   }
 
-  async function logCatalog(item: Catalog) {
-    await rally.addFood({
-      name: item.name,
-      calories: item.calories,
-      protein: item.protein,
-      carbs: item.carbs,
-      fat: item.fat,
-      meal,
-      saveFavorite: false,
-    })
-  }
-
   return (
     <main className="page">
       <header className="topbar"><h1>Eat</h1></header>
@@ -72,38 +55,8 @@ export function EatScreen() {
       />
       {tab === 'food' ? (
         <>
-          <div className="chips">
-            {MEAL_ORDER.map((item) => (
-              <Chip key={item} selected={meal === item} onClick={() => setMeal(item)}>{MEAL_LABEL[item]}</Chip>
-            ))}
-          </div>
+          <FoodSearch meal={meal} onMeal={setMeal} favorites={favorites} recent={recent} />
           <Button testId="add-food" onClick={openNew}>Add {MEAL_LABEL[meal].toLowerCase()}</Button>
-          {favorites.length ? (
-            <section>
-              <h2>Favorites</h2>
-              <div className="scroller">
-                {favorites.map((food) => (
-                  <button key={food.id} type="button" className="mini" onClick={() => void rally.addFood({ name: food.name, calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat, meal })}>
-                    <strong>{food.name}</strong>
-                    <span>{food.calories} cal</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {recent.length ? (
-            <section>
-              <h2>Recent</h2>
-              <div className="scroller">
-                {recent.slice(0, 8).map((food) => (
-                  <button key={food.id} type="button" className="mini" onClick={() => void rally.addFood({ name: food.name, calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat, meal })}>
-                    <strong>{food.name}</strong>
-                    <span>{food.calories} cal</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : null}
           <section className="stack">
             {foods.length ? foods.map((food) => {
               const late = isNightSnack(food, data.settings.nightSnackHour)
@@ -118,20 +71,6 @@ export function EatScreen() {
               )
             }) : <Empty title="Nothing logged" body="Tap a favorite or add something from the list." />}
           </section>
-          <Field label="Search foods">
-            <input value={query} placeholder="chicken, fries, yogurt" onChange={(event) => setQuery(event.target.value)} />
-          </Field>
-          <div className="stack">
-            {catalog.map((item) => (
-              <button key={item.id} type="button" className="row as-button" onClick={() => void logCatalog(item)}>
-                <div>
-                  <strong>{item.name}</strong>
-                  <p>{item.serving} · {item.calories} cal{item.protein != null ? ` · ${item.protein}p` : ''}{!item.glutenFree ? ' · gluten' : ''}</p>
-                </div>
-                <Icon name="plus" />
-              </button>
-            ))}
-          </div>
         </>
       ) : (
         <DrinksTab waterMl={water} drinks={drinks} units={data.profile.units} />
