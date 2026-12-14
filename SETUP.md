@@ -4,7 +4,7 @@ The phone app stays on the phone. Photos that you choose to analyze go to a Clou
 
 You can do this from the Cloudflare website. If someone is helping you and already has Cloudflare connected on their machine, they can use the commands in the last section instead. Either way, do not put the key in a file that gets committed.
 
-The $10 monthly cap is a Durable Object named `HouseholdBudget`. Staging (`rally-capture-staging`) is a different worker from production (`rally-capture`). `npm run deploy:staging` never deploys production.
+The $10 monthly cap is a Durable Object named `HouseholdBudget`. Staging is one worker, `rally-staging`, at `https://rally-staging.joshrjohnson.workers.dev`. That same URL is the site and the capture API. Production is a different worker, `rally-capture`. `npm run deploy:staging` never deploys production.
 
 ## 1. Create the Cloudflare account
 
@@ -20,30 +20,33 @@ The $10 monthly cap is a Durable Object named `HouseholdBudget`. Staging (`rally
 
 ## 3. Put the secrets on the staging worker
 
-Do this after the staging worker exists. The one-command script in section 6 creates the worker. If you prefer to create it by hand first: Workers & Pages → Create → select "Start with Hello World" or import the `worker` folder later. Name it `rally-capture-staging`.
+Do this after the staging worker exists. The one-command script in section 6 creates the worker. If you prefer to create it by hand first: Workers & Pages → Create → select "Start with Hello World" or import the repository later. Name it `rally-staging`.
 
 1. In the Cloudflare dashboard, open **Workers & Pages**.
-2. Open **rally-capture-staging**.
+2. Open **rally-staging**.
 3. Open **Settings** → **Variables and Secrets**.
 4. Choose **Add**, type **Secret**, name `GEMINI_API_KEY`, and paste the Gemini key. Save.
-5. Add another secret named `TOKEN_SECRET`. The value is a long random string you invent (a password manager can generate one). This signs the 12-hour session. It is not the Gemini key.
-6. Add another secret named `ACCESS_PASSPHRASE`. This is the household passphrase you will type into Rally Settings. It is not the Gemini key.
+5. Add another secret named `TOKEN_SECRET`. The value is a long random string you invent (a password manager can generate one). This signs the 12-hour session and the lock-screen cookie. It is not the Gemini key.
+6. Add another secret named `ACCESS_PASSPHRASE`. This is the household passphrase you will type on the lock screen and in Rally Settings. It is not the Gemini key.
 
-Production secrets, if you add them later, go on the worker named `rally-capture`, not on the staging worker. Do not deploy that worker until staging looks right.
+Production secrets, if you add them later, go on the worker named `rally-capture`, not on `rally-staging`. Do not deploy that worker until staging looks right.
 
-## 4. The staging website is a Worker, not Pages
+## 4. Staging is one Worker, not Pages
 
-This Cloudflare account cannot use the Pages API. The staging site is a Worker named `rally-staging` that serves the built files as static assets. Its address is `https://rally-staging.joshrjohnson.workers.dev`.
+This Cloudflare account cannot use the Pages API. `rally-staging` serves the lock screen, the `/v1` capture API, and the built files. Its address is `https://rally-staging.joshrjohnson.workers.dev`. `APP_GATE=1` is set in `wrangler.assets.toml`, so the shell asks for the passphrase. The Durable Object `HouseholdBudget` is bound on that same worker. If that binding is missing, the lock screen fails closed.
 
-You do not connect GitHub in Pages, and you do not turn on automatic production deploys. `npm run deploy:staging` publishes that site. The site worker has no secrets. The Gemini key stays on `rally-capture-staging`.
+You do not connect GitHub in Pages, and you do not turn on automatic production deploys. `npm run deploy:staging` publishes this one worker. There is no second capture worker.
+
+Cloudflare Access (Zero Trust, free for a small team) is the alternative to the built-in lock screen: put Access in front of `rally-staging` and remove `APP_GATE`.
 
 ## 5. Point the phone app at the worker
 
 1. Open `https://rally-staging.joshrjohnson.workers.dev`.
-2. Settings → AI Capture.
-3. Worker URL: `https://rally-capture-staging.joshrjohnson.workers.dev`. That URL is not a secret.
-4. Household passphrase: the same value as `ACCESS_PASSPHRASE`.
-5. Tap Connect. The phone keeps a 12-hour token in `sessionStorage`.
+2. Enter the household passphrase on the lock screen.
+3. Settings → AI Capture.
+4. Worker URL: already filled in as `https://rally-staging.joshrjohnson.workers.dev`. That URL is not a secret. It is the same address as the site.
+5. Household passphrase: the same value as `ACCESS_PASSPHRASE`.
+6. Tap Connect. The phone keeps a 12-hour token in `sessionStorage`.
 
 The first capture asks you to agree before anything is sent. Nothing is written on the phone until you tap Confirm and log.
 
@@ -55,9 +58,9 @@ From the rally folder, after `npx wrangler login` has been done once on that mac
 npm run deploy:staging
 ```
 
-That builds the site with `VITE_BASE=/`, scans `dist/` for keys and private data, deploys the **staging** capture worker, and deploys the site worker `rally-staging` with Workers static assets. It does not deploy `rally-capture`, it does not use Pages, and it does not print secret values. Add the secrets in the dashboard (section 3) before you expect captures to succeed. The script cannot invent those secrets.
+That builds the site with `VITE_BASE=/`, scans `dist/` for keys and private data, and deploys the one worker `rally-staging`. The entry is `worker/src/staging-entry.ts`: the gate, then `/v1` on the capture handler, then static assets (`run_worker_first`). It does not deploy `rally-capture`, it does not use Pages, and it does not print secret values. Add the secrets in the dashboard (section 3) before you expect captures to succeed. The script cannot invent those secrets.
 
-`worker/wrangler.toml` already has the staging environment: worker name `rally-capture-staging`, its own Durable Object, and `ALLOWED_ORIGIN` set to `https://rally-staging.joshrjohnson.workers.dev`. Do not leave production `ALLOWED_ORIGIN` empty.
+`wrangler.assets.toml` is that worker: `APP_GATE=1`, the `HOUSEHOLD` Durable Object (`new_sqlite_classes`), and `ALLOWED_ORIGIN` set to `https://rally-staging.joshrjohnson.workers.dev`. `worker/wrangler.toml` is production only. Do not leave production `ALLOWED_ORIGIN` empty.
 
 ## 7. Local check on a machine that has the key
 
@@ -87,12 +90,10 @@ The same result as the dashboard clicks:
 
 ```bash
 npx wrangler login
-cd worker
-npx wrangler secret put GEMINI_API_KEY --env staging
-npx wrangler secret put TOKEN_SECRET --env staging
-npx wrangler secret put ACCESS_PASSPHRASE --env staging
-cd ..
+npx wrangler secret put GEMINI_API_KEY --config wrangler.assets.toml
+npx wrangler secret put TOKEN_SECRET --config wrangler.assets.toml
+npx wrangler secret put ACCESS_PASSPHRASE --config wrangler.assets.toml
 npm run deploy:staging
 ```
 
-`wrangler secret put` prompts for the value. Do not pass the secret on the command line if it would land in shell history you commit. Do not deploy with `--env` omitted. That targets production.
+`wrangler secret put` prompts for the value. Do not pass the secret on the command line if it would land in shell history you commit. Do not deploy `worker/wrangler.toml` with no config override. That targets production.

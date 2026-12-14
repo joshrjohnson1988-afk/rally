@@ -35,6 +35,34 @@ export function scalePortion(portion: string | undefined, quantity: number, port
   return `${match[1] ?? ''}${shown}${match[3]}`
 }
 
+/** Amount and calories on a drink row. The word "drink" is not a substitute for either. */
+export function drinkSummary(item: { amountMl?: number; calories?: number; portion?: string }): string {
+  const parts: string[] = []
+  if (item.amountMl != null && item.amountMl > 0) parts.push(`${Math.round(item.amountMl)} ml`)
+  if (item.calories != null) parts.push(`${Math.round(item.calories)} kcal`)
+  if (!parts.length && item.portion) parts.push(item.portion)
+  return parts.join(' · ')
+}
+
+/** One incomplete record still uses Confirm and log. Save ready records is only a mixed multi-record capture. */
+export function confirmLabel(itemCount: number, readyCount: number): 'Confirm and log' | 'Save ready records' {
+  if (itemCount > 1 && readyCount > 0 && readyCount < itemCount) return 'Save ready records'
+  return 'Confirm and log'
+}
+
+export function confirmHint(items: { needsDate?: boolean; futureDate?: string; staleDate?: string }[]): string | null {
+  if (!items.some((item) => item.needsDate || item.futureDate || item.staleDate)) return null
+  if (items.length === 1 && items[0]?.needsDate && !items[0].futureDate && !items[0].staleDate) return 'Pick a date'
+  return 'Choose a date above before logging.'
+}
+
+export function unrecognizedCaptureMessage(kind: string, itemCount: number, textSource: boolean): string | null {
+  if (kind !== 'unknown' && itemCount > 0) return null
+  return textSource
+    ? "Couldn't find food, a scale, or a workout in this note."
+    : "Couldn't find food, a scale, or a workout in this image."
+}
+
 export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number; portionFor?: number }): string {
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
   if (item.perCalories == null || item.calories == null) return scalePortion(item.portion, quantity, item.portionFor ?? quantity) ?? ''

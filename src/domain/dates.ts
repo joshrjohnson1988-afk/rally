@@ -103,6 +103,19 @@ export function formatFriendlyDate(iso: string): string {
   return `${month} ${Number(match[3])}, ${match[1]}`
 }
 
+/** Local date and time for an ISO timestamp. The UTC clock in the string is not shown. */
+export function formatLocalDateTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return formatFriendlyDate(iso)
+  const month = MONTHS[date.getMonth()]
+  if (!month) return formatFriendlyDate(iso)
+  const hour = date.getHours()
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const shown = hour % 12 || 12
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${month} ${date.getDate()}, ${date.getFullYear()} ${shown}:${minute} ${suffix}`
+}
+
 export function formatShortDate(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
   if (!match) return parseISODate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })

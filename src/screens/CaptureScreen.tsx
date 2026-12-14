@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
 import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
-import { basisFromText, captureFlags, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector } from '../capture/save.ts'
+import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
 import { formatFriendlyDate, formatShortDate } from '../domain/dates.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Button, Sheet } from '../components/ui.tsx'
@@ -92,6 +92,13 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
     format: 'rally-capture', kind: 'steps', confidence: 0.9,
     items: [{ recordType: 'steps', name: 'Daily steps', basis: 'extracted', confidence: 0.9, steps: 8420, stepsAreDailyTotal: true, date: '2024-12-14' }],
   },
+  drink: {
+    format: 'rally-capture', kind: 'drink', confidence: 0.9,
+    items: [{ recordType: 'drink', name: 'Cola', basis: 'extracted', confidence: 0.9, drinkKind: 'soda', amountMl: 355, calories: 140, quantity: 1, date: '2026-12-14' }],
+  },
+  unknown: {
+    format: 'rally-capture', kind: 'unknown', confidence: 0.2, items: [],
+  },
 } : {}
 
 export function CaptureScreen() {
@@ -116,6 +123,7 @@ export function CaptureScreen() {
   const [excluded, setExcluded] = useState<string[]>([])
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
+  const lastAction = useRef<(() => Promise<void>) | null>(null)
   useEffect(() => {
     document.documentElement.dataset.capture = phase === 'landing' ? '' : 'active'
     return () => { delete document.documentElement.dataset.capture }
@@ -139,6 +147,7 @@ export function CaptureScreen() {
   const consented = profileId ? localStorage.getItem(consentKey(profileId)) === 'yes' : false
 
   function run(action: () => Promise<void>) {
+    lastAction.current = action
     setError('')
     setUndoReady(false)
     setPhase('analyzing')
@@ -202,6 +211,15 @@ export function CaptureScreen() {
   }
 
   function openResult(next: CaptureResult, fromFixture: boolean, hash: string, textSource: boolean) {
+    const rejected = unrecognizedCaptureMessage(next.kind, next.items.length, textSource)
+    if (rejected) {
+      setResult(null)
+      setItems([])
+      setFixture(fromFixture)
+      setError(rejected)
+      setPhase('error')
+      return
+    }
     const today = todayIso()
     setResult(next)
     setExcluded([])
@@ -355,13 +373,24 @@ export function CaptureScreen() {
   }
 
   if (phase === 'error') {
+    const unrecognized = error.startsWith("Couldn't find food, a scale, or a workout")
     return (
-      <main className="page">
+      <main className="page" data-testid="capture-error">
         <h1>Capture didn’t finish</h1>
         {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
         <p className="error">{error}</p>
-        <Button testId="capture-retry" onClick={() => setPhase('landing')}>Try again</Button>
-        <Link to="/eat">Log it yourself</Link>
+        {unrecognized ? (
+          <>
+            <Button testId="capture-retry" onClick={() => { const action = lastAction.current; if (action) run(action); else setPhase('landing') }}>Retry</Button>
+            <Button tone="ghost" testId="capture-another" onClick={() => { setPreview(''); setZoom(false); setResult(null); setItems([]); setError(''); setPhase('landing') }}>Try another</Button>
+            <Link to="/eat" data-testid="capture-manual">Log manually</Link>
+          </>
+        ) : (
+          <>
+            <Button testId="capture-retry" onClick={() => setPhase('landing')}>Try again</Button>
+            <Link to="/eat">Log it yourself</Link>
+          </>
+        )}
       </main>
     )
   }
@@ -379,6 +408,7 @@ export function CaptureScreen() {
     const future = items.find((item) => item.futureDate)
     const stale = items.find((item) => item.staleDate)
     const dateBlocked = items.some((item) => item.futureDate || item.staleDate || item.needsDate)
+    const hint = confirmHint(items)
     const sheet = expanded == null ? undefined : items[expanded]
     const stepItem = items.find((item) => item.recordType === 'steps')
     const loggedSteps = stepItem?.date ? data.steps.find((entry) => entry.date === stepItem.date)?.steps : undefined
@@ -448,7 +478,7 @@ export function CaptureScreen() {
         {items.map((item, index) => item.recordType === 'weight' || item.recordType === 'measurement' ? null : (
           <article key={`${item.recordType}-${index}`} className="hero-card" data-testid={`capture-item-${item.recordType}`}>
             <button type="button" className="summary-row" onClick={() => setExpanded(expanded === index ? null : index)}>
-              <span className="summary-copy"><strong>{item.name}</strong><span className="muted">{item.recordType === 'food' ? servingSummary(item) : item.recordType === 'steps' && item.stepsAreDailyTotal ? 'Daily total' : item.recordType === 'workout' ? 'This workout' : (item.portion ?? item.recordType)}{item.recordType === 'food' ? '' : item.minutes != null ? ` · ${item.minutes} min` : ''}{item.distanceMi != null ? ` · ${item.distanceMi} mi` : ''}{item.activeCalories != null ? ` · ${item.activeCalories} cal` : ''}{item.steps != null ? ` · ${item.steps.toLocaleString('en-US')} steps` : ''}</span></span>
+              <span className="summary-copy"><strong>{item.name}</strong><span className="muted">{item.recordType === 'food' ? servingSummary(item) : item.recordType === 'drink' ? drinkSummary(item) : item.recordType === 'steps' && item.stepsAreDailyTotal ? 'Daily total' : item.recordType === 'workout' ? 'This workout' : (item.portion ?? item.recordType)}{item.recordType === 'food' || item.recordType === 'drink' ? '' : item.minutes != null ? ` · ${item.minutes} min` : ''}{item.distanceMi != null ? ` · ${item.distanceMi} mi` : ''}{item.activeCalories != null ? ` · ${item.activeCalories} cal` : ''}{item.steps != null ? ` · ${item.steps.toLocaleString('en-US')} steps` : ''}</span></span>
               <span>{expanded === index ? 'Hide' : 'Edit'}</span>
             </button>
             {item.recordType === 'steps' && item.stepsAreDailyTotal && loggedSteps != null ? <p className="error" data-testid="replaces-steps">Replaces {loggedSteps.toLocaleString('en-US')} steps already logged {item.date === todayIso() ? 'today' : `on ${formatFriendlyDate(item.date ?? '')}`}</p> : null}
@@ -457,8 +487,8 @@ export function CaptureScreen() {
           </article>
         ))}
         <div className="confirm-bar">
-          {unknown ? null : <Button testId="confirm-capture" disabled={dateBlocked || ready.length === 0} onClick={() => void confirm()}>{ready.length < items.length ? 'Save ready records' : 'Confirm and log'}</Button>}
-          {dateBlocked ? <p className="muted" data-testid="confirm-hint">Choose a date above before logging.</p> : null}
+          {unknown ? null : <Button testId="confirm-capture" disabled={dateBlocked || ready.length === 0} onClick={() => void confirm()}>{confirmLabel(items.length, ready.length)}</Button>}
+          {hint ? <p className="muted" data-testid="confirm-hint">{hint}</p> : null}
           <Button tone="ghost" onClick={() => { setPreview(''); setZoom(false); setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
         </div>
         <Sheet open={sheet != null} title={sheet?.name ?? 'Edit'} onClose={() => setExpanded(null)}>
@@ -537,6 +567,8 @@ export function CaptureScreen() {
             <Button tone="ghost" testId="stub-preview" onClick={() => { setPreview(stubPhoto()); setFixture(true) }}>Stub: preview</Button>
             <Button tone="ghost" testId="stub-analyzing" onClick={() => { setPreview(stubPhoto()); setFixture(true); setPhase('analyzing') }}>Stub: analyzing</Button>
             <Button tone="ghost" testId="stub-error" onClick={() => { setFixture(true); setError('AI is busy, try again in a minute'); setPhase('error') }}>Stub: error</Button>
+            <Button tone="ghost" testId="stub-drink" onClick={() => openResult(STUBS.drink, true, '', false)}>Stub: drink</Button>
+            <Button tone="ghost" testId="stub-unknown" onClick={() => openResult(STUBS.unknown, true, '', false)}>Stub: unknown</Button>
           </div>
         </details>
       ) : null}

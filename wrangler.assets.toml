@@ -1,16 +1,27 @@
-# Staging website only. Workers static assets, because this account cannot use the Pages API.
+# One staging worker: passphrase gate, /v1 capture, then the built site.
 # npm run deploy:staging is the only command that publishes this. It does not deploy production.
 name = "rally-staging"
-main = "worker/src/gate.ts"
+main = "worker/src/staging-entry.ts"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+[vars]
+APP_GATE = "1"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+ALLOWED_ORIGIN = "https://rally-staging.joshrjohnson.workers.dev"
+REQUIRE_BUDGET = "1"
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = true
 
-# Optional. Set APP_GATE = "1" in the dashboard, plus TOKEN_SECRET and ACCESS_PASSPHRASE,
-# to require the household passphrase before the site shell loads. Leave it unset to keep the shell open.
-# [vars]
-# APP_GATE = "1"
+[[durable_objects.bindings]]
+name = "HOUSEHOLD"
+class_name = "HouseholdBudget"
+
+[[migrations]]
+tag = "v1"
+# Free plan rejects new_classes (error 10097). SQLite-backed classes are the supported migration.
+new_sqlite_classes = ["HouseholdBudget"]

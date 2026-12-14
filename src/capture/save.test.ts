@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basisFromText, captureFlags, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, macroMismatch, mergeScaleItems, missingCaptureFields, previewFit, resolvedWeightKg, reviewCaptureDate, servingSummary, settleCaptureDate, settleFutureDate, showMealSelector, summedCalories, totalsFromBase } from './save.ts'
+import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, macroMismatch, mergeScaleItems, missingCaptureFields, previewFit, resolvedWeightKg, reviewCaptureDate, servingSummary, settleCaptureDate, settleFutureDate, showMealSelector, summedCalories, totalsFromBase, unrecognizedCaptureMessage } from './save.ts'
 import type { CaptureItem } from './protocol.ts'
 
 const weight: CaptureItem = {
@@ -81,6 +81,20 @@ describe('capture save', () => {
     expect(showMealSelector([{ recordType: 'weight' }, { recordType: 'measurement' }])).toBe(false)
     expect(showMealSelector([{ recordType: 'steps' }])).toBe(false)
     expect(showMealSelector([{ recordType: 'food' }])).toBe(true)
+  })
+
+  it('shows a drink amount and calories, and names the confirm button from how many records are ready', () => {
+    expect(drinkSummary({ amountMl: 355, calories: 140 })).toBe('355 ml · 140 kcal')
+    expect(drinkSummary({ calories: 0, amountMl: 500 })).toBe('500 ml · 0 kcal')
+    expect(drinkSummary({})).toBe('')
+    expect(drinkSummary({})).not.toBe('drink')
+    expect(confirmLabel(1, 0)).toBe('Confirm and log')
+    expect(confirmLabel(2, 1)).toBe('Save ready records')
+    expect(confirmHint([{ needsDate: true }])).toBe('Pick a date')
+    expect(confirmHint([{ futureDate: '2026-12-20' }])).toBe('Choose a date above before logging.')
+    expect(confirmHint([{ needsDate: false }])).toBeNull()
+    expect(unrecognizedCaptureMessage('unknown', 0, false)).toBe("Couldn't find food, a scale, or a workout in this image.")
+    expect(unrecognizedCaptureMessage('food', 1, false)).toBeNull()
   })
 
   it('treats model calories for 3 eggs as a total, then scales from the per-serving base', () => {

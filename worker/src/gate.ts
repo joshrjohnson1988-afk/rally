@@ -20,7 +20,8 @@ export function isGateExempt(pathname: string): boolean {
 
 export function gatePageHtml(message = ''): string {
   const note = message ? `<p class="err">${escapeHtml(message)}</p>` : ''
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rally</title><style>body{font-family:system-ui,sans-serif;background:#101410;color:#f4f1e8;margin:0;padding:32px 20px}h1{font-size:1.4rem}form{display:flex;flex-direction:column;gap:12px;max-width:360px}input,button{font:inherit;min-height:48px;border-radius:12px;padding:0 12px}button{background:#c6f531;border:0;font-weight:700}.err{color:#ff8b7b}@media (prefers-color-scheme: light){body{background:#f3efe4;color:#1c1a16}}</style></head><body><h1>Rally</h1><p>Enter the household passphrase to open this copy.</p>${note}<form method="post" action="/gate"><input type="password" name="passphrase" autocomplete="current-password" aria-label="Household passphrase"><button>Open</button></form></body></html>`
+  const style = 'body{font-family:system-ui,sans-serif;background:#101411;color:#fff;margin:0;padding:32px 20px;color-scheme:dark}h1{font-size:1.4rem}form{display:flex;flex-direction:column;gap:12px;max-width:360px}input{font:inherit;font-size:16px;min-height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:#101411;color:#fff;padding:12px 14px}button{font:inherit;min-height:48px;border-radius:999px;padding:0 18px;background:#c6f531;color:#142006;border:0;font-weight:700}.err{color:#ff8b7b}@media (prefers-color-scheme: light){body{background:#f5f7f3;color:#121814;color-scheme:light}input{background:#f5f7f3;color:#121814;border-color:rgba(18,24,18,.1)}}'
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rally</title><style>${style}</style></head><body><h1>Rally</h1><p>Enter the household passphrase to open this copy.</p>${note}<form method="post" action="/gate"><input type="password" name="passphrase" autocomplete="current-password" aria-label="Household passphrase"><button>Open</button></form></body></html>`
 }
 
 export async function handleAppGate(request: Request, env: GateEnv): Promise<Response | null> {
@@ -34,6 +35,7 @@ export async function handleAppGate(request: Request, env: GateEnv): Promise<Res
 
 async function submitGate(request: Request, env: GateEnv): Promise<Response> {
   if (!env.ACCESS_PASSPHRASE || !env.TOKEN_SECRET) return html(gatePageHtml("AI capture isn't set up yet (passphrase not configured)"), 503)
+  if (!env.HOUSEHOLD) return html(gatePageHtml('The household lock is not configured.'), 503)
   const ip = request.headers.get('cf-connecting-ip') ?? 'local'
   const gate = await budget(env, { op: 'authCheck', ip }) as { ok?: boolean; error?: string }
   if (gate.ok === false) return html(gatePageHtml(gate.error ?? 'Too many passphrase attempts. Wait a minute and try again.'), 429)
@@ -45,6 +47,7 @@ async function submitGate(request: Request, env: GateEnv): Promise<Response> {
   }
   await budget(env, { op: 'authOk', ip })
   const epoch = await currentEpoch(env)
+  if (epoch == null) return html(gatePageHtml('The household lock is not configured.'), 503)
   const token = await signGate(env.TOKEN_SECRET, Date.now() + MONTH_MS, epoch)
   const headers = new Headers({ location: '/', 'cache-control': 'no-store' })
   headers.append('set-cookie', `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${MONTH_MS / 1000}`)
@@ -52,12 +55,14 @@ async function submitGate(request: Request, env: GateEnv): Promise<Response> {
 }
 
 async function cookieOk(request: Request, env: GateEnv): Promise<boolean> {
-  if (!env.TOKEN_SECRET) return false
+  if (!env.TOKEN_SECRET || !env.HOUSEHOLD) return false
   const token = readCookie(request.headers.get('cookie') ?? '', COOKIE)
   if (!token) return false
   const payload = await verifyGate(env.TOKEN_SECRET, token)
   if (!payload || payload.exp < Date.now()) return false
-  return payload.epoch === await currentEpoch(env)
+  const epoch = await currentEpoch(env)
+  if (epoch == null) return false
+  return payload.epoch === epoch
 }
 
 export async function signGate(secret: string, exp: number, epoch: number): Promise<string> {
@@ -87,16 +92,21 @@ async function hmac(secret: string, value: string): Promise<string> {
   return [...signed].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-async function currentEpoch(env: GateEnv): Promise<number> {
-  if (!env.HOUSEHOLD) return 0
-  const id = env.HOUSEHOLD.idFromName('household')
-  const response = await env.HOUSEHOLD.get(id).fetch('https://budget.internal/', { method: 'POST', body: JSON.stringify({ op: 'epoch' }) })
-  const body = await response.json().catch(() => ({})) as { epoch?: number }
-  return body.epoch ?? 0
+async function currentEpoch(env: GateEnv): Promise<number | null> {
+  if (!env.HOUSEHOLD) return null
+  try {
+    const id = env.HOUSEHOLD.idFromName('household')
+    const response = await env.HOUSEHOLD.get(id).fetch('https://budget.internal/', { method: 'POST', body: JSON.stringify({ op: 'epoch' }) })
+    if (!response.ok) return null
+    const body = await response.json().catch(() => null) as { epoch?: number } | null
+    return typeof body?.epoch === 'number' ? body.epoch : null
+  } catch {
+    return null
+  }
 }
 
 async function budget(env: GateEnv, body: Record<string, unknown>): Promise<Record<string, unknown>> {
-  if (!env.HOUSEHOLD) return { ok: true }
+  if (!env.HOUSEHOLD) return { ok: false, error: 'The household lock is not configured.' }
   const id = env.HOUSEHOLD.idFromName('household')
   const response = await env.HOUSEHOLD.get(id).fetch('https://budget.internal/', { method: 'POST', body: JSON.stringify(body) })
   return response.json() as Promise<Record<string, unknown>>

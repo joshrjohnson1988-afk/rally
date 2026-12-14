@@ -2,16 +2,17 @@
 
 This is the check Josh can do himself. Each step says what you should see. If something else happens, stop and tell your assistant. Do not type the Gemini key into the phone.
 
-The staging site is `https://rally-staging.joshrjohnson.workers.dev`. The capture worker is `https://rally-capture-staging.joshrjohnson.workers.dev`. The passphrase is the one saved as `ACCESS_PASSPHRASE` on the capture worker.
+The site and the worker are the same address: `https://rally-staging.joshrjohnson.workers.dev`. There is no separate capture worker. The passphrase is the one saved as `ACCESS_PASSPHRASE` on that worker. The Worker URL in Settings is already filled in with that address.
 
-Cloudflare Access (Zero Trust, free for a small team) is the other way to keep the site private: put Access in front of `rally-staging` and leave `APP_GATE` unset. `APP_GATE=1` is the built-in passphrase page if you do not use Access. It needs `TOKEN_SECRET` and `ACCESS_PASSPHRASE` on the site worker as well. Sign out all devices also ends those gate cookies.
+Cloudflare Access (Zero Trust, free for a small team) is the other way to keep the site private: put Access in front of `rally-staging` and turn `APP_GATE` off. Staging ships with `APP_GATE=1`, which is the lock screen. Sign out all devices also ends those gate cookies.
 
 ## Setup
 
-1. Open the staging site in Safari.
-2. Share → Add to Home Screen. Open Rally from the icon, not from the Safari tab.
-3. Settings → AI Capture. Paste the capture worker URL. Type the household passphrase. Tap Connect.
-4. You should see “Connected for 12 hours.” The key never appears on this screen.
+1. Enter the household passphrase on the lock screen.
+2. Open the staging site in Safari if you are not there already.
+3. Share → Add to Home Screen. Open Rally from the icon, not from the Safari tab.
+4. Settings → AI Capture. The Worker URL is already `https://rally-staging.joshrjohnson.workers.dev`. Type the household passphrase. Tap Connect.
+5. You should see “Connected for 12 hours.” The key never appears on this screen.
 
 ## Food photo
 

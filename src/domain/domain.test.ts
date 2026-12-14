@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bedtimeMinutes, formatFriendlyDate, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
+import { bedtimeMinutes, formatFriendlyDate, formatLocalDateTime, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
 import { isNightSnack } from './food.ts'
 import { deriveWeekGoals, evaluateWeekGoal } from './goals.ts'
 import { suggestCalories, suggestProtein, suggestWaterMl } from './nutrition.ts'
@@ -82,6 +82,18 @@ describe('dates', () => {
   it('formats a calendar date without using an ISO string', () => {
     expect(formatFriendlyDate('2026-12-14')).toBe('Dec 14, 2026')
     expect(formatFriendlyDate('2026-12-05T12:00:00.000Z')).toBe('Dec 5, 2026')
+  })
+
+  it('formats a usage timestamp in local time, not the UTC clock', () => {
+    const iso = '2026-12-14T05:06:00.000Z'
+    const date = new Date(iso)
+    const hour = date.getHours()
+    const suffix = hour >= 12 ? 'PM' : 'AM'
+    const shown = hour % 12 || 12
+    const minute = String(date.getMinutes()).padStart(2, '0')
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    expect(formatLocalDateTime(iso)).toBe(`${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()} ${shown}:${minute} ${suffix}`)
+    if (date.getTimezoneOffset() !== 0) expect(formatLocalDateTime(iso)).not.toBe('Dec 14, 2026 5:06 AM')
   })
 
   it('treats after-midnight bedtimes as later than 10:30 PM', () => {

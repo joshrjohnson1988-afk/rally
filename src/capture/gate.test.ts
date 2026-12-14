@@ -12,16 +12,47 @@ describe('app gate', () => {
     expect(isGateExempt('/')).toBe(false)
   })
 
-  it('asks for the passphrase, then sets an HttpOnly cookie that a new epoch rejects', async () => {
+  it('asks for the passphrase and styles the input for the dark page', async () => {
     const locked = await handleAppGate(new Request('https://rally.test/'), env)
     expect(locked?.status).toBe(200)
     expect(await locked?.text()).toMatch(/household passphrase/)
-    expect(gatePageHtml()).not.toMatch(/GEMINI|213\.6/)
+    const page = gatePageHtml()
+    expect(page).not.toMatch(/GEMINI|213\.6/)
+    expect(page).toMatch(/input\{[^}]*background:#101411;color:#fff/)
+    expect(page).toMatch(/color:#121814/)
+  })
 
-    const denied = await handleAppGate(new Request('https://rally.test/gate', { method: 'POST', body: new URLSearchParams({ passphrase: 'nope' }) }), env)
-    expect(denied?.status).toBe(401)
+  it('fails closed when the gate is on and the durable object is missing', async () => {
+    const denied = await handleAppGate(new Request('https://rally.test/gate', { method: 'POST', body: new URLSearchParams({ passphrase: 'household-pass' }) }), env)
+    expect(denied?.status).toBe(503)
+    expect(denied?.headers.get('set-cookie')).toBeNull()
+    const signed = await signGate('secret', Date.now() + 60_000, 0)
+    const stillLocked = await handleAppGate(new Request('https://rally.test/', { headers: { cookie: `rally-gate=${signed}` } }), env)
+    expect(stillLocked?.status).toBe(200)
+  })
 
-    const opened = await handleAppGate(new Request('https://rally.test/gate', { method: 'POST', body: new URLSearchParams({ passphrase: 'household-pass' }) }), env)
+  it('rate-limits, then sets an HttpOnly cookie that a new epoch rejects', async () => {
+    let epoch = 0
+    let checks = 0
+    const household = {
+      idFromName: () => 'id',
+      get: () => ({
+        fetch: async (_input: string, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { op?: string }
+          if (body.op === 'authCheck' && checks === 0) {
+            checks += 1
+            return new Response(JSON.stringify({ ok: false, error: 'Too many passphrase attempts. Wait a minute and try again.' }), { status: 429 })
+          }
+          return new Response(JSON.stringify({ epoch, ok: true }))
+        },
+      }),
+    }
+    const limited = await handleAppGate(new Request('https://rally.test/gate', { method: 'POST', body: new URLSearchParams({ passphrase: 'nope' }) }), { ...env, HOUSEHOLD: household })
+    expect(limited?.status).toBe(429)
+    const wrong = await handleAppGate(new Request('https://rally.test/gate', { method: 'POST', body: new URLSearchParams({ passphrase: 'nope' }) }), { ...env, HOUSEHOLD: household })
+    expect(wrong?.status).toBe(401)
+
+    const opened = await handleAppGate(new Request('https://rally.test/gate', { method: 'POST', body: new URLSearchParams({ passphrase: 'household-pass' }) }), { ...env, HOUSEHOLD: household })
     expect(opened?.status).toBe(302)
     const cookie = opened?.headers.get('set-cookie') ?? ''
     expect(cookie).toMatch(/HttpOnly/)
@@ -30,12 +61,7 @@ describe('app gate', () => {
     const token = cookie.split(';')[0]?.slice('rally-gate='.length) ?? ''
     expect(await verifyGate('secret', token)).toMatchObject({ epoch: 0 })
 
-    let epoch = 0
-    const household = {
-      idFromName: () => 'id',
-      get: () => ({ fetch: async () => new Response(JSON.stringify({ epoch, ok: true })) }),
-    }
-    const signed = await signGate('secret', Date.now() + 1000, 0)
+    const signed = await signGate('secret', Date.now() + 60_000, 0)
     const ok = await handleAppGate(new Request('https://rally.test/', { headers: { cookie: `rally-gate=${signed}` } }), { ...env, HOUSEHOLD: household })
     expect(ok).toBeNull()
     epoch = 1

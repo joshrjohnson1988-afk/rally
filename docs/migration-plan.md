@@ -8,21 +8,21 @@ IndexedDB is stored per origin. A phone that opens `https://joshrjohnson1988-afk
 
 1. Sign up or sign in at https://dash.cloudflare.com.
 2. Workers & Pages → Create → Workers → Import a repository. Choose only `joshrjohnson1988-afk/rally`. Do not grant the Cloudflare GitHub app access to every repository if the screen lets you pick one.
-3. For the worker, set the root to `worker` if asked. Do not enable automatic production deploys. Use the staging environment, or deploy by hand.
-4. Workers & Pages → rally-capture-staging → Settings → Variables and Secrets. Add two secrets, then the household passphrase:
+3. Do not enable automatic production deploys. Deploy staging by hand with `npm run deploy:staging`, which publishes `wrangler.assets.toml` (the repo root, not the `worker` folder).
+4. Workers & Pages → rally-staging → Settings → Variables and Secrets. Add two secrets, then the household passphrase:
    - `GEMINI_API_KEY` — the key from Google AI Studio.
-   - `TOKEN_SECRET` — a long random string you invent. It signs the 12-hour session.
-   - `ACCESS_PASSPHRASE` — the passphrase you will type in Rally Settings.
-   Do not put those values in git. The site worker `rally-staging` has no secrets.
-5. Do not create a Pages project. This account cannot use the Pages API. The staging site is the Worker `rally-staging` at `https://rally-staging.joshrjohnson.workers.dev`, published as Workers static assets by `npm run deploy:staging`. Leave automatic production deploys off. Do not connect GitHub to deploy `main`.
+   - `TOKEN_SECRET` — a long random string you invent. It signs the 12-hour session and the lock-screen cookie.
+   - `ACCESS_PASSPHRASE` — the passphrase for the lock screen and Rally Settings.
+   Do not put those values in git. They live on `rally-staging`. There is no second capture worker.
+5. Do not create a Pages project. This account cannot use the Pages API. Staging is the one Worker `rally-staging` at `https://rally-staging.joshrjohnson.workers.dev`. `npm run deploy:staging` publishes it with `APP_GATE=1`, the household Durable Object, and the static files. Leave automatic production deploys off. Do not connect GitHub to deploy `main`.
 
-An assistant with a connected Cloudflare account can do the same with Wrangler. From this repo, after `cd worker && npx wrangler login`:
+An assistant with a connected Cloudflare account can do the same with Wrangler. From this repo, after `npx wrangler login`:
 
 ```bash
 npm run deploy:staging
 ```
 
-That scans `dist/` for secrets, deploys the staging capture worker, and deploys the site as Workers static assets named `rally-staging`. It does not deploy production and it does not use Pages.
+That scans `dist/` for secrets and deploys one worker, `rally-staging`. It does not deploy production and it does not use Pages.
 
 ## Move the phone’s data
 

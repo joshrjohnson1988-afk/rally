@@ -1,35 +1,48 @@
 /**
  * Non-secret staging deploy. Secrets stay in the Cloudflare dashboard or `wrangler secret put`.
- * Builds with VITE_BASE=/, scans dist/, deploys the staging capture worker, then the staging
- * site as Workers static assets. This does not deploy production and does not use Pages.
+ * Builds with VITE_BASE=/, scans dist/, and deploys one worker: rally-staging.
+ * That worker gates the shell, handles /v1, and serves the static assets.
+ * This does not deploy production and does not use Pages.
  */
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 
 const config = JSON.parse(readFileSync(new URL('../cloudflare/staging.json', import.meta.url), 'utf8'))
 const site = readFileSync(new URL(`../${config.siteConfig}`, import.meta.url), 'utf8')
-if (config.workerEnv !== 'staging' || config.siteWorker !== 'rally-staging' || config.siteWorker === config.productionWorker) {
-  console.error('Refusing to deploy. Staging must publish the rally-staging site worker, not production.')
+if (config.siteWorker !== 'rally-staging' || config.siteWorker === config.productionWorker) {
+  console.error('Refusing to deploy. Staging must publish the rally-staging worker, not production.')
   process.exit(1)
 }
-if (!site.includes('name = "rally-staging"') || !site.includes('[assets]')) {
-  console.error('Refusing to deploy. The site config must be a Workers static-assets project named rally-staging.')
+const required = [
+  'name = "rally-staging"',
+  '[assets]',
+  'APP_GATE = "1"',
+  'run_worker_first = true',
+  'worker/src/staging-entry.ts',
+  'new_sqlite_classes = ["HouseholdBudget"]',
+  'binding = "ASSETS"',
+]
+for (const line of required) {
+  if (!site.includes(line)) {
+    console.error(`Refusing to deploy. The staging config is missing ${line}.`)
+    process.exit(1)
+  }
+}
+if (site.includes('rally-capture-staging')) {
+  console.error('Refusing to deploy. Staging is one worker, rally-staging.')
   process.exit(1)
 }
 
 const build = spawnSync('npm', ['run', 'build'], {
   stdio: 'inherit',
-  env: { ...process.env, VITE_BASE: '/' },
+  env: { ...process.env, VITE_BASE: '/', VITE_CAPTURE_URL: config.allowedOrigin },
 })
 if (build.status) process.exit(build.status ?? 1)
 
 const scan = spawnSync('node', ['scripts/scan-dist.mjs'], { stdio: 'inherit' })
 if (scan.status) process.exit(scan.status ?? 1)
 
-const worker = spawnSync('npx', ['wrangler', 'deploy', '--env', config.workerEnv], { cwd: config.workerConfig, stdio: 'inherit' })
-if (worker.status) process.exit(worker.status ?? 1)
-
 const assets = spawnSync('npx', ['wrangler', 'deploy', '--config', config.siteConfig], { stdio: 'inherit' })
 if (assets.status) process.exit(assets.status ?? 1)
 
-console.log(`Staging capture worker "${config.workerEnv}" and site worker "${config.siteWorker}" requested. Production worker "${config.productionWorker}" was not deployed.`)
+console.log(`Staging worker "${config.siteWorker}" requested. Production worker "${config.productionWorker}" was not deployed.`)

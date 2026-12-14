@@ -3,7 +3,7 @@ import { ACTIVITY_LEVELS, suggestCalories } from '../domain/nutrition.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { formatWeight, mlToOz, ozToMl } from '../domain/units.ts'
 import { averageCaptureCost, captureUrl, exchangePassphrase, readUsage, revokeSessions } from '../capture/client.ts'
-import { formatFriendlyDate } from '../domain/dates.ts'
+import { formatLocalDateTime } from '../domain/dates.ts'
 import { Icon } from '../components/Icon.tsx'
 import type { IconName } from '../components/Icon.tsx'
 import type { UsageReport } from '../capture/client.ts'
@@ -225,10 +225,5 @@ function UsageDash({ usage }: { usage: UsageReport }) {
 }
 
 function formatUsageWhen(iso: string): string {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(iso)
-  if (!match) return formatFriendlyDate(iso)
-  const hour = Number(match[2])
-  const suffix = hour >= 12 ? 'PM' : 'AM'
-  const shown = hour % 12 || 12
-  return `${formatFriendlyDate(match[1])} ${shown}:${match[3]} ${suffix}`
+  return formatLocalDateTime(iso)
 }

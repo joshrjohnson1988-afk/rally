@@ -2,8 +2,17 @@ import { todayIso } from '../domain/dates.ts'
 import { bytesSha256, validateCapture } from './protocol.ts'
 import type { CaptureResult } from './protocol.ts'
 
+export const STAGING_CAPTURE_ORIGIN = 'https://rally-staging.joshrjohnson.workers.dev'
+
+export function resolveCaptureUrl(saved: string | null, envUrl: string | undefined, pageOrigin: string): string {
+  const chosen = saved || envUrl || (pageOrigin === STAGING_CAPTURE_ORIGIN ? STAGING_CAPTURE_ORIGIN : '')
+  return chosen.replace(/\/$/, '')
+}
+
 export function captureUrl(): string {
-  return (localStorage.getItem('rally-capture-url') || import.meta.env.VITE_CAPTURE_URL || '').replace(/\/$/, '')
+  const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem('rally-capture-url')
+  const pageOrigin = typeof location === 'undefined' ? '' : location.origin
+  return resolveCaptureUrl(saved, import.meta.env.VITE_CAPTURE_URL, pageOrigin)
 }
 
 export function captureToken(): string {
