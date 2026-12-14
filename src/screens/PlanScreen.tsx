@@ -42,6 +42,18 @@ export function PlanScreen() {
         <button type="button" className="icon-btn" aria-label="Next week" onClick={() => setOffset((value) => value + 1)}>›</button>
       </header>
       <p className="lede">The family plan lives here. Import a week from a link. Suggest meals only if you want a fallback from the built-in library.</p>
+      <div className="stack" data-testid="plan-actions">
+        {householdPlanAvailable(todayIso()) ? <Button testId="household-plan" onClick={() => { writePortionMemory({ profileId: data.profile.id, usual: DEFAULT_USUAL }); void rally.saveHouseholdPlan() }}>Add the Dec 14–24 plan</Button> : null}
+        <Button tone="ghost" testId="generate-plan" onClick={() => {
+          if (!shouldReplaceWithSuggestions(window.confirm(SUGGEST_PROMPT))) return
+          setSuggesting(true)
+          void rally.generateMeals(start).finally(() => setSuggesting(false))
+        }}>
+          {suggesting ? 'Suggesting…' : libraryPlan ? 'Suggest again' : 'Suggest meals'}
+        </Button>
+        {plan ? <Button tone="ghost" testId="clear-week-plan" onClick={() => void rally.clearWeekPlan(start)}>Clear this week's plan</Button> : null}
+        <Button tone="ghost" testId="household-targets" onClick={() => void rally.saveSettings({ calorieTarget: 2050, proteinTargetG: 170 })}>Use 2,050 kcal and 170 g protein on this profile</Button>
+      </div>
       {!plan ? (
         <Empty title="No plan this week" body="Paste a setup link that includes mealPlan, or suggest a week from the library." />
       ) : null}
@@ -68,16 +80,6 @@ export function PlanScreen() {
           })}
         </section>
       ))}
-      {householdPlanAvailable(todayIso()) ? <Button testId="household-plan" onClick={() => { writePortionMemory({ profileId: data.profile.id, usual: DEFAULT_USUAL }); void rally.saveHouseholdPlan() }}>Add the Dec 14–24 plan</Button> : null}
-      <Button tone="ghost" testId="household-targets" onClick={() => void rally.saveSettings({ calorieTarget: 2050, proteinTargetG: 170 })}>Use 2,050 kcal and 170 g protein on this profile</Button>
-      <Button tone="ghost" testId="generate-plan" onClick={() => {
-        if (!shouldReplaceWithSuggestions(window.confirm(SUGGEST_PROMPT))) return
-        setSuggesting(true)
-        void rally.generateMeals(start).finally(() => setSuggesting(false))
-      }}>
-        {suggesting ? 'Suggesting…' : libraryPlan ? 'Suggest again' : 'Suggest meals'}
-      </Button>
-      {plan ? <Button tone="ghost" testId="clear-week-plan" onClick={() => void rally.clearWeekPlan(start)}>Clear this week's plan</Button> : null}
       {swap ? (
         <section className="card">
           <header className="row-head"><h2>Swap</h2><button type="button" className="text-btn" onClick={() => setSwap(null)}>Close</button></header>
