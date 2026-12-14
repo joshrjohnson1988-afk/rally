@@ -6,7 +6,8 @@ import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
 import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../domain/dates.ts'
 import { searchFoods } from '../food/client.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, materialQuestions, planOverlap, portionChoices, readPortionMemory, resolveCaptureItem, SOURCE_BADGE, sourceHonesty } from '../nutrition/engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
+import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
@@ -132,6 +133,7 @@ export function CaptureScreen() {
   const [expanded, setExpanded] = useState<number | null>(null)
   const [zoom, setZoom] = useState(false)
   const [excluded, setExcluded] = useState<string[]>([])
+  const [planDismissed, setPlanDismissed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
   const lastAction = useRef<(() => Promise<void>) | null>(null)
@@ -254,6 +256,7 @@ export function CaptureScreen() {
     const memory = readPortionMemory(profileId)
     setResult(next)
     setExcluded([])
+    setPlanDismissed(false)
     setItems(next.items.map((item) => {
       const reviewed = reviewCaptureDate(item, today, textSource)
       const meal = item.meal ?? (item.recordType === 'food' || item.recordType === 'drink' ? mealNow : undefined)
@@ -415,6 +418,7 @@ export function CaptureScreen() {
     return (
       <main className="page" data-testid="capture-error">
         <h1>Capture didn’t finish</h1>
+        {preview ? <img className="confirm-photo" src={preview} alt="The photo is still here" /> : null}
         {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
         <p className="error">{error}</p>
         {unrecognized ? (
@@ -465,6 +469,8 @@ export function CaptureScreen() {
               <Macro label="Carbs" grams={carbs} max={Math.max(protein, carbs, fat, 1)} tone="carb" />
               <Macro label="Fat" grams={fat} max={Math.max(protein, carbs, fat, 1)} tone="fat" />
             </div>
+            <p className="muted" data-testid="macro-shares">{macroEnergyShares(protein, carbs, fat).protein}% protein · {macroEnergyShares(protein, carbs, fat).carbs}% carbs · {macroEnergyShares(protein, carbs, fat).fat}% fat</p>
+            {excludedItemCount(foods) ? <p data-testid="excludes-items">Total excludes {excludedItemCount(foods)} items</p> : null}
             {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} kcal</p> : null}
             {captureFlags(items).map((flag) => <p key={flag} className="error" data-testid="capture-flag">{flag}</p>)}
             {materialQuestions(foods).map((question) => <p key={question} data-testid="food-question">{question}</p>)}
@@ -484,9 +490,20 @@ export function CaptureScreen() {
         {result.question ? <p>{result.question}</p> : null}
         {(() => {
           const todayPlan = data.mealPlans.find((plan) => plan.profileId === data.profile.id && plan.days.some((day) => day.date === (sharedDate || todayIso())))
-          const planned = todayPlan?.days.find((day) => day.date === (sharedDate || todayIso()))?.meals.find((meal) => planOverlap(foods.map((item) => item.name), meal.name) >= 0.4)
-          if (!planned) return null
-          return <p data-testid="plan-suggestion">This looks like {planned.name}. {planned.portion} Confirm it on the meal plan. It is not logged yet.</p>
+          const meals = todayPlan?.days.find((day) => day.date === (sharedDate || todayIso()))?.meals ?? []
+          const planned = planDismissed ? null : suggestPlanMeal(foods, meals, foods.find((item) => item.meal)?.meal ?? defaultMealForHour(new Date().getHours(), new Date().getMinutes()))
+          const meal = meals.find((item) => item.name === planned?.name)
+          if (!meal) return null
+          return (
+            <div data-testid="plan-suggestion">
+              <p>This looks like {meal.name}. It includes {meal.ingredients.join(', ')}. Nothing is logged until you save this draft.</p>
+              <div className="pair">
+                <Button testId="plan-confirm" onClick={() => setItems(ingredientsAsCapture(meal).map((item) => ({ ...item, date: sharedDate || todayIso(), meal: meal.slot })))}>Confirm</Button>
+                <Button tone="soft" testId="plan-adjust" onClick={() => setItems(ingredientsAsCapture(meal).map((item) => ({ ...item, date: sharedDate || todayIso(), meal: meal.slot })))}>Adjust</Button>
+                <Button tone="ghost" testId="plan-dismiss" onClick={() => setPlanDismissed(true)}>Not this</Button>
+              </div>
+            </div>
+          )
         })()}
         <div className="pair">
           {showMeal ? (
@@ -538,7 +555,8 @@ export function CaptureScreen() {
             {item.recordType === 'food' ? (
               <div className="stack">
                 {item.nutritionSource ? <span className="pill" data-testid={`source-${item.nutritionSource}`}>{SOURCE_BADGE[item.nutritionSource]}</span> : null}
-                {sourceHonesty(item.nutritionSource) ? <p className="muted">{sourceHonesty(item.nutritionSource)}</p> : null}
+                {sourceHonesty(item.nutritionSource, Boolean(item.brand && /mcdonald|chipotle|whataburger|wendy|burger king|taco bell|starbucks/i.test(item.brand))) ? <p className="muted">{sourceHonesty(item.nutritionSource, Boolean(item.brand && /mcdonald|chipotle|whataburger|wendy|burger king|taco bell|starbucks/i.test(item.brand)))}</p> : null}
+                {itemFlags(item).map((flag) => <p key={flag} className="error" data-testid="item-flag">{flag}</p>)}
                 <div className="portion-chips">
                   {portionChoices(item.name, item.unit || 'each').map((choice) => (
                     <button key={choice.label} type="button" className={item.quantity === choice.quantity ? 'is-on' : ''} onClick={() => updateItem(index, applyPortion(item, choice.quantity))}>{choice.label}</button>

@@ -96,7 +96,7 @@ Shape: {"format":"rally-capture","kind":"...","confidence":0-1,"question":"optio
 kind is one of: food, drink, label, workout, steps, sleep, body, multiple, unknown.
 Each item needs recordType (food, drink, workout, steps, sleep, weight, measurement), name, basis, confidence.
 basis is "estimate" for a photo of food or a guessed portion. basis is "extracted" when the number is printed on a label or screenshot.
-For food, identify each ingredient. Do not calculate calories, protein, carbs, or fat. Include quantity, unit (cup, tbsp, oz, each, slice, scoop), brand when you can see it, form (for example "base" or "topping"), qtyLow and qtyHigh when the portion is a range, visibility "visible" or "hidden_possible" when food may be under toppings, and questions as one short string separated by semicolons. List a likely hidden base, such as yogurt under fruit, instead of only the sliver you can see. Ask about oil, butter, sauce, or dressing only when the photo cannot rule them out.
+For every food item, quantity, unit, qtyLow, and qtyHigh are required. quantity is your best portion estimate in that unit. qtyLow and qtyHigh are the range. unit is cup, tbsp, oz, each, slice, or scoop. Do not calculate calories, protein, carbs, or fat for a photo. Include brand when you can see it, form ("base" or "topping"), visibility "visible" or "hidden_possible", and questions as one short string separated by semicolons. A bowl base such as yogurt, oats, or rice is about 1 cup, not a spoonful. Granola on top is about 1/4 cup. Nut butter is about 1 tbsp. Berries are about 1/2 to 1 cup. For a record that is not food, set quantity to 1, unit to each, and qtyLow and qtyHigh to 1.
 A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout).
 A nutrition label's printed calories, protein, carbs, and fat are extracted. Copy those numbers. Do not adjust them.
 If several records are visible, kind is "multiple" and items lists each one.
@@ -123,7 +123,7 @@ const RESPONSE_SCHEMA = {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
-        required: ['recordType', 'name', 'basis', 'confidence'],
+        required: ['recordType', 'name', 'basis', 'confidence', 'quantity', 'unit', 'qtyLow', 'qtyHigh'],
         propertyOrdering: ITEM_FIELDS,
         properties: {
           recordType: { type: 'STRING', enum: ['food', 'drink', 'workout', 'steps', 'sleep', 'weight', 'measurement'] },

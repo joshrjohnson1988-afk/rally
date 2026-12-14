@@ -1,6 +1,6 @@
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import type { FoodHit } from '../food/model.ts'
-import { matchReference } from './reference.ts'
+import { matchGeneric, perUnit } from './reference.ts'
 import type { MealType } from '../domain/types.ts'
 
 export type NutritionSource = 'label' | 'saved' | 'restaurant' | 'brand' | 'usda' | 'estimate'
@@ -46,12 +46,42 @@ export function releaseModelNutrition(result: CaptureResult): CaptureResult {
   }
 }
 
-export function sourceHonesty(source: NutritionSource | undefined): string | null {
-  if (source === 'restaurant') return 'Official published numbers.'
-  if (source === 'brand') return 'Third-party database, not the restaurant’s own sheet.'
+export function sourceHonesty(source: NutritionSource | undefined, restaurant = false): string | null {
+  if (restaurant || source === 'restaurant') return 'Third-party database, not the restaurant’s own sheet.'
   if (source === 'estimate') return 'Estimate. Not a verified label.'
   if (source === 'usda') return 'USDA generic. Confirm the brand if you have one.'
   return null
+}
+
+const SYNONYM_GROUPS = [
+  ['yogurt', 'greek', 'yoghurt'],
+  ['granola'],
+  ['peanut', 'pb'],
+  ['strawberry'],
+  ['blueberry'],
+  ['oat', 'oatmeal'],
+  ['rice'],
+]
+
+export function namesShare(left: string, right: string): boolean {
+  const a = stemWords(left)
+  const b = stemWords(right)
+  if (a.some((word) => b.includes(word) && word.length > 2)) return true
+  return SYNONYM_GROUPS.some((group) => a.some((word) => group.includes(word)) && b.some((word) => group.includes(word)))
+}
+
+function stemWords(value: string): string[] {
+  return value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean).map((word) => (
+    word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word
+  ))
+}
+
+export function formatQuantity(quantity: number, unit: string): string {
+  const known: [number, string][] = [[0.125, '1/8'], [0.25, '1/4'], [0.5, '1/2'], [0.75, '3/4'], [1.5, '1 1/2']]
+  const hit = known.find(([value]) => Math.abs(quantity - value) < 0.02)
+  const shown = hit?.[1] ?? (Number.isInteger(quantity) ? String(quantity) : String(Math.round(quantity * 100) / 100))
+  const plural = quantity > 1.05 && (unit === 'cup' || unit === 'slice')
+  return `${shown} ${unit}${plural ? 's' : ''}`
 }
 
 function round1(value: number): number {
@@ -85,6 +115,25 @@ export function floorPortion(name: string, quantity: number, unit: string, visib
   return { quantity, unit }
 }
 
+/** When the model names a food but skips the portion, use the form instead of "1 serving". */
+export function defaultPortion(name: string, form?: string): { quantity: number; unit: string; qtyLow?: number; qtyHigh?: number } {
+  const text = name.toLowerCase()
+  if (form === 'base' && /yogurt|oat|rice|quinoa/.test(text)) return { quantity: 1, unit: 'cup' }
+  if (/granola/.test(text)) return { quantity: 0.25, unit: 'cup' }
+  if (/peanut butter|\bpb\b|nut butter/.test(text)) return { quantity: 1, unit: 'tbsp' }
+  if (/berr|strawberry|blueberry/.test(text)) return { quantity: 1, unit: 'cup', qtyLow: 0.5, qtyHigh: 1 }
+  if (/oil|dressing|butter/.test(text)) return { quantity: 1, unit: 'tbsp' }
+  if (form === 'topping') return { quantity: 0.5, unit: 'cup' }
+  return { quantity: 1, unit: 'each' }
+}
+
+export function canonicalizeName(name: string, form: string | undefined, hints: string[]): string {
+  const bare = /^(plain\s+)?yogh?urt$/.test(name.trim().toLowerCase())
+  const greek = hints.some((hint) => /greek yogurt|nonfat greek/i.test(hint))
+  if ((bare || (form === 'base' && /yogurt/i.test(name) && !/greek/i.test(name))) && greek) return 'Greek yogurt'
+  return name
+}
+
 function applyNumbers(item: CaptureItem, per: { calories: number; protein: number; carbs: number; fat: number }, quantity: number, source: NutritionSource): CaptureItem {
   const low = item.qtyLow != null ? scale(per.calories, item.qtyLow) : undefined
   const high = item.qtyHigh != null ? scale(per.calories, item.qtyHigh) : undefined
@@ -106,13 +155,13 @@ function applyNumbers(item: CaptureItem, per: { calories: number; protein: numbe
   }
 }
 
-export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | null, meal?: MealType): CaptureItem {
+export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | null, meal?: MealType, hints: string[] = []): CaptureItem {
   if (item.recordType === 'drink') return resolveDrink(item)
   if (item.recordType !== 'food') return item
-  if (item.basis === 'extracted' && typeof item.calories === 'number') {
+  if (item.basis === 'extracted' && typeof item.calories === 'number' && item.calories > 0) {
     return { ...item, nutritionSource: 'label', confirmedLabel: item.confirmedLabel ?? true }
   }
-  const cleared: CaptureItem = { ...item }
+  const cleared: CaptureItem = { ...item, name: canonicalizeName(item.name, item.form, [...hints, ...(memory?.usual.map((row) => row.match) ?? [])]) }
   if (item.basis === 'estimate') {
     delete cleared.calories
     delete cleared.caloriesLow
@@ -121,21 +170,46 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
     delete cleared.carbs
     delete cleared.fat
   }
-  const unit = cleared.unit || inferUnit(cleared.name, cleared.portion)
-  const floored = floorPortion(cleared.name, cleared.quantity && cleared.quantity > 0 ? cleared.quantity : 1, unit, cleared.visibility)
+  const locked = Boolean(item.portionLocked && item.unit && item.quantity && item.quantity > 0)
+  const statedQty = typeof item.quantity === 'number' && item.quantity > 0
+  const guessed = locked || (statedQty && item.unit) ? null : defaultPortion(cleared.name, cleared.form)
+  const unit = item.unit || guessed?.unit || inferUnit(cleared.name, cleared.portion)
+  const starting = statedQty ? item.quantity ?? 1 : guessed?.quantity ?? 1
+  const floored = locked ? { quantity: starting, unit, note: undefined } : floorPortion(cleared.name, starting, unit, cleared.visibility)
   let quantity = floored.quantity
   let nextUnit = floored.unit
-  const usual = memory?.usual.find((row) => cleared.name.toLowerCase().includes(row.match.toLowerCase()) && (!row.slot || row.slot === meal))
-  if (usual && !cleared.portionLocked) {
+  const usual = memory?.usual.find((row) => namesShare(cleared.name, row.match) && (!row.slot || row.slot === meal))
+  if (usual && !locked) {
     quantity = usual.quantity
     nextUnit = usual.unit
   }
-  const reference = matchReference(cleared.name)
-  const withUnit = { ...cleared, unit: nextUnit, quantity, notes: [cleared.notes, floored.note].filter(Boolean).join(' ') || undefined }
-  if (!reference) {
-    return { ...withUnit, nutritionSource: 'estimate' }
+  const reference = matchGeneric(cleared.name)
+  const withUnit: CaptureItem = {
+    ...cleared,
+    unit: nextUnit,
+    quantity,
+    qtyLow: cleared.qtyLow ?? guessed?.qtyLow,
+    qtyHigh: cleared.qtyHigh ?? guessed?.qtyHigh,
+    portion: formatQuantity(quantity, nextUnit),
+    notes: [cleared.notes, floored.note].filter(Boolean).join(' ') || undefined,
   }
-  return applyNumbers(withUnit, reference, quantity, 'usda')
+  if (!reference) return estimateFallback(withUnit)
+  const per = perUnit(reference, nextUnit)
+  const resolved = applyNumbers(withUnit, per, quantity, 'usda')
+  if (/^yogurt$/i.test(item.name.trim()) && !/greek/i.test(cleared.name)) {
+    resolved.notes = [resolved.notes, "Yogurt couldn't be matched; pick a type"].filter(Boolean).join(' ')
+  }
+  return resolved.calories && resolved.calories > 0 ? resolved : estimateFallback(withUnit)
+}
+
+function estimateFallback(item: CaptureItem): CaptureItem {
+  const per = item.unit === 'tbsp' ? 80 : item.unit === 'oz' ? 50 : item.unit === 'each' || item.unit === 'slice' ? 80 : 120
+  const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  return {
+    ...applyNumbers(item, { calories: per, protein: Math.round(per / 20), carbs: Math.round(per / 10), fat: Math.round(per / 15) }, quantity, 'estimate'),
+    needsInfo: true,
+    notes: [item.notes, `${item.name} couldn't be matched; pick a type`].filter(Boolean).join(' '),
+  }
 }
 
 function inferUnit(name: string, portion?: string): string {
@@ -158,19 +232,33 @@ function resolveDrink(item: CaptureItem): CaptureItem {
   return item
 }
 
-/** A branded or restaurant database hit replaces the generic USDA line. It does not replace a confirmed label. */
+function parseServing(label: string): { quantity: number; unit: string } | null {
+  const text = label.trim().toLowerCase()
+  const fraction = /^(1\/8|1\/4|1\/2|3\/4|\d+(?:\.\d+)?)\s*(cup|tbsp|tablespoon|tsp|oz|slice|scoop|g|gram)s?\b/.exec(text)
+  if (!fraction) return null
+  const quantity = fraction[1] === '1/8' ? 0.125 : fraction[1] === '1/4' ? 0.25 : fraction[1] === '1/2' ? 0.5 : fraction[1] === '3/4' ? 0.75 : Number(fraction[1])
+  const unit = fraction[2] === 'tablespoon' ? 'tbsp' : fraction[2] === 'gram' ? 'g' : fraction[2]
+  return quantity > 0 ? { quantity, unit } : null
+}
+
+/** A parsed database serving can replace the generic line. An unnamed "1 serving" cannot. */
 export function applyDatabaseHit(item: CaptureItem, hit: FoodHit): CaptureItem {
   if (item.confirmedLabel || item.nutritionSource === 'label') return item
-  const serving = hit.servings.find((row) => !/^100\s*g/i.test(row.label)) ?? hit.servings[0]
+  const serving = hit.servings.find((row) => parseServing(row.label)) ?? null
   if (!serving) return item
-  const source: NutritionSource = hit.brand ? 'brand' : hit.source === 'usda' ? 'usda' : 'brand'
+  const parsed = parseServing(serving.label)
+  if (!parsed) return item
+  const unit = item.unit || parsed.unit
+  const perOne = parsed.unit === unit ? {
+    calories: serving.calories / parsed.quantity,
+    protein: (serving.protein ?? 0) / parsed.quantity,
+    carbs: (serving.carbs ?? 0) / parsed.quantity,
+    fat: (serving.fat ?? 0) / parsed.quantity,
+  } : null
+  if (!perOne) return item
+  const source: NutritionSource = hit.brand ? 'brand' : 'usda'
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
-  return applyNumbers({ ...item, brand: hit.brand || item.brand, externalId: hit.externalId, unit: item.unit || 'serving', portion: serving.label }, {
-    calories: serving.calories,
-    protein: serving.protein ?? 0,
-    carbs: serving.carbs ?? 0,
-    fat: serving.fat ?? 0,
-  }, quantity, source)
+  return applyNumbers({ ...item, brand: hit.brand || item.brand, externalId: hit.externalId, unit, portion: formatQuantity(quantity, unit) }, perOne, quantity, source)
 }
 
 export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
@@ -178,7 +266,8 @@ export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
   const perProtein = item.perProtein ?? (item.quantity && item.quantity > 0 && item.protein != null ? item.protein / item.quantity : item.protein ?? 0)
   const perCarbs = item.perCarbs ?? (item.quantity && item.quantity > 0 && item.carbs != null ? item.carbs / item.quantity : item.carbs ?? 0)
   const perFat = item.perFat ?? (item.quantity && item.quantity > 0 && item.fat != null ? item.fat / item.quantity : item.fat ?? 0)
-  return applyNumbers({ ...item, portionLocked: true }, { calories: perCalories, protein: perProtein, carbs: perCarbs, fat: perFat }, quantity, item.nutritionSource ?? 'usda')
+  const next = applyNumbers({ ...item, portionLocked: true, unit: item.unit }, { calories: perCalories, protein: perProtein, carbs: perCarbs, fat: perFat }, quantity, item.nutritionSource ?? 'usda')
+  return { ...next, portion: item.unit ? formatQuantity(quantity, item.unit) : next.portion }
 }
 
 export function materialQuestions(items: CaptureItem[]): string[] {
@@ -238,8 +327,36 @@ export function validateMeal(items: CaptureItem[], statedTotal?: number): string
 export function planOverlap(names: string[], plannedName: string): number {
   const tokens = plannedName.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 3)
   if (!tokens.length) return 0
-  const hay = names.join(' ').toLowerCase()
-  return tokens.filter((token) => hay.includes(token)).length / tokens.length
+  const matched = tokens.filter((token) => names.some((name) => namesShare(name, token) || name.toLowerCase().includes(token)))
+  return matched.length / tokens.length
+}
+
+export function suggestPlanMeal(photo: CaptureItem[], meals: { slot: MealType; name: string; ingredients: string[] }[], slot: MealType): { slot: MealType; name: string; ingredients: string[] } | null {
+  let best: { meal: { slot: MealType; name: string; ingredients: string[] }; score: number } | null = null
+  for (const meal of meals) {
+    const ingredients = meal.ingredients.length ? meal.ingredients : meal.name.split(/\s+/)
+    const hits = ingredients.filter((ingredient) => photo.some((item) => namesShare(item.name, ingredient))).length
+    const overlap = hits / Math.max(1, ingredients.length)
+    const score = overlap + (meal.slot === slot ? 0.5 : 0)
+    if (!best || score > best.score) best = { meal, score }
+  }
+  if (!best || best.score < 0.85) return null
+  return best.meal
+}
+
+export function itemFlags(item: CaptureItem): string[] {
+  const flags: string[] = []
+  if (item.needsInfo || (item.notes ?? '').includes("couldn't be matched")) flags.push(`${item.name} couldn't be matched; pick a type`)
+  if (item.form === 'base' && item.unit === 'cup' && (item.quantity ?? 1) < 0.75) flags.push('Portion looks unusually small for a bowl base')
+  if (item.calories != null && item.calories > 40 && !item.confirmedLabel && item.nutritionSource !== 'label') {
+    const atwater = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
+    if (item.protein != null && Math.abs(item.calories - atwater) / item.calories > 0.25) flags.push('Calories don\'t match macros')
+  }
+  return flags
+}
+
+export function excludedItemCount(items: CaptureItem[]): number {
+  return items.filter((item) => item.recordType === 'food' && (item.needsInfo || item.calories == null)).length
 }
 
 const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5 }

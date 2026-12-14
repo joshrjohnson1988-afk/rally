@@ -31,7 +31,7 @@ export function scalePortion(portion: string | undefined, quantity: number, port
   const match = /^(about\s+)?(\d+(?:\.\d+)?)(\s+\S.*)$/i.exec(text)
   if (!match) return Math.abs(quantity - base) < 0.001 ? text : undefined
   const scaled = Number(match[2]) * (quantity / base)
-  const shown = Number.isInteger(scaled) ? String(scaled) : String(Math.round(scaled * 10) / 10)
+  const shown = shownAmount(scaled)
   return `${match[1] ?? ''}${shown}${match[3]}`
 }
 
@@ -63,13 +63,23 @@ export function unrecognizedCaptureMessage(kind: string, itemCount: number, text
     : "Couldn't find food, a scale, or a workout in this image."
 }
 
-export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number; portionFor?: number }): string {
+function shownAmount(quantity: number): string {
+  const known: [number, string][] = [[0.125, '1/8'], [0.25, '1/4'], [0.5, '1/2'], [0.75, '3/4'], [1.5, '1 1/2']]
+  const hit = known.find(([value]) => Math.abs(quantity - value) < 0.02)
+  if (hit) return hit[1]
+  return Number.isInteger(quantity) ? String(quantity) : String(Math.round(quantity * 100) / 100)
+}
+
+export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number; portionFor?: number; unit?: string }): string {
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  if (item.unit) {
+    const plural = Math.abs(quantity - 1) > 0.02 && item.unit === 'cup'
+    return `${shownAmount(quantity)} ${item.unit}${plural ? 's' : ''}${item.calories != null ? ` · ${Math.round(item.calories)} kcal` : ''}`
+  }
   if (item.perCalories == null || item.calories == null) return scalePortion(item.portion, quantity, item.portionFor ?? quantity) ?? ''
-  const count = Number.isInteger(quantity) ? String(quantity) : String(Math.round(quantity * 10) / 10)
   const noun = quantity === 1 ? 'serving' : 'servings'
   const portion = scalePortion(item.portion, quantity, item.portionFor ?? 1)
-  return `${count} ${noun} × ${Math.round(item.perCalories)} cal = ${Math.round(item.calories)} cal${portion ? ` (${portion})` : ''}`
+  return `${shownAmount(quantity)} ${noun} × ${Math.round(item.perCalories)} cal = ${Math.round(item.calories)} cal${portion ? ` (${portion})` : ''}`
 }
 
 /** A plate photo fills the frame. A screenshot must stay fully visible. */

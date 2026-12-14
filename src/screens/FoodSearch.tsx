@@ -253,7 +253,6 @@ export function FoodSearch({
         </Field>
         <Button tone="ghost" onClick={() => barcode.trim() && void openBarcode(barcode.trim())}>Look up</Button>
       </div>
-      <p className="muted">Restaurant rows from the search are a third-party database, not the restaurant’s own sheet.</p>
       <p className="attr-row">
         <a href="https://fdc.nal.usda.gov/">USDA FoodData Central</a>
         <a href="https://world.openfoodfacts.org/">Open Food Facts</a>

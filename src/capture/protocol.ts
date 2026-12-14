@@ -37,6 +37,7 @@ export interface CaptureItem {
   perCarbs?: number
   perFat?: number
   externalId?: string
+  needsInfo?: boolean
   basis: CaptureBasis
   confidence: number
   drinkKind?: 'soda' | 'soda-zero' | 'water' | 'other'

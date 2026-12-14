@@ -173,7 +173,7 @@ describe('capture worker', () => {
       }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
       expect(down.status).toBe(503)
       const downBody = await down.json() as { error: string }
-      expect(downBody.error).toBe('AI service unavailable.')
+      expect(downBody.error).toBe('AI is busy, try again in a minute.')
       expect(JSON.stringify(downBody)).not.toMatch(/outage body/)
     } finally {
       globalThis.fetch = original

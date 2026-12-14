@@ -107,6 +107,17 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   return json({ result: better.value, usage }, 200, env, origin)
 }
 
+async function generateOnce(env: Env, input: Parameters<typeof generateCapture>[1]) {
+  try {
+    return await generateCapture(env, input)
+  } catch (error) {
+    const missingKey = error instanceof ProviderError && /not configured/i.test(error.message)
+    if (!(error instanceof ProviderError) || missingKey || (error.status !== 429 && error.status !== 503)) throw error
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    return generateCapture(env, input)
+  }
+}
+
 async function modelCall(
   env: Env,
   origin: string,
@@ -118,10 +129,15 @@ async function modelCall(
   if (!hold.ok || !hold.id) return { ok: false, response: json({ error: hold.error ?? 'Monthly AI cap of $10 is reached. Manual logging still works.' }, 429, env, origin) }
   let generated
   try {
-    generated = await generateCapture(env, input)
+    generated = await generateOnce(env, input)
   } catch (error) {
     await budget(env, { op: 'release', id: hold.id })
-    if (error instanceof ProviderError) return { ok: false, response: providerResponse(error, env, origin) }
+    if (error instanceof ProviderError) {
+      if ((error.status === 429 || error.status === 503) && !/not configured/i.test(error.message)) {
+        return { ok: false, response: providerResponse(new ProviderError('AI is busy, try again in a minute.', error.status, error.retryAfter), env, origin) }
+      }
+      return { ok: false, response: providerResponse(error, env, origin) }
+    }
     throw error
   }
   const inputTokens = generated.inputTokens > 0 ? generated.inputTokens : 1200

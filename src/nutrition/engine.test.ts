@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, planOverlap, releaseModelNutrition, resolveCaptureItem, sourceHonesty, validateMeal } from './engine.ts'
-import { householdMealPlans } from './householdPlan.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, formatQuantity, macroEnergyShares, materialQuestions, mealKcal, mealProtein, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal } from './engine.ts'
+import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
+import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
 
 function food(partial: Partial<CaptureItem> & { name: string }): CaptureItem {
@@ -56,7 +57,8 @@ describe('nutrition engine', () => {
     const branded = applyDatabaseHit(generic, hit)
     expect(branded.nutritionSource).toBe('brand')
     expect(branded.calories).toBe(110)
-    expect(sourceHonesty('brand')).toMatch(/Third-party/)
+    expect(sourceHonesty('brand')).toBeNull()
+    expect(sourceHonesty('restaurant')).toMatch(/Third-party/)
     expect(sourceHonesty('estimate')).toMatch(/Not a verified/)
     const label = resolveCaptureItem({ recordType: 'food', name: 'Greek yogurt', basis: 'extracted', confidence: 0.95, calories: 90, protein: 15, carbs: 4, fat: 0, quantity: 1 })
     expect(label.nutritionSource).toBe('label')
@@ -110,6 +112,62 @@ describe('nutrition engine', () => {
     expect(breakfast?.calories).toBeGreaterThan(400)
     expect(breakfast?.note).toMatch(/Not eaten until you confirm/)
     expect(first.every((plan) => plan.days.every((day) => day.date >= '2026-12-14' && day.date <= '2026-12-24'))).toBe(true)
+  })
+
+  it('rebuilds the recorded yogurt-bowl photo instead of leaving yogurt at 0', () => {
+    expect(GENERIC_FOODS.length).toBeGreaterThanOrEqual(150)
+    const recorded = {
+      result: { format: 'rally-capture' as const, kind: 'food' as const, confidence: 0.95, items: [
+        { recordType: 'food' as const, name: 'Yogurt', basis: 'estimate' as const, confidence: 0.9, form: 'base', visibility: 'visible' as const, questions: 'What type of yogurt is this and what is the exact portion?' },
+        { recordType: 'food' as const, name: 'Strawberries', basis: 'estimate' as const, confidence: 0.95, form: 'topping', visibility: 'visible' as const },
+        { recordType: 'food' as const, name: 'Granola', basis: 'estimate' as const, confidence: 0.9, form: 'topping', visibility: 'visible' as const },
+      ] },
+      usage: { inputTokens: 1936, outputTokens: 236, estimatedUsd: 0.0011708 },
+    }
+    const stripped = releaseModelNutrition(recorded.result)
+    expect(stripped.items.every((item) => item.calories == null)).toBe(true)
+    const photo = stripped.items.map((item) => resolveCaptureItem(item))
+    expect(photo.find((item) => /yogurt/i.test(item.name))?.calories).toBeGreaterThan(50)
+    const granola = photo.find((item) => /granola/i.test(item.name))
+    expect(granola?.quantity).toBe(0.25)
+    expect(granola?.unit).toBe('cup')
+    expect(granola?.calories).toBeGreaterThan(80)
+    expect(granola?.calories).toBeLessThan(180)
+    expect(photo.every((item) => (item.calories ?? 0) > 0 && item.nutritionSource && item.nutritionSource !== 'estimate')).toBe(true)
+    expect(mealKcal(photo)).toBeGreaterThan(250)
+    expect(mealKcal(photo)).toBeLessThan(450)
+    const plans = householdMealPlans('profile-a', 1, '2026-12-14T08:00:00.000Z')
+    const breakfast = plans.flatMap((plan) => plan.days).find((day) => day.date === '2026-12-14')?.meals[0]
+    expect(breakfast).toBeTruthy()
+    const suggestion = suggestPlanMeal(photo, breakfast ? [breakfast] : [], 'breakfast')
+    expect(suggestion?.name).toMatch(/Yogurt/)
+    const confirmed = ingredientsAsCapture(breakfast!)
+    expect(confirmed.some((item) => /peanut/i.test(item.name))).toBe(true)
+    expect(mealKcal(confirmed)).toBeGreaterThanOrEqual(440)
+    expect(mealKcal(confirmed)).toBeLessThanOrEqual(500)
+    expect(mealProtein(confirmed)).toBeGreaterThanOrEqual(38)
+    expect(mealProtein(confirmed)).toBeLessThanOrEqual(48)
+    const yogurt = resolveCaptureItem(food({ name: 'Greek yogurt', quantity: 1, unit: 'cup', portionLocked: true }))
+    const berry = resolveCaptureItem(food({ name: 'Strawberries', quantity: 1, unit: 'cup', portionLocked: true }))
+    const spread = resolveCaptureItem(food({ name: 'peanut butter', quantity: 1, unit: 'tbsp', portionLocked: true }))
+    for (const choice of portionChoices('Greek yogurt', 'cup')) {
+      const next = applyPortion(yogurt, choice.quantity)
+      expect(next.portion).toBe(formatQuantity(choice.quantity, 'cup'))
+      expect(next.calories).toBeCloseTo((yogurt.perCalories ?? 0) * choice.quantity, 0)
+    }
+    for (const choice of portionChoices('Granola', 'cup')) {
+      const next = applyPortion(granola!, choice.quantity)
+      expect(next.portion).toBe(formatQuantity(choice.quantity, 'cup'))
+      expect(formatQuantity(0.25, 'cup')).toBe('1/4 cup')
+      expect(formatQuantity(0.5, 'cup')).toBe('1/2 cup')
+      expect(formatQuantity(0.125, 'cup')).toBe('1/8 cup')
+      expect(next.calories).toBeCloseTo((granola?.perCalories ?? 0) * choice.quantity, 0)
+    }
+    for (const choice of portionChoices('peanut butter', 'tbsp')) {
+      expect(applyPortion(spread, choice.quantity).calories).toBeCloseTo((spread.perCalories ?? 0) * choice.quantity, 0)
+    }
+    expect(applyPortion(berry, 0.5).calories).toBeCloseTo((berry.perCalories ?? 0) * 0.5, 0)
+    expect(applyPortion(berry, 1).calories).toBeCloseTo(berry.perCalories ?? 0, 0)
   })
 
   it('picks the meal from the clock', () => {
