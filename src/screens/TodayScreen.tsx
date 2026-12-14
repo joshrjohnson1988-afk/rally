@@ -8,6 +8,7 @@ import { todayIso } from '../domain/dates.ts'
 import { formatShortDate } from '../domain/dates.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
 import type { ProfileData } from '../domain/types.ts'
+import { loggedCalories } from '../domain/food.ts'
 import { buildToday } from '../domain/today.ts'
 import { formatWater, formatWeight } from '../domain/units.ts'
 import { useRally } from '../state/store.tsx'
@@ -42,7 +43,7 @@ export function TodayScreen() {
             hero
             tone="cal"
             label="Calories"
-            display={Math.round(model.eaten.calories).toLocaleString()}
+            display={loggedCalories([{ calories: model.eaten.calories }]).toLocaleString()}
             sub={model.remainingCalories >= 0 ? `${model.remainingCalories.toLocaleString()} left` : `${Math.abs(model.remainingCalories).toLocaleString()} over`}
             value={model.eaten.calories}
             max={model.calories.max}

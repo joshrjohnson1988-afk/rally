@@ -7,6 +7,8 @@ describe('app gate', () => {
   it('stays open unless APP_GATE is set, and leaves the API and icons alone', async () => {
     expect(await handleAppGate(new Request('https://rally.test/'), {})).toBeNull()
     expect(await handleAppGate(new Request('https://rally.test/v1/session'), env)).toBeNull()
+    expect(isGateExempt('/sw.js')).toBe(true)
+    expect(isGateExempt('/version')).toBe(true)
     expect(isGateExempt('/manifest.webmanifest')).toBe(true)
     expect(isGateExempt('/icons/icon-192.png')).toBe(true)
     expect(isGateExempt('/')).toBe(false)

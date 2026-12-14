@@ -8,6 +8,7 @@ import type { LoadedDatabase, Repository, StoreName } from '../data/repository.t
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
 import { loggedAtForMeal, perServingFood, waterMl } from '../domain/food.ts'
 import { householdMealPlans } from '../nutrition/householdPlan.ts'
+import { suggestedPlanIds } from '../nutrition/planActions.ts'
 import { activeTargets } from '../domain/goals.ts'
 import type {
   BackupFile,
@@ -111,6 +112,7 @@ export interface RallyApi extends RallyState {
   swapMeal: (planId: string, mealId: string, recipeId: string) => Promise<void>
   logPlannedMeal: (planId: string, mealId: string) => Promise<void>
   saveHouseholdPlan: () => Promise<void>
+  clearWeekPlan: (weekStart: string) => Promise<void>
   downloadBackup: () => Promise<void>
   stageBackupText: (raw: string) => void
   applyBackup: (mode: 'merge' | 'replace', hold?: boolean) => Promise<void>
@@ -805,9 +807,20 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const plans = householdMealPlans(data.profile.id, data.settings.weekStartsOn, iso)
           for (const plan of plans) {
             const existing = data.mealPlans.find((item) => item.generatorId === 'household-dec-2026' && item.weekStart === plan.weekStart && item.profileId === data.profile.id)
+            for (const id of suggestedPlanIds(data.mealPlans, plan.weekStart, data.profile.id)) {
+              if (id !== existing?.id) await repo.softDelete('mealPlans', id)
+            }
             await repo.put('mealPlans', { ...plan, id: existing?.id ?? plan.id, createdAt: existing?.createdAt ?? iso })
           }
           return 'Household plan saved on this profile'
+        }),
+      clearWeekPlan: (weekStart) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          for (const plan of data.mealPlans) {
+            if (plan.weekStart === weekStart && plan.profileId === data.profile.id) await repo.softDelete('mealPlans', plan.id)
+          }
+          return 'This week’s plan was cleared'
         }),
       logPlannedMeal: (planId, mealId) =>
         run(async (repo, db) => {

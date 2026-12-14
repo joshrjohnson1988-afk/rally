@@ -55,6 +55,11 @@ export function sumEaten(foods: FoodEntry[], drinks: DrinkEntry[]): {
   return { calories, protein, carbs, fat }
 }
 
+/** Round each item, then add. Review and Today both use this so the headline matches the saved log. */
+export function loggedCalories(items: { calories?: number }[]): number {
+  return items.reduce((sum, item) => sum + Math.round(item.calories ?? 0), 0)
+}
+
 export function waterMl(drinks: DrinkEntry[]): number {
   return drinks.filter((drink) => drink.kind === 'water').reduce((sum, drink) => sum + drink.amountMl, 0)
 }

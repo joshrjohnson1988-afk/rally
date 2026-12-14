@@ -10,6 +10,7 @@ import type { UsageReport } from '../capture/client.ts'
 import { backupSummary } from '../data/backup.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
+import { BUILD_SHA, checkForUpdate } from '../pwa/update.ts'
 
 export function SettingsScreen() {
   const rally = useRally()
@@ -22,6 +23,7 @@ export function SettingsScreen() {
   const [spent, setSpent] = useState('')
   const [usageError, setUsageError] = useState('')
   const [usage, setUsage] = useState<UsageReport | null>(null)
+  const [updateNote, setUpdateNote] = useState('')
   if (!data) return null
   const units = data.profile.units
   const latest = data.weights.slice().sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -187,6 +189,9 @@ export function SettingsScreen() {
         {spent ? <p className="muted" data-testid="usage-status">{spent}</p> : null}
         {usage ? <UsageDash usage={usage} /> : null}
       </section>
+      <p className="fine" data-testid="app-version">Version {BUILD_SHA}</p>
+      <Button tone="ghost" testId="check-update" onClick={() => void checkForUpdate().then((result) => setUpdateNote(result === 'current' ? 'You’re up to date.' : result === 'unavailable' ? 'Couldn’t reach the server.' : 'Updating…'))}>Check for update</Button>
+      {updateNote ? <p className="muted">{updateNote}</p> : null}
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>
     </main>
   )

@@ -8,6 +8,7 @@ import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../doma
 import { searchFoods } from '../food/client.ts'
 import { applyCorrection, applyDatabaseHit, applyPortion, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
 import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
+import { loggedCalories } from '../domain/food.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
@@ -151,7 +152,8 @@ export function CaptureScreen() {
       for (const food of pending.slice(0, 4)) {
         try {
           const payload = await searchFoods(food.name)
-          const hit = payload.groups.flatMap((group) => group.items).find((row) => row.brand) ?? payload.groups[0]?.items[0]
+          if (!food.brand) continue
+          const hit = payload.groups.flatMap((group) => group.items).find((row) => row.brand && food.brand && row.brand.toLowerCase().includes(food.brand.toLowerCase()))
           if (!hit || cancel) continue
           setItems((current) => current.map((item) => item.name === food.name && item.nutritionSource !== 'label' && !item.portionLocked ? { ...item, ...applyDatabaseHit(item, hit) } : item))
         } catch { /* USDA stays when the lookup misses */ }
@@ -441,7 +443,7 @@ export function CaptureScreen() {
     const unknown = result.kind === 'unknown' || items.length === 0
     const ready = items.filter((item) => missingCaptureFields(item).length === 0 && !item.needsDate && !item.futureDate && !item.staleDate)
     const foods = items.filter((item) => item.recordType === 'food')
-    const total = foods.reduce((sum, item) => sum + (item.calories ?? 0), 0)
+    const total = loggedCalories(foods)
     const protein = foods.reduce((sum, item) => sum + (item.protein ?? 0), 0)
     const carbs = foods.reduce((sum, item) => sum + (item.carbs ?? 0), 0)
     const fat = foods.reduce((sum, item) => sum + (item.fat ?? 0), 0)
@@ -463,7 +465,7 @@ export function CaptureScreen() {
         {foods.length ? (
           <section className="hero-card" data-testid="food-summary">
             <p className="kicker">{foods.every((item) => item.nutritionSource && item.nutritionSource !== 'estimate') ? 'From the food database' : 'Estimate'}</p>
-            <p className="hero-number"><strong>{Math.round(total)}</strong> <span className="kcal">kcal</span></p>
+            <p className="hero-number"><strong>{total.toLocaleString()}</strong> <span className="kcal">kcal</span></p>
             <div className="capture-macros">
               <Macro label="Protein" grams={protein} max={Math.max(protein, carbs, fat, 1)} tone="pro" />
               <Macro label="Carbs" grams={carbs} max={Math.max(protein, carbs, fat, 1)} tone="carb" />
@@ -498,8 +500,8 @@ export function CaptureScreen() {
             <div data-testid="plan-suggestion">
               <p>This looks like {meal.name}. It includes {meal.ingredients.join(', ')}. Nothing is logged until you save this draft.</p>
               <div className="pair">
-                <Button testId="plan-confirm" onClick={() => setItems(ingredientsAsCapture(meal).map((item) => ({ ...item, date: sharedDate || todayIso(), meal: meal.slot })))}>Confirm</Button>
-                <Button tone="soft" testId="plan-adjust" onClick={() => setItems(ingredientsAsCapture(meal).map((item) => ({ ...item, date: sharedDate || todayIso(), meal: meal.slot })))}>Adjust</Button>
+                <Button testId="plan-confirm" onClick={() => { setPlanDismissed(true); setItems(ingredientsAsCapture(meal).map((item) => ({ ...item, date: sharedDate || todayIso(), meal: meal.slot }))) }}>Confirm</Button>
+                <Button tone="soft" testId="plan-adjust" onClick={() => { setPlanDismissed(true); setItems(ingredientsAsCapture(meal).map((item) => ({ ...item, date: sharedDate || todayIso(), meal: meal.slot }))) }}>Adjust</Button>
                 <Button tone="ghost" testId="plan-dismiss" onClick={() => setPlanDismissed(true)}>Not this</Button>
               </div>
             </div>

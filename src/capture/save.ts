@@ -73,7 +73,7 @@ function shownAmount(quantity: number): string {
 export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number; portionFor?: number; unit?: string }): string {
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
   if (item.unit) {
-    const plural = Math.abs(quantity - 1) > 0.02 && item.unit === 'cup'
+    const plural = quantity > 1.05 && item.unit === 'cup'
     return `${shownAmount(quantity)} ${item.unit}${plural ? 's' : ''}${item.calories != null ? ` · ${Math.round(item.calories)} kcal` : ''}`
   }
   if (item.perCalories == null || item.calories == null) return scalePortion(item.portion, quantity, item.portionFor ?? quantity) ?? ''
@@ -136,7 +136,8 @@ export function macroMismatch(item: { calories?: number; protein?: number; carbs
   if (item.calories == null || item.calories <= 0) return false
   if (item.protein == null && item.carbs == null && item.fat == null) return false
   const fromMacros = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
-  return Math.abs(item.calories - fromMacros) / item.calories > 0.15
+  const gap = Math.abs(item.calories - fromMacros)
+  return gap / item.calories > 0.15 && gap > 50
 }
 
 export function captureFlags(items: { confidence?: number; date?: string; recordType?: string; calories?: number; protein?: number; carbs?: number; fat?: number }[]): string[] {

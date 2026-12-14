@@ -1,15 +1,25 @@
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 const base = process.env.VITE_BASE ?? '/'
+const buildSha = process.env.RALLY_BUILD_SHA || execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim() || 'dev'
 
 export default defineConfig({
   base,
+  define: { __RALLY_SHA__: JSON.stringify(buildSha) },
   plugins: [
     react(),
+    {
+      name: 'rally-version',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ sha: buildSha }) })
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
         name: 'Rally',

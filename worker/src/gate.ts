@@ -15,6 +15,10 @@ const MONTH_MS = 30 * 24 * 60 * 60 * 1000
 export function isGateExempt(pathname: string): boolean {
   return pathname === '/manifest.webmanifest'
     || pathname === '/favicon.ico'
+    || pathname === '/sw.js'
+    || pathname === '/registerSW.js'
+    || pathname === '/version'
+    || pathname === '/version.json'
     || pathname.startsWith('/icons/')
 }
 

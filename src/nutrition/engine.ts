@@ -312,7 +312,8 @@ export function validateMeal(items: CaptureItem[], statedTotal?: number): string
     if (item.confirmedLabel || item.nutritionSource === 'label') continue
     if (item.calories != null && item.calories > 40 && (item.protein != null || item.carbs != null || item.fat != null)) {
       const atwater = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
-      if (Math.abs(item.calories - atwater) / item.calories > 0.25) {
+      const gap = Math.abs(item.calories - atwater)
+      if (gap / item.calories > 0.15 && gap > 50) {
         flags.push(`“${item.name}” calories and macros disagree by more than label rounding. The confirmed label was not changed.`)
       }
     }
@@ -350,7 +351,8 @@ export function itemFlags(item: CaptureItem): string[] {
   if (item.form === 'base' && item.unit === 'cup' && (item.quantity ?? 1) < 0.75) flags.push('Portion looks unusually small for a bowl base')
   if (item.calories != null && item.calories > 40 && !item.confirmedLabel && item.nutritionSource !== 'label') {
     const atwater = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
-    if (item.protein != null && Math.abs(item.calories - atwater) / item.calories > 0.25) flags.push('Calories don\'t match macros')
+    const gap = Math.abs(item.calories - atwater)
+    if (item.protein != null && gap / item.calories > 0.15 && gap > 50) flags.push('Calories don\'t match macros')
   }
   return flags
 }
