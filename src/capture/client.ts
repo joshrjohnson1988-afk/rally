@@ -23,13 +23,30 @@ export async function exchangePassphrase(passphrase: string): Promise<void> {
   sessionStorage.setItem('rally-capture-token', body.token)
 }
 
-export async function readUsage(): Promise<{ spentUsd: number; capUsd: number } | null> {
+export interface UsageReport {
+  estimate?: boolean
+  spentUsd: number
+  remainingUsd?: number
+  capUsd: number
+  captures?: number
+  recent?: { at: string; usd: number; note: string }[]
+}
+
+export async function readUsage(): Promise<UsageReport | null> {
   const base = captureUrl()
   const token = captureToken()
   if (!base || !token) return null
   const response = await fetch(`${base}/v1/usage`, { headers: { authorization: `Bearer ${token}` } })
   if (!response.ok) return null
-  return response.json() as Promise<{ spentUsd: number; capUsd: number }>
+  return response.json() as Promise<UsageReport>
+}
+
+export async function revokeSessions(): Promise<void> {
+  const base = captureUrl()
+  const token = captureToken()
+  if (!base || !token) return
+  await fetch(`${base}/v1/revoke`, { method: 'POST', headers: { authorization: `Bearer ${token}` } })
+  sessionStorage.removeItem('rally-capture-token')
 }
 
 export async function analyzeCapture(input: { text?: string; imageBase64?: string; mime?: string }): Promise<CaptureResult> {

@@ -2,7 +2,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { validateBackup } from '../data/backup.ts'
+import { backupSummary, validateBackup } from '../data/backup.ts'
 import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
@@ -59,6 +59,7 @@ interface RallyState {
   creating: boolean
   backup: BackupFile | null
   backupError: string | null
+  restoreSummary: { before: Record<string, number>; after: Record<string, number> } | null
 }
 
 export interface RallyApi extends RallyState {
@@ -87,10 +88,10 @@ export interface RallyApi extends RallyState {
   removeFood: (id: string) => Promise<void>
   saveFavorite: (input: FoodInput) => Promise<void>
   removeFavorite: (id: string) => Promise<void>
-  addDrink: (kind: DrinkKind, extra?: { id?: string; name?: string; calories?: number; amountMl?: number; protein?: number; carbs?: number; fat?: number; date?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
+  addDrink: (kind: DrinkKind, extra?: { id?: string; name?: string; calories?: number; amountMl?: number; protein?: number; carbs?: number; fat?: number; date?: string; occurredAt?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
   removeDrink: (id: string) => Promise<void>
-  setSteps: (steps: number, extra?: { date?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
-  addWorkout: (input: { id?: string; type: WorkoutType; minutes: number; caloriesBurned?: number; note?: string; date?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
+  setSteps: (steps: number, extra?: { date?: string; occurredAt?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
+  addWorkout: (input: { id?: string; type: WorkoutType; minutes: number; caloriesBurned?: number; distanceMi?: number; note?: string; date?: string; occurredAt?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
   removeWorkout: (id: string) => Promise<void>
   addWeight: (input: WeightInput) => Promise<void>
   removeWeight: (id: string) => Promise<void>
@@ -100,7 +101,7 @@ export interface RallyApi extends RallyState {
   saveBodyCheckIn: (input: CheckInInput) => Promise<void>
   removePhoto: (id: string) => Promise<void>
   addMeasurement: (input: MeasurementInput) => Promise<void>
-  saveSleep: (input: { id?: string; date: string; bedtime: string; wakeDate?: string; wakeTime?: string }) => Promise<void>
+  saveSleep: (input: { id?: string; date: string; bedtime: string; wakeDate?: string; wakeTime?: string; occurredAt?: string }) => Promise<void>
   restoreSleep: (id: string, previous: SleepEntry | null) => Promise<void>
   removeSleep: (id: string) => Promise<void>
   generateMeals: (weekStart: string) => Promise<void>
@@ -124,6 +125,7 @@ interface FoodInput {
   recipeId?: string
   date?: string
   loggedAt?: string
+  occurredAt?: string
   source?: 'manual' | 'ai-estimate' | 'ai-extracted'
 }
 
@@ -161,6 +163,7 @@ interface CheckInInput extends MeasurementInput {
   note?: string
   photos?: { mime: string; blob: Blob }[]
   source?: 'manual' | 'ai-estimate' | 'ai-extracted'
+  occurredAt?: string
   weightId?: string
   measurementId?: string
 }
@@ -181,6 +184,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
     creating: false,
     backup: null,
     backupError: null,
+    restoreSummary: null,
   })
 
   useEffect(() => {
@@ -447,6 +451,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             carbs: input.carbs,
             fat: input.fat,
             loggedAt: input.loggedAt ?? existing?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? existing?.occurredAt,
             recipeId: input.recipeId ?? existing?.recipeId,
             source: input.source ?? existing?.source,
             updatedAt: iso,
@@ -501,6 +506,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             carbs: extra?.carbs,
             fat: extra?.fat,
             loggedAt: iso,
+            occurredAt: extra?.occurredAt,
             source: extra?.source,
             updatedAt: iso,
           })
@@ -522,6 +528,8 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             profileId: data.profile.id,
             date,
             steps: Math.max(0, Math.round(steps)),
+            loggedAt: existing?.loggedAt ?? iso,
+            occurredAt: extra?.occurredAt ?? existing?.occurredAt,
             source: extra?.source ?? existing?.source,
             updatedAt: iso,
           }
@@ -541,8 +549,10 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             type: input.type,
             minutes: Math.round(input.minutes),
             caloriesBurned: input.caloriesBurned ?? estimateWorkoutCalories(input.type, input.minutes, weight),
+            distanceMi: input.distanceMi,
             note: input.note,
             loggedAt: iso,
+            occurredAt: input.occurredAt,
             source: input.source,
             updatedAt: iso,
           })
@@ -598,6 +608,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             bmi: input.bmi ?? kept?.bmi,
             note: input.note ?? kept?.note,
             loggedAt: kept?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? kept?.occurredAt,
             source: input.source ?? kept?.source,
             updatedAt: iso,
           }
@@ -613,6 +624,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             armCm: toCm(input.arm),
             thighCm: toCm(input.thigh),
             loggedAt: existingMeasure?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? existingMeasure?.occurredAt,
             source: input.source ?? existingMeasure?.source,
             updatedAt: iso,
           }
@@ -694,6 +706,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             wakeDate: input.wakeDate,
             wakeTime: input.wakeTime,
             loggedAt: existing?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? existing?.occurredAt,
             updatedAt: iso,
           }
           await repo.put('sleep', entry)
@@ -792,7 +805,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             setState((current) => ({ ...current, backupError: validated.error, backup: null }))
             return
           }
-          setState((current) => ({ ...current, backup: validated.value, backupError: null }))
+          setState((current) => ({ ...current, backup: validated.value, backupError: null, restoreSummary: null }))
         } catch {
           setState((current) => ({ ...current, backupError: 'Could not read that backup file.', backup: null }))
         }
@@ -800,8 +813,10 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       applyBackup: (mode) =>
         run(async (repo) => {
           if (!state.backup) return
+          const before = state.backup.summary ?? backupSummary(state.backup)
           await repo.importBackup(state.backup, mode)
-          setState((current) => ({ ...current, backup: null, backupError: null, creating: false }))
+          const after = backupSummary(await repo.exportBackup())
+          setState((current) => ({ ...current, backup: null, backupError: null, creating: false, restoreSummary: { before, after } }))
           return mode === 'replace' ? 'Backup restored' : 'Backup merged'
         }),
       clearBackup: () => setState((current) => ({ ...current, backup: null, backupError: null })),

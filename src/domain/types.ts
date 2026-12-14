@@ -170,6 +170,8 @@ export interface FoodEntry {
   carbs?: number
   fat?: number
   loggedAt: string
+  /** When the meal was eaten, if known. loggedAt is when it was entered. */
+  occurredAt?: string
   favoriteId?: string
   recipeId?: string
   source?: RecordSource
@@ -203,6 +205,7 @@ export interface DrinkEntry {
   carbs?: number
   fat?: number
   loggedAt: string
+  occurredAt?: string
   source?: RecordSource
   updatedAt: string
   deletedAt?: string
@@ -215,8 +218,10 @@ export interface WorkoutEntry {
   type: WorkoutType
   minutes: number
   caloriesBurned?: number
+  distanceMi?: number
   note?: string
   loggedAt: string
+  occurredAt?: string
   source?: RecordSource
   updatedAt: string
   deletedAt?: string
@@ -236,6 +241,8 @@ export interface WeightEntry {
   bmi?: number
   note?: string
   loggedAt: string
+  /** When the weigh-in happened. loggedAt is when it was entered. */
+  occurredAt?: string
   source?: RecordSource
   updatedAt: string
   deletedAt?: string
@@ -252,6 +259,7 @@ export interface MeasurementEntry {
   armCm?: number
   thighCm?: number
   loggedAt: string
+  occurredAt?: string
   source?: RecordSource
   updatedAt: string
   deletedAt?: string
@@ -266,6 +274,7 @@ export interface SleepEntry {
   wakeDate?: string
   wakeTime?: string
   loggedAt: string
+  occurredAt?: string
   updatedAt: string
   deletedAt?: string
 }
@@ -275,6 +284,8 @@ export interface StepsEntry {
   profileId: string
   date: string
   steps: number
+  loggedAt?: string
+  occurredAt?: string
   source?: RecordSource
   updatedAt: string
   deletedAt?: string
@@ -340,7 +351,11 @@ export interface BackupPhoto {
 export interface BackupFile {
   format: 'rally-backup'
   /** 1 is the original log export. 2 adds progress photos. */
-  version: 1 | 2
+  version: 1 | 2 | 3
+  /** SHA-256 of the file with checksum removed. Present on version 3. */
+  checksum?: string
+  /** Counts per collection. Present on version 3. */
+  summary?: Record<string, number>
   exportedAt: string
   profiles: Profile[]
   settings: ProfileSettings[]

@@ -1,46 +1,73 @@
-# Capture worker setup
+# Set up AI Capture
 
-The app stays local-first. AI Capture calls a Cloudflare Worker you deploy. The model key never goes in git, the site bundle, `localStorage`, or a `VITE_` variable. Only the worker URL is public.
+The phone app stays on the phone. Photos that you choose to analyze go to a Cloudflare Worker, then to Gemini. The Gemini key never goes in git, in the website bundle, in `localStorage`, or in a `VITE_` variable.
 
-Do these steps yourself. Do not commit the values.
+You can do this from the Cloudflare website. If someone is helping you and already has Cloudflare connected on their machine, they can use the commands in the last section instead. Either way, do not put the key in a file that gets committed.
 
-1. Create a Cloudflare account at https://dash.cloudflare.com/sign-up.
-2. Create a Gemini API key at https://aistudio.google.com/apikey. The model is `gemini-3.5-flash-lite` (set in `worker/wrangler.toml` as `GEMINI_MODEL`). New keys return 404 for `gemini-2.5-flash`. List price is $0.30 per 1M input tokens and $2.50 per 1M output tokens: https://ai.google.dev/gemini-api/docs/pricing. Measured captures on that model cost about $0.0005–$0.0014 each, roughly $0.25–$1.20 a month at 10–30 captures a day, under the $10 cap. Thinking tokens count as output. Gemini 3.x rejects `thinkingBudget`, so that setting is sent only for a `gemini-2.5` model. An unknown model id is priced at the highest table rate so the cap cannot be under-counted. The app sends the phone's local date with each capture. If `today` is missing, the worker falls back to the UTC date, which can be a day off near midnight UTC. OpenAI's mini models are cheaper per token (see https://platform.openai.com/docs/pricing). Do not put the key in a `VITE_` variable.
-3. Install Wrangler and log in from `worker/`:
+The $10 monthly cap is a Durable Object named `HouseholdBudget`. Staging (`rally-capture-staging`) is a different worker from production (`rally-capture`). `npm run deploy:staging` never deploys production.
+
+## 1. Create the Cloudflare account
+
+1. Open https://dash.cloudflare.com/sign-up.
+2. Enter your email and a password, then open the confirmation email and finish signup.
+3. If it asks you to add a website, choose the option to skip. Rally does not need a domain you already own.
+
+## 2. Create the Gemini key
+
+1. Open https://aistudio.google.com/apikey.
+2. Create an API key and copy it somewhere temporary, such as a notes app. You will paste it into Cloudflare in the next section. Do not paste it into this repository, into chat that gets saved in git, or into a `VITE_` variable.
+3. The worker uses `gemini-3.5-flash-lite`. New keys return 404 for `gemini-2.5-flash`. List price is $0.30 per 1 million input tokens and $2.50 per 1 million output tokens: https://ai.google.dev/gemini-api/docs/pricing. Measured captures cost about $0.0005–$0.0014 each, roughly $0.25–$1.20 a month at 10–30 captures a day. The worker stops new captures at an estimated $10. That estimate is not the Google invoice.
+
+## 3. Put the secrets on the staging worker
+
+Do this after the staging worker exists. The one-command script in section 6 creates the worker. If you prefer to create it by hand first: Workers & Pages → Create → select "Start with Hello World" or import the `worker` folder later. Name it `rally-capture-staging`.
+
+1. In the Cloudflare dashboard, open **Workers & Pages**.
+2. Open **rally-capture-staging**.
+3. Open **Settings** → **Variables and Secrets**.
+4. Choose **Add**, type **Secret**, name `GEMINI_API_KEY`, and paste the Gemini key. Save.
+5. Add another secret named `TOKEN_SECRET`. The value is a long random string you invent (a password manager can generate one). This signs the 12-hour session. It is not the Gemini key.
+6. Add another secret named `ACCESS_PASSPHRASE`. This is the household passphrase you will type into Rally Settings. It is not the Gemini key.
+
+Production secrets, if you add them later, go on the worker named `rally-capture`, not on the staging worker. Do not deploy that worker until staging looks right.
+
+## 4. Connect GitHub for the website, rally only
+
+1. Workers & Pages → **Create** → **Pages** → **Connect to Git**.
+2. If GitHub asks which repositories Cloudflare may see, choose **Only select repositories** and select **rally** (`joshrjohnson1988-afk/rally`). Do not choose All repositories.
+3. Project name: `rally-staging`.
+4. Production branch: set this to a branch you do not push, or turn **automatic production deployments** off if the screen offers that. Preview deployments are what you want until you decide to go live.
+5. Framework preset: None.
+6. Build command: `npm run build`
+7. Build output directory: `dist`
+8. Environment variable: do **not** set `VITE_BASE`. Leave it empty so the site is served from `/`. (The github.io site uses `/rally/` and is a different build.)
+9. Save. Do not add `GEMINI_API_KEY` as a Pages environment variable. Pages only serves the website. The key stays on the Worker.
+
+The worker can stay a manual Wrangler deploy. If a screen offers to build the worker from GitHub, set the root directory to `worker`, select only this repository, and leave automatic production deploys off.
+
+## 5. Point the phone app at the worker
+
+1. Open the staging site (the `rally-staging.pages.dev` URL Cloudflare shows).
+2. Settings → AI Capture.
+3. Worker URL: the staging worker URL, like `https://rally-capture-staging.<your-subdomain>.workers.dev`. That URL is not a secret.
+4. Household passphrase: the same value as `ACCESS_PASSPHRASE`.
+5. Tap Connect. The phone keeps a 12-hour token in `sessionStorage`.
+
+The first capture asks you to agree before anything is sent. Nothing is written on the phone until you tap Confirm and log.
+
+## 6. One command for everything that is not a secret
+
+From the rally folder, after `npx wrangler login` has been done once on that machine:
 
 ```bash
-cd worker
-npm install
-npx wrangler login
+npm run deploy:staging
 ```
 
-4. Put secrets on the worker. Wrangler prompts for each value. Nothing is printed back into the repo.
+That builds the site with `VITE_BASE=/`, scans `dist/` for keys and private data, deploys the **staging** worker, and uploads the site to the Pages project `rally-staging` on the `staging` branch (a preview, not production). It does not deploy `rally-capture`, it does not change GitHub Pages, and it does not print secret values. Add the three secrets in the dashboard (section 3) before you expect captures to succeed. The script cannot invent those secrets.
 
-```bash
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put TOKEN_SECRET
-npx wrangler secret put ACCESS_PASSPHRASE
-```
+`worker/wrangler.toml` already has the staging environment: worker name `rally-capture-staging`, its own Durable Object, and `ALLOWED_ORIGIN` set to `https://rally-staging.pages.dev`. If the Pages hostname is different, change that one origin in the staging block and run the script again. Do not leave production `ALLOWED_ORIGIN` empty.
 
-`TOKEN_SECRET` is a long random string you invent. `ACCESS_PASSPHRASE` is the household passphrase typed into Rally Settings. It is not the Gemini key.
-
-5. Create the usage store and paste its id into `worker/wrangler.toml` under `CAPTURE_KV`:
-
-```bash
-npx wrangler kv namespace create CAPTURE_KV
-```
-
-Without that namespace, the $10 monthly cap only lasts for the life of one isolate. Create the namespace before relying on the cap.
-
-6. Set `ALLOWED_ORIGIN` in `wrangler.toml` to the site origin you actually use, then deploy:
-
-```bash
-npx wrangler deploy
-```
-
-7. In the app, open Settings and paste the worker URL (for example `https://rally-capture.<account>.workers.dev`). That URL is not a secret. Then enter the household passphrase and tap Connect. The worker returns a 12-hour token kept in `sessionStorage`.
-
-Local check, still without committing the key:
+## 7. Local check on a machine that has the key
 
 ```bash
 cd worker
@@ -53,36 +80,27 @@ Wrangler reads `.dev.vars` for local secrets. That file is gitignored. Put:
 GEMINI_API_KEY=...
 TOKEN_SECRET=local-dev-secret
 ACCESS_PASSPHRASE=local-pass
+ALLOWED_ORIGIN=http://127.0.0.1:5173
 ```
 
-Point the app at `http://127.0.0.1:8787`.
+Then `npm run dev` in the rally folder, open `http://127.0.0.1:5173`, and connect Settings to `http://127.0.0.1:8787`.
 
-## Point the built app at the local worker
+The app sends the phone's local date with each capture. If `today` is missing, the worker falls back to the UTC date, which can be a day off near midnight UTC.
 
-The worker URL is the only capture setting that may live in the frontend. The passphrase is typed in Settings and exchanged for a short-lived token. The Gemini key stays in `.dev.vars` or a Worker secret.
+`npm run e2e:live` runs the synthetic cases against that local worker. It prints pass or fail, token counts, and estimated cost. It does not print the key.
 
-1. Start the worker from `worker/` with `npx wrangler dev`. In `.dev.vars`, set `ALLOWED_ORIGIN` to the origin you will open, for example `http://127.0.0.1:5173`. Several origins can be comma-separated. Requests to `127.0.0.1` with no `Origin` header are allowed so `npm run e2e:live` can call the worker. A browser on another origin is still checked.
-2. Dev server, with the URL saved in the browser: `npm run dev`, open `http://127.0.0.1:5173`, then Settings → AI Capture → paste `http://127.0.0.1:8787` → enter `ACCESS_PASSPHRASE` → Connect.
-3. Production build pointed at the local worker, for screenshots of the real UI:
+## For an assistant using a connected Cloudflare account
+
+The same result as the dashboard clicks:
 
 ```bash
-VITE_CAPTURE_URL=http://127.0.0.1:8787 npm run build
-npm run preview
+npx wrangler login
+cd worker
+npx wrangler secret put GEMINI_API_KEY --env staging
+npx wrangler secret put TOKEN_SECRET --env staging
+npx wrangler secret put ACCESS_PASSPHRASE --env staging
+cd ..
+npm run deploy:staging
 ```
 
-`VITE_CAPTURE_URL` is the worker URL only. Open `http://127.0.0.1:4173`, connect with the passphrase, and capture from the Capture tab. Confirmation screens still require a tap. Nothing is written before that.
-
-Dev-only buttons labeled “Fixture” appear under `npm run dev`. They feed the confirmation screen without calling the model. A production build does not include them. Label those shots as fixtures.
-
-## Live model check
-
-This environment does not receive the Gemini key. On the machine that has it:
-
-```bash
-export GEMINI_API_KEY=...   # shell only, never commit
-npm run e2e:live
-```
-
-That writes `worker/.dev.vars` (gitignored), starts `wrangler dev` if port 8787 is free, and runs the synthetic cases in `fixtures/capture/`: food photo, nutrition label, Apple Fitness screenshot, smart scale, workout screenshot, the natural-language sentences, a multi-record note, a duplicate upload of the food photo, the plant photo, and the $10 spend cap. It prints pass or fail, token counts, and estimated cost. It does not print the key. It restores any previous `.dev.vars` when it exits.
-
-Install the worker once first: `cd worker && npm install`.
+`wrangler secret put` prompts for the value. Do not pass the secret on the command line if it would land in shell history you commit. Do not deploy with `--env` omitted. That targets production.

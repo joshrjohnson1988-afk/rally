@@ -92,6 +92,11 @@ describe('capture worker', () => {
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
     const token = (await session.json() as { token: string }).token
+    await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ spentUsd: 0 }),
+    }), { ...env, GEMINI_API_KEY: 'test-key-not-real', E2E_SPEND_SEED: '1' })
     const original = globalThis.fetch
     let calls = 0
     globalThis.fetch = async (_url, init) => {
@@ -134,6 +139,11 @@ describe('capture worker', () => {
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
     const token = (await session.json() as { token: string }).token
+    await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ spentUsd: 0 }),
+    }), { ...env, GEMINI_API_KEY: 'test-key-not-real', E2E_SPEND_SEED: '1' })
     const original = globalThis.fetch
     globalThis.fetch = async () => new Response('upstream secret GEMINI_API_KEY=should-not-leak', {
       status: 429,

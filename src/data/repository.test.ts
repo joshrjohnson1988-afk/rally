@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { deleteDB, openDB } from 'idb'
 import { describe, expect, it } from 'vitest'
 import type { FoodEntry, Profile, ProgressPhoto } from '../domain/types.ts'
-import { validateBackup } from './backup.ts'
+import { checksumBackup, validateBackup } from './backup.ts'
 import { createRepository, upgradeRallyDatabase } from './repository.ts'
 
 describe('repository', () => {
@@ -48,13 +48,12 @@ describe('repository', () => {
     expect(backup.foods).toHaveLength(0)
     expect(backup.profiles).toHaveLength(1)
 
-    await repo.importBackup(
-      {
-        ...backup,
-        foods: [{ ...food, name: 'Rice bowl', updatedAt: '2026-12-02T00:00:00.000Z' }],
-      },
-      'merge',
-    )
+    const merged = {
+      ...backup,
+      foods: [{ ...food, name: 'Rice bowl', updatedAt: '2026-12-02T00:00:00.000Z' }],
+    }
+    merged.checksum = await checksumBackup(merged)
+    await repo.importBackup(merged, 'merge')
     expect((await repo.load()).foods[0]?.name).toBe('Rice bowl')
     repo.close()
   })
@@ -74,7 +73,7 @@ describe('repository', () => {
     await repo.put('profiles', profile())
     await repo.put('photos', photo)
     const backup = await repo.exportBackup()
-    expect(backup.version).toBe(2)
+    expect(backup.version).toBe(3)
     expect(backup.photos).toHaveLength(1)
     expect(backup.photos?.[0]?.dataBase64).toBeTruthy()
     expect(JSON.parse(JSON.stringify(backup)).photos[0].dataBase64).toBe(backup.photos?.[0]?.dataBase64)
@@ -92,6 +91,7 @@ describe('repository', () => {
       ...backup,
       photos: [{ ...backup.photos![0], mime: 'text/plain' }],
     }
+    broken.checksum = await checksumBackup(broken)
     await expect(restored.importBackup(broken, 'merge')).rejects.toThrow(/jpeg, png/)
     expect((await restored.load()).photos).toHaveLength(1)
 
@@ -177,6 +177,42 @@ describe('repository', () => {
     expect(loaded.photos).toEqual([])
     repo.close()
     await deleteDB(name)
+  })
+
+  it('round-trips a version 3 backup with a photo and a matching checksum', async () => {
+    const sourceName = `rally-test-${crypto.randomUUID()}`
+    const targetName = `rally-test-${crypto.randomUUID()}`
+    const source = createRepository(sourceName)
+    await source.load()
+    await source.put('profiles', profile())
+    await source.put('photos', {
+      id: 'photo-1',
+      profileId: 'p1',
+      date: '2026-12-14',
+      mime: 'image/png',
+      blob: new Blob([Uint8Array.from([1, 2, 3, 4])], { type: 'image/png' }),
+      updatedAt: '2026-12-14T00:00:00.000Z',
+    })
+    const file = await source.exportBackup()
+    expect(file.version).toBe(3)
+    expect(file.checksum).toMatch(/^[a-f0-9]{64}$/)
+    expect(file.summary?.photos).toBe(1)
+    expect(file.summary?.profiles).toBe(1)
+    source.close()
+
+    const target = createRepository(targetName)
+    await target.load()
+    await target.importBackup(file, 'replace')
+    const loaded = await target.load()
+    expect(loaded.profiles).toHaveLength(1)
+    expect(loaded.photos).toHaveLength(1)
+    expect(loaded.photos[0]?.id).toBe('photo-1')
+    const again = await target.exportBackup()
+    expect(again.summary?.photos).toBe(file.summary?.photos)
+    expect(again.summary?.profiles).toBe(file.summary?.profiles)
+    target.close()
+    await deleteDB(sourceName)
+    await deleteDB(targetName)
   })
 })
 

@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
-import { itemFingerprint, scaleItem } from '../capture/protocol.ts'
+import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, settleCaptureDate } from '../capture/save.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -11,7 +11,7 @@ import type { MealType, MeasurementEntry, SleepEntry, WeightEntry, WorkoutType }
 import { useRally } from '../state/store.tsx'
 
 type Phase = 'landing' | 'consent' | 'analyzing' | 'review' | 'error'
-type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string }
+type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string; assumedToday?: boolean; needsDate?: boolean; perCalories?: number; perProtein?: number; perCarbs?: number; perFat?: number; perLow?: number; perHigh?: number }
 
 interface UndoPayload {
   foods: string[]
@@ -25,6 +25,23 @@ interface UndoPayload {
 
 const UNDO_KEY = 'rally-capture-undo'
 
+function stubPhoto(): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = 800
+  canvas.height = 600
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return ''
+  ctx.fillStyle = '#1a2118'
+  ctx.fillRect(0, 0, 800, 600)
+  ctx.strokeStyle = '#c6f531'
+  ctx.lineWidth = 8
+  ctx.strokeRect(48, 48, 704, 504)
+  ctx.fillStyle = '#eaff8a'
+  ctx.font = '600 42px sans-serif'
+  ctx.fillText('Test stub photo', 210, 320)
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
+
 const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   food: {
     format: 'rally-capture', kind: 'food', confidence: 0.62,
@@ -33,8 +50,7 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   scale: {
     format: 'rally-capture', kind: 'body', confidence: 0.9,
     items: [
-      { recordType: 'weight', name: 'Smart scale', basis: 'extracted', confidence: 0.9, weightLb: 160, date: '2026-12-14' },
-      { recordType: 'measurement', name: 'Body fat', basis: 'extracted', confidence: 0.9, bodyFatPct: 22.4, date: '2026-12-14' },
+      { recordType: 'weight', name: 'Smart scale', basis: 'extracted', confidence: 0.9, weightLb: 160, bodyFatPct: 22.4, muscleLb: 120.4, waterPct: 55.1, boneLb: 6.2, visceralFat: 8, bmi: 24.1, date: '2026-12-14' },
     ],
   },
   steps: {
@@ -43,7 +59,25 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   },
   workout: {
     format: 'rally-capture', kind: 'workout', confidence: 0.9,
-    items: [{ recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.9, workoutType: 'walk', minutes: 30, date: '2026-12-14' }],
+    items: [{ recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.9, workoutType: 'walk', minutes: 30, distanceMi: 1.6, activeCalories: 140, date: '2026-12-14' }],
+  },
+  activity: {
+    format: 'rally-capture', kind: 'multiple', confidence: 0.9,
+    items: [
+      { recordType: 'steps', name: 'Daily steps', basis: 'extracted', confidence: 0.9, steps: 8420, stepsAreDailyTotal: true, date: '2026-12-14' },
+      { recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.9, workoutType: 'walk', minutes: 30, distanceMi: 1.6, activeCalories: 140, date: '2026-12-14' },
+    ],
+  },
+  mixed: {
+    format: 'rally-capture', kind: 'multiple', confidence: 0.8,
+    items: [
+      { recordType: 'food', name: 'Apple', basis: 'estimate', confidence: 0.8, calories: 95, protein: 0.5, carbs: 25, fat: 0.3, portion: '1 apple', quantity: 1 },
+      { recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.8, workoutType: 'walk', date: '2026-12-14' },
+    ],
+  },
+  undated: {
+    format: 'rally-capture', kind: 'steps', confidence: 0.9,
+    items: [{ recordType: 'steps', name: 'Daily steps', basis: 'extracted', confidence: 0.9, steps: 4000, stepsAreDailyTotal: true }],
   },
   'workout-missing': {
     format: 'rally-capture', kind: 'workout', confidence: 0.9,
@@ -69,7 +103,25 @@ export function CaptureScreen() {
   const [pendingHash, setPendingHash] = useState('')
   const [duplicate, setDuplicate] = useState(false)
   const [undoReady, setUndoReady] = useState(() => sessionStorage.getItem(UNDO_KEY) != null)
+  const [preview, setPreview] = useState('')
+  const [liveCamera, setLiveCamera] = useState(false)
+  const [tool, setTool] = useState<'none' | 'text' | 'barcode'>('none')
+  const [expanded, setExpanded] = useState<number | null>(null)
+  const [excluded, setExcluded] = useState<string[]>([])
+  const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
+  useEffect(() => {
+    if (phase !== 'landing') return
+    let stream: MediaStream | undefined
+    let stop = false
+    void navigator.mediaDevices?.getUserMedia?.({ video: { facingMode: 'environment' } }).then((value) => {
+      if (stop) { value.getTracks().forEach((track) => track.stop()); return }
+      stream = value
+      setLiveCamera(true)
+      if (videoRef.current) videoRef.current.srcObject = value
+    }).catch(() => setLiveCamera(false))
+    return () => { stop = true; stream?.getTracks().forEach((track) => track.stop()) }
+  }, [phase])
   const profileId = data?.profile.id ?? ''
   const consented = profileId ? localStorage.getItem(consentKey(profileId)) === 'yes' : false
 
@@ -110,6 +162,7 @@ export function CaptureScreen() {
   }
 
   async function sendFile(file: File) {
+    setPreview(URL.createObjectURL(file))
     const image = await compressImage(file)
     const seen = JSON.parse(localStorage.getItem(`rally-capture-hashes:${profileId}`) || '[]') as string[]
     setPendingHash(image.hash)
@@ -118,12 +171,47 @@ export function CaptureScreen() {
     openResult(next, false, image.hash, false)
   }
 
+  function updateItem(index: number, next: Partial<ReviewItem>) {
+    setItems((current) => current.map((item, itemIndex) => {
+      if (itemIndex !== index) return item
+      const merged = { ...item, ...next }
+      if (next.quantity != null && item.perCalories != null) {
+        const quantity = next.quantity
+        merged.calories = Math.round(item.perCalories * quantity * 10) / 10
+        merged.protein = item.perProtein != null ? Math.round(item.perProtein * quantity * 10) / 10 : item.protein
+        merged.carbs = item.perCarbs != null ? Math.round(item.perCarbs * quantity * 10) / 10 : item.carbs
+        merged.fat = item.perFat != null ? Math.round(item.perFat * quantity * 10) / 10 : item.fat
+        merged.caloriesLow = item.perLow != null ? Math.round(item.perLow * quantity * 10) / 10 : item.caloriesLow
+        merged.caloriesHigh = item.perHigh != null ? Math.round(item.perHigh * quantity * 10) / 10 : item.caloriesHigh
+      }
+      return merged
+    }))
+  }
+
   function openResult(next: CaptureResult, fromFixture: boolean, hash: string, textSource: boolean) {
     const today = todayIso()
     setResult(next)
+    setExcluded([])
     setItems(next.items.map((item) => {
-      const settled = settleCaptureDate(item, today)
-      return { ...settled.item, futureDate: settled.futureDate, staleDate: settled.staleDate }
+      const assumeToday = !item.date && (textSource || item.basis === 'estimate')
+      const needsDate = !item.date && !assumeToday
+      const settled = item.date || assumeToday ? settleCaptureDate(assumeToday ? { ...item, date: today } : item, today) : { item }
+      const quantity = settled.item.quantity && settled.item.quantity > 0 ? settled.item.quantity : 1
+      return {
+        ...settled.item,
+        date: needsDate ? undefined : settled.item.date,
+        quantity,
+        futureDate: settled.futureDate,
+        staleDate: settled.staleDate,
+        assumedToday: assumeToday,
+        needsDate,
+        perCalories: settled.item.calories != null ? settled.item.calories / quantity : undefined,
+        perProtein: settled.item.protein != null ? settled.item.protein / quantity : undefined,
+        perCarbs: settled.item.carbs != null ? settled.item.carbs / quantity : undefined,
+        perFat: settled.item.fat != null ? settled.item.fat / quantity : undefined,
+        perLow: settled.item.caloriesLow != null ? settled.item.caloriesLow / quantity : undefined,
+        perHigh: settled.item.caloriesHigh != null ? settled.item.caloriesHigh / quantity : undefined,
+      }
     }))
     setFixture(fromFixture)
     setFromText(textSource)
@@ -133,10 +221,11 @@ export function CaptureScreen() {
 
   async function confirm() {
     if (!result || !data || result.kind === 'unknown') return
-    if (items.some((item) => missingCaptureFields(item).length > 0)) return
+    const saving = items.filter((item) => missingCaptureFields(item).length === 0 && !item.needsDate)
+    if (!saving.length) return
     const undo: UndoPayload = { foods: [], drinks: [], workouts: [], sleeps: [], steps: [], weights: [], measurements: [] }
     const sourceOf = (basis: CaptureItem['basis']) => basis === 'extracted' ? 'ai-extracted' as const : 'ai-estimate' as const
-    const { scales, others } = mergeScaleItems(items, data.profile.units)
+    const { scales, others } = mergeScaleItems(saving, data.profile.units)
     for (const scale of scales) {
       const date = scale.date ?? rally.viewDate
       const existingWeight = data.weights.find((entry) => entry.date === date && entry.weightKg > 0) ?? null
@@ -145,13 +234,20 @@ export function CaptureScreen() {
       const measurementId = existingMeasure?.id ?? crypto.randomUUID()
       if (scale.weight != null || scale.bodyFatPct != null) undo.weights.push({ id: weightId, previous: existingWeight })
       if (scale.waistIn != null) undo.measurements.push({ id: measurementId, previous: existingMeasure })
+      const when = atLocalNoon(date)
       await rally.saveBodyCheckIn({
         date,
-        weight: scale.weight,
-        bodyFatPct: scale.bodyFatPct,
-        waist: scale.waistIn,
+        weight: excluded.includes('weight') ? undefined : scale.weight,
+        bodyFatPct: excluded.includes('bodyFat') ? undefined : scale.bodyFatPct,
+        muscle: excluded.includes('muscle') ? undefined : scale.muscle,
+        waterPct: excluded.includes('water') ? undefined : scale.waterPct,
+        bone: excluded.includes('bone') ? undefined : scale.bone,
+        visceralFat: excluded.includes('visceral') ? undefined : scale.visceralFat,
+        bmi: excluded.includes('bmi') ? undefined : scale.bmi,
+        waist: excluded.includes('waist') ? undefined : scale.waistIn,
         note: scale.note,
         source: scale.source,
+        occurredAt: when,
         weightId,
         measurementId,
       })
@@ -161,24 +257,24 @@ export function CaptureScreen() {
       const source = sourceOf(item.basis)
       const date = item.date
       if (item.recordType === 'food') {
-        await rally.addFood({ id, name: item.name, calories: item.calories ?? 0, protein: item.protein, carbs: item.carbs, fat: item.fat, meal: (item.meal ?? 'snack') as MealType, date, source })
+        await rally.addFood({ id, name: item.name, calories: item.calories ?? 0, protein: item.protein, carbs: item.carbs, fat: item.fat, meal: (item.meal ?? 'snack') as MealType, date, occurredAt: atLocalNoon(date), source })
         undo.foods.push(id)
       } else if (item.recordType === 'drink') {
-        await rally.addDrink(item.drinkKind ?? 'other', { id, name: item.name, calories: item.calories, amountMl: item.amountMl, protein: item.protein, carbs: item.carbs, fat: item.fat, date, source })
+        await rally.addDrink(item.drinkKind ?? 'other', { id, name: item.name, calories: item.calories, amountMl: item.amountMl, protein: item.protein, carbs: item.carbs, fat: item.fat, date, occurredAt: atLocalNoon(date), source })
         undo.drinks.push(id)
       } else if (item.recordType === 'workout') {
-        await rally.addWorkout({ id, type: (item.workoutType ?? 'other') as WorkoutType, minutes: item.minutes ?? 0, note: item.notes, date, source })
+        await rally.addWorkout({ id, type: (item.workoutType ?? 'other') as WorkoutType, minutes: item.minutes ?? 0, caloriesBurned: item.activeCalories, distanceMi: item.distanceMi, note: item.notes, date, occurredAt: atLocalNoon(date), source })
         undo.workouts.push(id)
       } else if (item.recordType === 'steps' && item.steps != null) {
         const stepDate = date ?? rally.viewDate
         const previous = data.steps.find((entry) => entry.date === stepDate)?.steps ?? null
-        await rally.setSteps(item.steps, { date: stepDate, source })
+        await rally.setSteps(item.steps, { date: stepDate, occurredAt: atLocalNoon(stepDate), source })
         undo.steps.push({ date: stepDate, previous })
       } else if (item.recordType === 'sleep' && item.bedtime) {
         const sleepDate = date ?? rally.viewDate
         const previous = data.sleep.find((entry) => entry.date === sleepDate) ?? null
         const sleepId = previous?.id ?? id
-        await rally.saveSleep({ id: sleepId, date: sleepDate, bedtime: item.bedtime })
+        await rally.saveSleep({ id: sleepId, date: sleepDate, bedtime: item.bedtime, occurredAt: atLocalNoon(sleepDate) })
         undo.sleeps.push({ id: sleepId, previous })
       }
       const prints = JSON.parse(localStorage.getItem(`rally-capture-prints:${profileId}`) || '[]') as string[]
@@ -228,9 +324,14 @@ export function CaptureScreen() {
 
   if (phase === 'analyzing') {
     return (
-      <main className="page" data-testid="capture-analyzing">
+      <main className="page capture-page" data-testid="capture-analyzing">
         <h1>Reading it</h1>
-        <p className="muted">Waiting on the worker. Nothing is saved yet.</p>
+        {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
+        <div className="finder is-reading">
+          {preview ? <img src={preview} alt="Capture being read" /> : <div className="finder-fallback"><Icon name="camera" size={36} /></div>}
+          <div className="finder-frame" />
+        </div>
+        <p className="muted">Nothing is saved yet.</p>
         <Button tone="ghost" onClick={() => setPhase('landing')}>Cancel</Button>
       </main>
     )
@@ -240,8 +341,9 @@ export function CaptureScreen() {
     return (
       <main className="page">
         <h1>Capture didn’t finish</h1>
+        {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
         <p className="error">{error}</p>
-        <Button onClick={() => setPhase('landing')}>Try again</Button>
+        <Button testId="capture-retry" onClick={() => setPhase('landing')}>Try again</Button>
         <Link to="/eat">Log it yourself</Link>
       </main>
     )
@@ -249,21 +351,69 @@ export function CaptureScreen() {
 
   if (phase === 'review' && result) {
     const unknown = result.kind === 'unknown' || items.length === 0
+    const ready = items.filter((item) => missingCaptureFields(item).length === 0 && !item.needsDate)
+    const foods = items.filter((item) => item.recordType === 'food')
+    const total = foods.reduce((sum, item) => sum + (item.calories ?? 0), 0)
+    const protein = foods.reduce((sum, item) => sum + (item.protein ?? 0), 0)
+    const carbs = foods.reduce((sum, item) => sum + (item.carbs ?? 0), 0)
+    const fat = foods.reduce((sum, item) => sum + (item.fat ?? 0), 0)
+    const sharedDate = items.find((item) => item.date)?.date ?? ''
+    const stepItem = items.find((item) => item.recordType === 'steps')
+    const loggedSteps = stepItem?.date ? data.steps.find((entry) => entry.date === stepItem.date)?.steps : undefined
     return (
       <main className="page" data-testid="capture-review">
         <h1>Check before saving</h1>
         {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
+        {preview ? <img className="confirm-photo" src={preview} alt="What you captured" style={{ width: '100%', borderRadius: 16, maxHeight: 160, objectFit: 'cover' }} /> : null}
+        {foods.length ? (
+          <section className="hero-card" data-testid="food-summary">
+            <p className="kicker">Estimated total</p>
+            <p className="hero-number"><strong>{Math.round(total)}</strong></p>
+            <p className="muted">{Math.round(protein)}p · {Math.round(carbs)}c · {Math.round(fat)}f</p>
+            {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} cal</p> : null}
+            <Button tone="ghost" onClick={() => setItems([...items, { recordType: 'food', name: 'Food', basis: 'estimate', confidence: 0.5, quantity: 1, meal: 'snack', date: sharedDate || todayIso(), assumedToday: !sharedDate }])}>Add food</Button>
+          </section>
+        ) : null}
         {duplicate ? <p className="error">This image matches one you already sent. Save only if it is a new log.</p> : null}
         {result.question ? <p>{result.question}</p> : null}
-        {items.map((item, index) => (
-          <ItemEditor key={`${item.recordType}-${index}`} item={item} fromText={fromText} units={data.profile.units} onChange={(next) => {
-            const copy = items.slice()
-            copy[index] = next
-            setItems(copy)
-          }} />
+        <div className="pair">
+          <label className="field">Meal
+            <select value={items.find((item) => item.meal)?.meal ?? 'snack'} onChange={(event) => setItems(items.map((item) => item.recordType === 'food' || item.recordType === 'drink' ? { ...item, meal: event.target.value as MealType } : item))}>
+              <option value="breakfast">Breakfast</option>
+              <option value="lunch">Lunch</option>
+              <option value="dinner">Dinner</option>
+              <option value="snack">Snack</option>
+            </select>
+          </label>
+          <label className="field">Date
+            <input type="date" data-testid="capture-date" value={sharedDate} onChange={(event) => setItems(items.map((item) => ({ ...item, date: event.target.value, assumedToday: false, needsDate: false, staleDate: undefined, futureDate: undefined })))} />
+          </label>
+        </div>
+        {items.some((item) => item.assumedToday) ? <p className="muted" data-testid="assumed-today">Assumed today</p> : null}
+        {items.some((item) => item.needsDate) ? <p className="error" data-testid="confirm-date">This screenshot has no date. Confirm the date before this record is saved.</p> : null}
+        {items.some((item) => item.recordType === 'weight' || item.recordType === 'measurement') ? (
+          <ScaleGrid items={items} units={data.profile.units} weights={data.weights} excluded={excluded} onExclude={(key) => setExcluded(excluded.includes(key) ? excluded.filter((item) => item !== key) : [...excluded, key])} onEdit={updateItem} />
+        ) : null}
+        {items.map((item, index) => item.recordType === 'weight' || item.recordType === 'measurement' ? null : (
+          <article key={`${item.recordType}-${index}`} className="hero-card" data-testid={`capture-item-${item.recordType}`}>
+            <button type="button" className="summary-row" onClick={() => setExpanded(expanded === index ? null : index)}>
+              <span><strong>{item.name}</strong><br /><span className="muted">{item.recordType === 'steps' && item.stepsAreDailyTotal ? 'Daily total' : item.recordType === 'workout' ? 'This workout' : (item.portion ?? item.recordType)}{item.calories != null ? ` · ${Math.round(item.calories)} cal total` : ''}{item.perCalories != null ? ` · ${Math.round(item.perCalories)} per serving` : ''}{item.minutes != null ? ` · ${item.minutes} min` : ''}{item.distanceMi != null ? ` · ${item.distanceMi} mi` : ''}{item.activeCalories != null ? ` · ${item.activeCalories} cal` : ''}{item.steps != null ? ` · ${item.steps.toLocaleString('en-US')} steps` : ''}</span></span>
+              <span>{expanded === index ? 'Hide' : 'Edit'}</span>
+            </button>
+            {item.recordType === 'steps' && item.stepsAreDailyTotal && loggedSteps != null ? <p className="error" data-testid="replaces-steps">Replaces {loggedSteps.toLocaleString('en-US')} steps already logged {item.date === todayIso() ? 'today' : `on ${item.date}`}</p> : null}
+            {missingCaptureFields(item).length ? <p className="error" data-testid="capture-missing">Add {missingCaptureFields(item).join(', ')} before this record can be saved. Other ready records can still be logged.</p> : null}
+            {item.staleDate ? <p className="error" data-testid="stale-date">This is from {item.staleDate}. <button type="button" className="text-btn" onClick={() => updateItem(index, { date: item.staleDate, staleDate: undefined })}>Keep it?</button></p> : null}
+            {item.futureDate ? <p className="error">That date is in the future, so this will save as today. <button type="button" className="text-btn" onClick={() => updateItem(index, { date: item.futureDate, futureDate: undefined })}>Keep {item.futureDate}</button></p> : null}
+            {expanded === index ? (
+              <ItemEditor item={item} fromText={fromText} units={data.profile.units} onChange={(next) => updateItem(index, next)} />
+            ) : null}
+            <Button tone="ghost" onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
+          </article>
         ))}
-        {unknown ? null : <Button testId="confirm-capture" disabled={items.some((item) => missingCaptureFields(item).length > 0)} onClick={() => void confirm()}>Save confirmed records</Button>}
-        <Button tone="ghost" onClick={() => { setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
+        <div className="confirm-bar">
+          {unknown || ready.length === 0 ? null : <Button testId="confirm-capture" onClick={() => void confirm()}>{ready.length < items.length ? 'Save ready records' : 'Confirm and log'}</Button>}
+          <Button tone="ghost" onClick={() => { setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
+        </div>
       </main>
     )
   }
@@ -271,29 +421,49 @@ export function CaptureScreen() {
   return (
     <main className="page capture-page">
       <header className="topbar"><h1>Capture</h1></header>
-      <section className="viewfinder" aria-hidden="true"><Icon name="camera" size={36} /></section>
-      <p className="muted">One photo or sentence. You don’t pick a category. Nothing is saved until you confirm.</p>
+      <div className="finder" data-testid="camera-preview">
+        {preview ? <img src={preview} alt="Selected capture" /> : liveCamera ? <video ref={videoRef} autoPlay muted playsInline /> : <div className="finder-fallback"><Icon name="camera" size={36} /></div>}
+        <div className="finder-frame" />
+      </div>
       <div className="pair">
-        <label className="btn" data-testid="take-photo">Take or upload
+        <label className="btn" data-testid="take-photo">Camera
           <input className="file" type="file" accept="image/*" capture="environment" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) begin(() => sendFile(file))
           }} />
         </label>
-        <Button tone="soft" onClick={() => begin(scanBarcode)}>Scan barcode</Button>
+        <label className="btn btn-soft" data-testid="photo-library">Library
+          <input className="file" type="file" accept="image/*" onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) begin(() => sendFile(file))
+          }} />
+        </label>
       </div>
-      <label className="field">Barcode number
-        <input value={barcode} inputMode="numeric" onChange={(event) => setBarcode(event.target.value)} placeholder="Type it if the camera can’t scan" />
-      </label>
-      <Button tone="ghost" onClick={() => barcode && begin(() => lookupBarcode(barcode).then((next) => openResult(next, false, '', false)))}>Look up barcode</Button>
-      <label className="field">Describe it
-        <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="I drank a 16-ounce Coke Zero" />
-      </label>
-      <div className="pair">
-        <Button onClick={() => text.trim() && begin(() => sendText(text.trim()))}>Send text</Button>
-        <Button tone="ghost" onClick={() => begin(listen)}>Voice</Button>
+      <div className="capture-tools">
+        <Button tone="soft" onClick={() => setTool(tool === 'barcode' ? 'none' : 'barcode')}>Barcode</Button>
+        <Button tone="soft" onClick={() => begin(listen)}>Voice</Button>
+        <Button tone="soft" onClick={() => setTool(tool === 'text' ? 'none' : 'text')}>Text</Button>
       </div>
-      <p className="fine">Voice uses the Web Speech API. iOS Safari usually does not provide it, so type the note instead. Barcode scanning uses BarcodeDetector when the browser has it, otherwise ZXing reads the camera. iPhone Safari often has the camera but not BarcodeDetector. If the camera is blocked, type the number.</p>
+      {tool === 'barcode' ? (
+        <div>
+          <label className="field">Barcode number
+            <input value={barcode} inputMode="numeric" onChange={(event) => setBarcode(event.target.value)} placeholder="Type it if the camera can’t scan" />
+          </label>
+          <div className="pair">
+            <Button tone="ghost" onClick={() => begin(scanBarcode)}>Scan</Button>
+            <Button tone="ghost" onClick={() => barcode && begin(() => lookupBarcode(barcode).then((next) => openResult(next, false, '', false)))}>Look up</Button>
+          </div>
+        </div>
+      ) : null}
+      {tool === 'text' ? (
+        <div>
+          <label className="field">Describe it
+            <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="I drank a 16-ounce Coke Zero" />
+          </label>
+          <Button onClick={() => text.trim() && begin(() => sendText(text.trim()))}>Send text</Button>
+        </div>
+      ) : null}
+      <p className="fine">Voice uses the Web Speech API. iOS Safari usually does not provide it. Barcode uses the camera when it can, otherwise type the number here.</p>
       <nav className="menu-list">
         <Link to="/eat">Manual food or drink</Link>
         <Link to="/move">Manual workout</Link>
@@ -301,14 +471,22 @@ export function CaptureScreen() {
       </nav>
       {undoReady ? <Button tone="ghost" testId="undo-capture" onClick={() => void undo()}>Undo last save</Button> : null}
       {import.meta.env.DEV ? (
-        <div className="pair">
-          <Button tone="ghost" testId="stub-food" onClick={() => openResult(STUBS.food, true, '', false)}>Stub: food</Button>
-          <Button tone="ghost" testId="stub-scale" onClick={() => openResult(STUBS.scale, true, '', false)}>Stub: scale</Button>
-          <Button tone="ghost" testId="stub-steps" onClick={() => openResult(STUBS.steps, true, '', false)}>Stub: steps</Button>
-          <Button tone="ghost" testId="stub-workout" onClick={() => openResult(STUBS.workout, true, '', false)}>Stub: workout</Button>
-          <Button tone="ghost" testId="stub-workout-missing" onClick={() => openResult(STUBS['workout-missing'], true, '', false)}>Stub: missing minutes</Button>
-          <Button tone="ghost" testId="stub-old-date" onClick={() => openResult(STUBS['old-date'], true, '', false)}>Stub: old date</Button>
-        </div>
+        <details>
+          <summary>Test stubs</summary>
+          <div className="pair">
+            <Button tone="ghost" testId="stub-food" onClick={() => openResult(STUBS.food, true, '', false)}>Stub: food</Button>
+            <Button tone="ghost" testId="stub-scale" onClick={() => openResult(STUBS.scale, true, '', false)}>Stub: scale</Button>
+            <Button tone="ghost" testId="stub-steps" onClick={() => openResult(STUBS.steps, true, '', false)}>Stub: steps</Button>
+            <Button tone="ghost" testId="stub-activity" onClick={() => openResult(STUBS.activity, true, '', false)}>Stub: activity</Button>
+            <Button tone="ghost" testId="stub-workout" onClick={() => openResult(STUBS.workout, true, '', false)}>Stub: workout</Button>
+            <Button tone="ghost" testId="stub-mixed" onClick={() => openResult(STUBS.mixed, true, '', false)}>Stub: mixed</Button>
+            <Button tone="ghost" testId="stub-undated" onClick={() => openResult(STUBS.undated, true, '', false)}>Stub: undated</Button>
+            <Button tone="ghost" testId="stub-old-date" onClick={() => openResult(STUBS['old-date'], true, '', false)}>Stub: old date</Button>
+            <Button tone="ghost" testId="stub-preview" onClick={() => { setPreview(stubPhoto()); setFixture(true) }}>Stub: preview</Button>
+            <Button tone="ghost" testId="stub-analyzing" onClick={() => { setPreview(stubPhoto()); setFixture(true); setPhase('analyzing') }}>Stub: analyzing</Button>
+            <Button tone="ghost" testId="stub-error" onClick={() => { setFixture(true); setError('AI is busy, try again in a minute'); setPhase('error') }}>Stub: error</Button>
+          </div>
+        </details>
       ) : null}
     </main>
   )
@@ -369,6 +547,71 @@ interface SpeechRec {
   onerror: () => void
 }
 
+function atLocalNoon(date?: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
+  if (!match) return undefined
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0).toISOString()
+}
+
+function ScaleGrid({ items, units, weights, excluded, onExclude, onEdit }: {
+  items: ReviewItem[]
+  units: 'us' | 'metric'
+  weights: WeightEntry[]
+  excluded: string[]
+  onExclude: (key: string) => void
+  onEdit: (index: number, next: Partial<ReviewItem>) => void
+}) {
+  const weightIndex = items.findIndex((item) => item.recordType === 'weight')
+  const measureIndex = items.findIndex((item) => item.recordType === 'measurement')
+  const weight = weightIndex >= 0 ? items[weightIndex] : undefined
+  const measure = measureIndex >= 0 ? items[measureIndex] : undefined
+  const host = weightIndex >= 0 ? weightIndex : measureIndex
+  const date = weight?.date || measure?.date || ''
+  const prior = weights.filter((entry) => entry.weightKg > 0 && (!date || entry.date < date)).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const currentDisplay = units === 'us'
+    ? (weight?.weightLb ?? (weight?.weightKg != null ? weight.weightKg * 2.2046226218 : undefined))
+    : (weight?.weightKg ?? (weight?.weightLb != null ? weight.weightLb / 2.2046226218 : undefined))
+  const priorDisplay = prior ? prior.weightKg * (units === 'us' ? 2.2046226218 : 1) : undefined
+  const delta = currentDisplay != null && priorDisplay != null && !excluded.includes('weight') ? currentDisplay - priorDisplay : undefined
+  const unit = units === 'us' ? 'lb' : 'kg'
+  const number = (value: string) => value.trim() === '' ? undefined : Number(value)
+  const cells: { key: string; label: string; value?: number; suffix: string }[] = [
+    { key: 'weight', label: 'Weight', value: currentDisplay, suffix: unit },
+    { key: 'bodyFat', label: 'Body fat', value: weight?.bodyFatPct ?? measure?.bodyFatPct, suffix: '%' },
+    { key: 'muscle', label: 'Muscle', value: units === 'us' ? weight?.muscleLb : (weight?.muscleLb != null ? weight.muscleLb / 2.2046226218 : undefined), suffix: unit },
+    { key: 'water', label: 'Water', value: weight?.waterPct ?? measure?.waterPct, suffix: '%' },
+    { key: 'bone', label: 'Bone', value: units === 'us' ? weight?.boneLb : (weight?.boneLb != null ? weight.boneLb / 2.2046226218 : undefined), suffix: unit },
+    { key: 'visceral', label: 'Visceral fat', value: weight?.visceralFat ?? measure?.visceralFat, suffix: '' },
+    { key: 'bmi', label: 'BMI', value: weight?.bmi ?? measure?.bmi, suffix: '' },
+  ].filter((cell) => cell.value != null)
+  return (
+    <section className="hero-card" data-testid="scale-grid">
+      <p className="kicker">Smart scale</p>
+      {delta == null ? <p data-testid="weight-change">No earlier weigh-in on this phone.</p> : <p data-testid="weight-change">{Math.abs(delta) < 0.05 ? 'No change' : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta).toFixed(1)} ${unit}`} since {prior?.date}</p>}
+      <div className="scale-grid">
+        {cells.map((cell) => (
+          <label key={cell.key} className={cell.key === 'weight' ? 'field scale-current' : 'field'}>
+            {cell.label}
+            <input inputMode="decimal" disabled={excluded.includes(cell.key)} value={excluded.includes(cell.key) ? '' : String(Math.round((cell.value ?? 0) * 10) / 10)} onChange={(event) => {
+              if (host < 0) return
+              const value = number(event.target.value)
+              if (cell.key === 'weight') onEdit(host, units === 'us' ? { weightLb: value } : { weightKg: value })
+              if (cell.key === 'bodyFat') onEdit(host, { bodyFatPct: value })
+              if (cell.key === 'muscle') onEdit(host, { muscleLb: value == null ? undefined : (units === 'us' ? value : value * 2.2046226218) })
+              if (cell.key === 'water') onEdit(host, { waterPct: value })
+              if (cell.key === 'bone') onEdit(host, { boneLb: value == null ? undefined : (units === 'us' ? value : value * 2.2046226218) })
+              if (cell.key === 'visceral') onEdit(host, { visceralFat: value })
+              if (cell.key === 'bmi') onEdit(host, { bmi: value })
+            }} />
+            <button type="button" className="text-btn" onClick={() => onExclude(cell.key)}>{excluded.includes(cell.key) ? 'Include' : 'Exclude'}</button>
+            <span className="muted">{excluded.includes(cell.key) ? 'Excluded. The saved value stays.' : cell.suffix}</span>
+          </label>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fromText: boolean; units: 'us' | 'metric'; onChange: (item: ReviewItem) => void }) {
   const label = item.basis === 'extracted' ? 'Extracted' : fromText ? 'From your text' : 'Estimate'
   const missing = missingCaptureFields(item)
@@ -401,7 +644,8 @@ function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fro
       {item.recordType === 'food' ? (
         <>
           <label className="field">Portion<input value={item.portion ?? ''} onChange={(event) => patch({ portion: event.target.value })} /></label>
-          <label className="field">Quantity<input inputMode="decimal" value={item.quantity ?? 1} onChange={(event) => onChange({ ...scaleItem(item, Number(event.target.value) || 1), futureDate: item.futureDate, staleDate: item.staleDate })} /></label>
+          <label className="field">Quantity<input inputMode="decimal" data-testid="item-quantity" value={item.quantity ?? 1} onChange={(event) => onChange({ ...item, quantity: Number(event.target.value) || 1 })} /></label>
+          {item.perCalories != null ? <p className="muted">Per serving {Math.round(item.perCalories)} cal. Total is per serving times quantity.</p> : null}
           {item.basis === 'estimate' && item.caloriesLow != null && item.caloriesHigh != null ? <p className="muted">About {item.caloriesLow}–{item.caloriesHigh} cal. Not an exact count.</p> : null}
           <MacroFields item={item} onChange={patch} />
         </>

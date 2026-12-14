@@ -1,4 +1,4 @@
-import { DEFAULT_GEMINI_MODEL } from '../../src/capture/protocol.ts'
+import { DEFAULT_GEMINI_MODEL, MAX_OUTPUT_TOKENS } from '../../src/capture/protocol.ts'
 
 export interface ProviderInput {
   text?: string
@@ -42,6 +42,7 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: RESPONSE_SCHEMA,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
         temperature: 0.1,
         // Gemini 3.x rejects thinkingBudget (400); only 2.5 models accept it.
         ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
@@ -85,6 +86,7 @@ function buildPrompt(today: string | undefined, extra: string | undefined): stri
   return `${PROMPT}
 Today is ${day}. If a date shows no year, use the most recent such month and day on or before today. A date up to two days after today still belongs to this year.
 Copy the date shown on any screenshot, including the year when it is printed. Leave date empty only when no date is visible.
+A smart scale may also show body fat percent, muscle, body water percent, bone, visceral fat, and BMI. Put muscle in muscleLb and bone in boneLb when the unit is pounds. Include every value you can see.
 Every food item in a multiple result must carry numeric calories, protein, carbs, and fat. Do not leave a named food with only quantity and notes.
 ${extra ?? ''}`
 }
@@ -102,11 +104,11 @@ A daily step total sets stepsAreDailyTotal true. A single walk or run with a dur
 "16-ounce Coke Zero" is recordType drink, drinkKind "soda-zero". Regular Coke is drinkKind "soda".
 Weight in pounds uses weightLb. Keep the unit you can see.
 If you cannot tell what it is, kind is "unknown", items is [], and question asks the person. Do not invent a record.
-Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, waistIn, bedtime, notes.
-Workout length is minutes, never duration. A step count goes in steps, never count. Body fat percent is recordType measurement with bodyFatPct. Put distance, active calories and any other extra detail in notes as text.
+Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, distanceMi, activeCalories, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, muscleLb, waterPct, boneLb, visceralFat, bmi, waistIn, bedtime, notes.
+Workout length is minutes, never duration. Distance in miles is distanceMi. Active calories for a workout are activeCalories, not the food calories field. A step count goes in steps, never count. Body fat percent is bodyFatPct. Muscle mass in pounds is muscleLb. Body water percent is waterPct. Omit any measurement you cannot see. Do not write 0 for a missing measurement.
 Do not include image bytes.`
 
-const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'waistIn', 'bedtime', 'notes']
+const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn', 'bedtime', 'notes']
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -142,11 +144,18 @@ const RESPONSE_SCHEMA = {
           amountMl: { type: 'NUMBER' },
           workoutType: { type: 'STRING', enum: ['walk', 'run', 'gym', 'bike', 'hike', 'swim', 'sport', 'home', 'yoga', 'other'] },
           minutes: { type: 'NUMBER' },
+          distanceMi: { type: 'NUMBER', description: 'Distance in miles when printed. Omit when it is not shown.' },
+          activeCalories: { type: 'NUMBER', description: 'Active calories for this workout. Omit when it is not shown. Never use 0 as a placeholder.' },
           steps: { type: 'NUMBER' },
           stepsAreDailyTotal: { type: 'BOOLEAN' },
           weightLb: { type: 'NUMBER' },
           weightKg: { type: 'NUMBER' },
           bodyFatPct: { type: 'NUMBER' },
+          muscleLb: { type: 'NUMBER' },
+          waterPct: { type: 'NUMBER' },
+          boneLb: { type: 'NUMBER' },
+          visceralFat: { type: 'NUMBER' },
+          bmi: { type: 'NUMBER' },
           waistIn: { type: 'NUMBER' },
           bedtime: { type: 'STRING' },
           notes: { type: 'STRING' },

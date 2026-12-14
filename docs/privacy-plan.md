@@ -12,7 +12,7 @@ Checked against the GitHub API on 2026-12-14:
 - Actions artifacts are four `github-pages` artifacts (the `dist` upload). The Pages workflow checks out the repo, builds `dist`, and uploads only `dist`. It does not print the example JSON.
 - One Actions cache exists: the npm cache on `refs/heads/main` (`node-cache-Linux-x64-npm-…`). That is the dependency cache, not an export of logs or photos.
 
-Anyone who cloned the public repo before a visibility change can still have those commits locally. Making the repo private does not erase clones that already exist.
+Anyone who cloned the public repo before a visibility change can still have those commits locally. Making the repo private does not erase clones that already exist, and it does not remove copies that were already downloaded. A private repo only stops new visitors from browsing the history.
 
 ## GitHub Pages if the repo becomes private
 

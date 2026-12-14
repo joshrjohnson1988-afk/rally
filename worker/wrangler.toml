@@ -4,10 +4,32 @@ compatibility_date = "2026-12-01"
 
 [vars]
 GEMINI_MODEL = "gemini-3.5-flash-lite"
+# Production Pages origin. Staging overrides this. Do not leave this empty in production.
 ALLOWED_ORIGIN = "https://joshrjohnson1988-afk.github.io"
+REQUIRE_BUDGET = "0"
 
-# Create with: npx wrangler kv namespace create CAPTURE_KV
-# Then paste the id below. Without it, limits live only in the isolate memory.
-# [[kv_namespaces]]
-# binding = "CAPTURE_KV"
-# id = ""
+[[durable_objects.bindings]]
+name = "HOUSEHOLD"
+class_name = "HouseholdBudget"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["HouseholdBudget"]
+
+# Staging is a separate worker. It does not replace production.
+# Deploy with: npm run deploy:staging
+[env.staging]
+name = "rally-capture-staging"
+
+[env.staging.vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+ALLOWED_ORIGIN = "https://rally-staging.pages.dev"
+REQUIRE_BUDGET = "1"
+
+[[env.staging.durable_objects.bindings]]
+name = "HOUSEHOLD"
+class_name = "HouseholdBudget"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_classes = ["HouseholdBudget"]

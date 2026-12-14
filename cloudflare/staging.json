@@ -1,0 +1,9 @@
+{
+  "workerEnv": "staging",
+  "workerConfig": "worker",
+  "pagesProject": "rally-staging",
+  "pagesBranch": "staging",
+  "allowedOrigin": "https://rally-staging.pages.dev",
+  "productionWorker": "rally-capture",
+  "note": "npm run deploy:staging builds the site, scans dist/, deploys the staging worker, and uploads a Pages preview. It does not deploy production."
+}

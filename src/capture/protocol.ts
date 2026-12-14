@@ -27,12 +27,21 @@ export interface CaptureItem {
   amountMl?: number
   workoutType?: 'walk' | 'run' | 'gym' | 'bike' | 'hike' | 'swim' | 'sport' | 'home' | 'yoga' | 'other'
   minutes?: number
+  /** Miles, when the screenshot prints a distance. */
+  distanceMi?: number
+  /** Active calories printed for a workout. Not the food calorie fields. */
+  activeCalories?: number
   steps?: number
   /** True when the number is a daily total, not a single bout. Save must replace, not add. */
   stepsAreDailyTotal?: boolean
   weightLb?: number
   weightKg?: number
   bodyFatPct?: number
+  muscleLb?: number
+  waterPct?: number
+  boneLb?: number
+  visceralFat?: number
+  bmi?: number
   waistIn?: number
   bedtime?: string
   notes?: string
@@ -92,7 +101,7 @@ function validateItem(input: unknown): CaptureItem | string {
   if (typeof item.name !== 'string' || !item.name.trim()) return 'Each item needs a name.'
   if (item.basis !== 'estimate' && item.basis !== 'extracted') return 'Each item must be an estimate or an extraction.'
   if (typeof item.confidence !== 'number' || item.confidence < 0 || item.confidence > 1) return 'Item confidence is invalid.'
-  for (const key of ['calories', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'waistIn'] as const) {
+  for (const key of ['calories', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn'] as const) {
     if (item[key] != null && (typeof item[key] !== 'number' || !Number.isFinite(item[key] as number) || (item[key] as number) < 0)) {
       return `${key} must be a positive number.`
     }
@@ -101,16 +110,16 @@ function validateItem(input: unknown): CaptureItem | string {
   return cleanItem(item as unknown as CaptureItem)
 }
 
-const NUMERIC_KEYS = ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'waistIn'] as const
+const NUMERIC_KEYS = ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn'] as const
 
 const USED_NUMBERS: Record<string, readonly string[]> = {
   food: ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity'],
   drink: ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity', 'amountMl'],
-  workout: ['minutes'],
+  workout: ['minutes', 'distanceMi', 'activeCalories'],
   steps: ['steps'],
   sleep: [],
-  weight: ['weightLb', 'weightKg', 'bodyFatPct'],
-  measurement: ['bodyFatPct', 'waistIn'],
+  weight: ['weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi'],
+  measurement: ['bodyFatPct', 'waistIn', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi'],
 }
 
 /** Drop a zero weight, and a zero on a field this record type does not use (such as weightLb on food). */
@@ -121,7 +130,9 @@ function cleanItem(item: CaptureItem): CaptureItem {
     const value = next[key]
     if (typeof value !== 'number') continue
     const weightField = key === 'weightLb' || key === 'weightKg'
+    const dropZero = key === 'muscleLb' || key === 'waterPct' || key === 'boneLb' || key === 'visceralFat' || key === 'bmi' || key === 'distanceMi' || key === 'activeCalories'
     if (weightField && (value <= 0 || !used.has(key))) delete next[key]
+    else if (dropZero && value <= 0) delete next[key]
     else if (!used.has(key) && value <= 0) delete next[key]
   }
   if (next.recordType === 'drink' && (next.drinkKind === 'water' || next.drinkKind === 'soda-zero') && typeof next.calories !== 'number') {
@@ -179,6 +190,14 @@ export function billedOutputTokens(candidates: number, thoughts = 0): number {
   return Math.max(0, candidates) + Math.max(0, thoughts)
 }
 
+/** Upper bound reserved before the provider answers. Output is capped at maxOutputTokens. */
+export const MAX_OUTPUT_TOKENS = 1024
+
+export function maxCaptureCostUsd(inputChars: number, model = DEFAULT_GEMINI_MODEL): number {
+  const inputTokens = Math.ceil(Math.max(0, inputChars) / 4) + 800
+  return estimateCostUsd(inputTokens, MAX_OUTPUT_TOKENS, model)
+}
+
 export function spendAllows(spentUsd: number, nextUsd: number, cap = MONTHLY_CAP_USD): { ok: true } | { ok: false; error: string } {
   if (spentUsd + nextUsd > cap) {
     return { ok: false, error: `Monthly AI cap of $${cap.toFixed(0)} is reached. Manual logging still works.` }
@@ -194,8 +213,8 @@ export function nextStepTotal(existing: number | undefined, incoming: number, is
 
 const encoder = new TextEncoder()
 
-export async function signToken(secret: string, expiresAtMs: number): Promise<string> {
-  const payload = btoa(JSON.stringify({ exp: expiresAtMs })).replace(/=+$/g, '')
+export async function signToken(secret: string, expiresAtMs: number, epoch = 0): Promise<string> {
+  const payload = btoa(JSON.stringify({ exp: expiresAtMs, epoch })).replace(/=+$/g, '')
   const signature = await hmac(secret, payload)
   return `${payload}.${signature}`
 }
@@ -210,6 +229,17 @@ export async function verifyToken(secret: string, token: string, now = Date.now(
     return typeof parsed.exp === 'number' && parsed.exp > now
   } catch {
     return false
+  }
+}
+
+export function tokenEpoch(token: string): number {
+  try {
+    const payload = token.split('.')[0]
+    if (!payload) return 0
+    const parsed = JSON.parse(atob(payload)) as { epoch?: number }
+    return typeof parsed.epoch === 'number' ? parsed.epoch : 0
+  } catch {
+    return 0
   }
 }
 

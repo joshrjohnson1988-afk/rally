@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { ACTIVITY_LEVELS, suggestCalories } from '../domain/nutrition.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { formatWeight, mlToOz, ozToMl } from '../domain/units.ts'
-import { captureUrl, exchangePassphrase, readUsage } from '../capture/client.ts'
+import { captureUrl, exchangePassphrase, readUsage, revokeSessions } from '../capture/client.ts'
+import type { UsageReport } from '../capture/client.ts'
+import { backupSummary } from '../data/backup.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
 
@@ -15,6 +17,7 @@ export function SettingsScreen() {
   const [passphrase, setPassphrase] = useState('')
   const [captureNote, setCaptureNote] = useState('')
   const [spent, setSpent] = useState('')
+  const [usage, setUsage] = useState<UsageReport | null>(null)
   if (!data) return null
   const units = data.profile.units
   const latest = data.weights.slice().sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -136,6 +139,16 @@ export function SettingsScreen() {
         </div>
         {rally.backupError ? <p className="error">{rally.backupError}</p> : null}
         {rally.backup ? (
+          <ul data-testid="backup-summary">
+            {Object.entries(rally.backup.summary ?? backupSummary(rally.backup)).map(([name, count]) => <li key={name}>{name}: {count} in this file</li>)}
+          </ul>
+        ) : null}
+        {rally.restoreSummary ? (
+          <ul data-testid="backup-verified">
+            {Object.entries(rally.restoreSummary.before).map(([name, count]) => <li key={name}>{name}: {count} in the file, {rally.restoreSummary?.after[name] ?? 0} on this phone</li>)}
+          </ul>
+        ) : null}
+        {rally.backup ? (
           <div className="pair">
             <Button onClick={() => void rally.applyBackup('merge')}>Merge</Button>
             <Button tone="danger" onClick={() => void rally.applyBackup('replace')}>Replace all</Button>
@@ -160,10 +173,20 @@ export function SettingsScreen() {
         </Field>
         <div className="pair">
           <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => setCaptureNote('Connected for 12 hours.')).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
-          <Button tone="ghost" onClick={() => void readUsage().then((usage) => setSpent(usage ? `$${usage.spentUsd.toFixed(2)} of $${usage.capUsd}` : 'No usage yet.')).catch(() => setSpent('Could not read usage.'))}>Usage</Button>
+          <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setSpent(report ? '' : 'No usage yet.') }).catch(() => setSpent('Could not read usage.'))}>Usage</Button>
+          <Button tone="ghost" onClick={() => void revokeSessions().then(() => setCaptureNote('Signed out on every device. Connect again on this phone.'))}>Sign out all devices</Button>
         </div>
         {captureNote ? <p className="muted">{captureNote}</p> : null}
         {spent ? <p className="muted">{spent}</p> : null}
+        {usage ? (
+          <div data-testid="ai-usage">
+            <p className="kicker">Estimate only. This is not the Google invoice.</p>
+            <p>This month ${usage.spentUsd.toFixed(2)} of ${usage.capUsd.toFixed(0)}</p>
+            <p>Remaining ${ (usage.remainingUsd ?? Math.max(0, usage.capUsd - usage.spentUsd)).toFixed(2) }</p>
+            <p>{usage.captures ?? 0} captures</p>
+            {(usage.recent ?? []).map((row) => <p key={row.at} className="muted">{row.note}: ${row.usd.toFixed(4)}</p>)}
+          </div>
+        ) : null}
       </section>
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>
     </main>

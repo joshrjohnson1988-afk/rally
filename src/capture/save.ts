@@ -48,6 +48,13 @@ export interface ScaleSave {
   /** Display units. Absent when the capture has no positive weight. */
   weight?: number
   bodyFatPct?: number
+  /** Muscle mass in the profile's display units. */
+  muscle?: number
+  waterPct?: number
+  /** Bone mass in the profile's display units. */
+  bone?: number
+  visceralFat?: number
+  bmi?: number
   waistIn?: number
   note?: string
   source: 'ai-estimate' | 'ai-extracted'
@@ -74,17 +81,33 @@ export function mergeScaleItems(items: CaptureItem[], units: Units): { scales: S
         ? (pounds ?? (kilos != null ? kilos * 2.2046226218 : undefined))
         : (kilos ?? (pounds != null ? pounds / 2.2046226218 : undefined))
       if (display != null && display > 0) current.weight = display
-      if (item.bodyFatPct != null) current.bodyFatPct = item.bodyFatPct
+      copyScaleExtras(current, item, units)
     } else {
-      if (item.bodyFatPct != null) current.bodyFatPct = item.bodyFatPct
-      if (item.waistIn != null) current.waistIn = item.waistIn
+      copyScaleExtras(current, item, units)
+      if (item.waistIn != null && item.waistIn > 0) current.waistIn = item.waistIn
     }
     if (item.notes) current.note = [current.note, item.notes].filter(Boolean).join(' ')
     if (item.basis === 'extracted') current.source = 'ai-extracted'
     byDate.set(key, current)
   }
-  const scales = [...byDate.values()].filter((scale) => scale.weight != null || scale.bodyFatPct != null || scale.waistIn != null)
+  const scales = [...byDate.values()].filter((scale) => scale.weight != null || scale.bodyFatPct != null || scale.waistIn != null || scale.muscle != null || scale.waterPct != null || scale.bone != null || scale.visceralFat != null || scale.bmi != null)
   return { scales, others }
+}
+
+function copyScaleExtras(current: ScaleSave, item: CaptureItem, units: Units) {
+  if (item.bodyFatPct != null && item.bodyFatPct > 0) current.bodyFatPct = item.bodyFatPct
+  if (item.waterPct != null && item.waterPct > 0) current.waterPct = item.waterPct
+  if (item.visceralFat != null && item.visceralFat > 0) current.visceralFat = item.visceralFat
+  if (item.bmi != null && item.bmi > 0) current.bmi = item.bmi
+  const muscle = displayMass(item.muscleLb, units)
+  const bone = displayMass(item.boneLb, units)
+  if (muscle != null) current.muscle = muscle
+  if (bone != null) current.bone = bone
+}
+
+function displayMass(pounds: number | undefined, units: Units): number | undefined {
+  if (pounds == null || !(pounds > 0)) return undefined
+  return units === 'us' ? pounds : pounds / 2.2046226218
 }
 
 /** Names of required fields that are still empty. Save must wait instead of skipping the item. */

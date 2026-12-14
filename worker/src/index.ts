@@ -3,14 +3,18 @@ import {
   calorieGaps,
   DEFAULT_GEMINI_MODEL,
   estimateCostUsd,
+  maxCaptureCostUsd,
   MONTHLY_CAP_USD,
   signToken,
-  spendAllows,
+  tokenEpoch,
   validateCapture,
   verifyToken,
 } from '../../src/capture/protocol.ts'
 import type { CaptureResult } from '../../src/capture/protocol.ts'
+import { HouseholdBudget, runBudget } from './budget.ts'
 import { generateCapture, ProviderError } from './provider.ts'
+
+export { HouseholdBudget }
 
 export interface Env {
   GEMINI_API_KEY?: string
@@ -20,15 +24,15 @@ export interface Env {
   GEMINI_MODEL?: string
   /** Set to "1" only in local wrangler dev. Production must leave this unset. */
   E2E_SPEND_SEED?: string
+  REQUIRE_BUDGET?: string
   CAPTURE_KV?: KVNamespace
+  HOUSEHOLD?: { idFromName(name: string): unknown; get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> } }
 }
 
 interface KVNamespace {
   get(key: string): Promise<string | null>
   put(key: string, value: string): Promise<void>
 }
-
-const memory = new Map<string, { count: number; reset: number; spent: number }>()
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -39,6 +43,7 @@ export default {
       if (url.pathname === '/v1/session' && request.method === 'POST') return await session(request, env, origin)
       if (url.pathname === '/v1/analyze' && request.method === 'POST') return await analyze(request, env, origin)
       if (url.pathname === '/v1/usage' && request.method === 'GET') return await usage(request, env, origin)
+      if (url.pathname === '/v1/revoke' && request.method === 'POST') return await revoke(request, env, origin)
       if (url.pathname === '/v1/test/seed-spend' && request.method === 'POST') return await seedSpend(request, env, origin)
       return json({ error: 'Not found' }, 404, env, origin)
     } catch (error) {
@@ -51,8 +56,16 @@ export default {
 async function session(request: Request, env: Env, origin: string): Promise<Response> {
   if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const body = await request.json().catch(() => null) as { passphrase?: string } | null
-  if (!body?.passphrase || body.passphrase !== env.ACCESS_PASSPHRASE) return json({ error: 'Passphrase was not accepted.' }, 401, env, origin)
-  const token = await signToken(env.TOKEN_SECRET, Date.now() + 12 * 60 * 60 * 1000)
+  const ip = request.headers.get('cf-connecting-ip') ?? 'local'
+  const gate = await budget(env, { op: 'authCheck', ip }) as { ok?: boolean; error?: string }
+  if (gate.ok === false) return json({ error: gate.error ?? 'Too many passphrase attempts. Wait a minute and try again.' }, 429, env, origin)
+  if (!body?.passphrase || body.passphrase !== env.ACCESS_PASSPHRASE) {
+    await budget(env, { op: 'authFail', ip })
+    return json({ error: 'Passphrase was not accepted.' }, 401, env, origin)
+  }
+  await budget(env, { op: 'authOk', ip })
+  const epoch = ((await budget(env, { op: 'epoch' })) as { epoch?: number }).epoch ?? 0
+  const token = await signToken(env.TOKEN_SECRET, Date.now() + 12 * 60 * 60 * 1000, epoch)
   return json({ token, expiresInSeconds: 12 * 60 * 60 }, 200, env, origin)
 }
 
@@ -68,11 +81,11 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   }
   // The app and live e2e send the device's local YYYY-MM-DD. This fallback is UTC, so a caller that omits today can be a day off near midnight UTC.
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10)
-  const first = await modelCall(env, device, origin, { ...body, today })
+  const first = await modelCall(env, origin, { ...body, today })
   if (!first.ok) return first.response
   const gaps = calorieGaps(first.value)
   if (!gaps.length) return json({ result: first.value, usage: first.usage }, 200, env, origin)
-  const second = await modelCall(env, device, origin, { ...body, today, extra: gaps.join(' ') })
+  const second = await modelCall(env, origin, { ...body, today, extra: gaps.join(' ') })
   if (!second.ok) return json({ result: first.value, usage: first.usage }, 200, env, origin)
   const better = completeness(second.value) >= completeness(first.value) ? second : first
   const usage = {
@@ -85,24 +98,25 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
 
 async function modelCall(
   env: Env,
-  device: string,
   origin: string,
   input: { text?: string; imageBase64?: string; mime?: string; today?: string; extra?: string },
 ): Promise<{ ok: true; value: CaptureResult; usage: Usage } | { ok: false; response: Response }> {
-  const gate = await takeSlot(env, device)
-  if (!gate.ok) return { ok: false, response: json({ error: gate.error }, 429, env, origin) }
+  const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
+  const chars = (input.text?.length ?? 0) + (input.imageBase64?.length ?? 0) + (input.extra?.length ?? 0)
+  const hold = await budget(env, { op: 'reserve', maxUsd: maxCaptureCostUsd(chars, model) }) as { ok?: boolean; id?: string; error?: string }
+  if (!hold.ok || !hold.id) return { ok: false, response: json({ error: hold.error ?? 'Monthly AI cap of $10 is reached. Manual logging still works.' }, 429, env, origin) }
   let generated
   try {
     generated = await generateCapture(env, input)
   } catch (error) {
+    await budget(env, { op: 'release', id: hold.id })
     if (error instanceof ProviderError) return { ok: false, response: providerResponse(error, env, origin) }
     throw error
   }
-  const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
   const inputTokens = generated.inputTokens > 0 ? generated.inputTokens : 1200
   const outputTokens = billedOutputTokens(generated.outputTokens, generated.thoughtTokens) || 400
   const estimatedUsd = estimateCostUsd(inputTokens, outputTokens, model)
-  await addSpend(env, device, estimatedUsd)
+  await budget(env, { op: 'reconcile', id: hold.id, actualUsd: estimatedUsd, note: input.text?.slice(0, 60) || 'photo' })
   const usage = { inputTokens, outputTokens, estimatedUsd }
   let parsed: unknown
   try { parsed = JSON.parse(generated.text) } catch {
@@ -138,65 +152,57 @@ async function seedSpend(request: Request, env: Env, origin: string): Promise<Re
   if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
-  const body = await request.json().catch(() => null) as { spentUsd?: number } | null
-  const bucket = await readBucket(env, device)
-  bucket.spent = typeof body?.spentUsd === 'number' ? body.spentUsd : MONTHLY_CAP_USD
-  await writeBucket(env, device, bucket)
-  return json({ spentUsd: round(bucket.spent), capUsd: MONTHLY_CAP_USD }, 200, env, origin)
+  const body = await request.json().catch(() => null) as { spentUsd?: number; captures?: number; recent?: { at: string; usd: number; note: string }[] } | null
+  const seeded = await budget(env, {
+    op: 'seed',
+    spentUsd: typeof body?.spentUsd === 'number' ? body.spentUsd : MONTHLY_CAP_USD,
+    captures: body?.captures,
+    recent: body?.recent,
+  })
+  return json(seeded, 200, env, origin)
 }
 
 async function usage(request: Request, env: Env, origin: string): Promise<Response> {
   if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
-  const bucket = await readBucket(env, device)
-  return json({ spentUsd: round(bucket.spent), capUsd: MONTHLY_CAP_USD }, 200, env, origin)
+  return json(await budget(env, { op: 'usage' }), 200, env, origin)
+}
+
+async function revoke(request: Request, env: Env, origin: string): Promise<Response> {
+  if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const device = await authorize(request, env)
+  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  const rotated = await budget(env, { op: 'rotate' })
+  return json(rotated, 200, env, origin)
 }
 
 async function authorize(request: Request, env: Env): Promise<string | null> {
   const header = request.headers.get('Authorization') ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : ''
   if (!token || !(await verifyToken(env.TOKEN_SECRET, token))) return null
+  const current = ((await budget(env, { op: 'epoch' })) as { epoch?: number }).epoch ?? 0
+  if (tokenEpoch(token) !== current) return null
   return token.slice(-16)
 }
 
-async function takeSlot(env: Env, device: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const bucket = await readBucket(env, device)
-  const now = Date.now()
-  if (now > bucket.reset) {
-    bucket.count = 0
-    bucket.reset = now + 60 * 60 * 1000
+const memoryBudget = new Map<string, unknown>()
+let memoryChain: Promise<unknown> = Promise.resolve()
+
+async function budget(env: Env, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (env.REQUIRE_BUDGET === '1' && !env.HOUSEHOLD) return { ok: false, error: 'The spending budget is not configured.' }
+  if (env.HOUSEHOLD) {
+    const id = env.HOUSEHOLD.idFromName('household')
+    const response = await env.HOUSEHOLD.get(id).fetch('https://budget.internal/', { method: 'POST', body: JSON.stringify(body) })
+    return response.json() as Promise<Record<string, unknown>>
   }
-  if (bucket.count >= 30) return { ok: false, error: 'Too many capture requests this hour. Manual logging still works.' }
-  const next = estimateCostUsd(1500, 600, env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
-  const allowedSpend = spendAllows(bucket.spent, next)
-  if (!allowedSpend.ok) return allowedSpend
-  bucket.count += 1
-  await writeBucket(env, device, bucket)
-  return { ok: true }
-}
-
-async function addSpend(env: Env, device: string, cost: number) {
-  const bucket = await readBucket(env, device)
-  bucket.spent = round(bucket.spent + cost)
-  await writeBucket(env, device, bucket)
-}
-
-async function readBucket(env: Env, device: string): Promise<{ count: number; reset: number; spent: number }> {
-  const key = `cap:${monthKey()}:${device}`
-  const raw = env.CAPTURE_KV ? await env.CAPTURE_KV.get(key) : memory.get(key)
-  if (!raw) return { count: 0, reset: Date.now() + 60 * 60 * 1000, spent: 0 }
-  return typeof raw === 'string' ? JSON.parse(raw) as { count: number; reset: number; spent: number } : raw
-}
-
-async function writeBucket(env: Env, device: string, bucket: { count: number; reset: number; spent: number }) {
-  const key = `cap:${monthKey()}:${device}`
-  if (env.CAPTURE_KV) await env.CAPTURE_KV.put(key, JSON.stringify(bucket))
-  else memory.set(key, bucket)
-}
-
-function monthKey(): string {
-  return new Date().toISOString().slice(0, 7)
+  const run = memoryChain.then(() => runBudget({
+    get: async (key) => memoryBudget.get(key) as never,
+    put: async (key, value) => { memoryBudget.set(key, value) },
+    delete: async (key) => memoryBudget.delete(key),
+  }, body))
+  memoryChain = run.then(() => undefined, () => undefined)
+  return (await run).body as Record<string, unknown>
 }
 
 function allowed(env: Env, origin: string, requestUrl: string): boolean {

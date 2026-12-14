@@ -1,6 +1,6 @@
 import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
-import { BACKUP_FORMAT, BACKUP_VERSION, photosFromBackup, photosToBackup, validateBackup } from './backup.ts'
+import { BACKUP_FORMAT, BACKUP_VERSION, backupSummary, checksumBackup, photosFromBackup, photosToBackup, validateBackup } from './backup.ts'
 import type {
   BackupFile,
   DrinkEntry,
@@ -232,7 +232,10 @@ export function createRepository(name = 'rally'): Repository {
       const validated = validateBackup(file)
       if (!validated.ok) throw new Error(validated.error)
       const backup = validated.value
-      const photos = backup.version === 2 ? photosFromBackup(backup.photos ?? []) : []
+      if (backup.version === 3) {
+        if (!backup.checksum || (await checksumBackup(backup)) !== backup.checksum) throw new Error('Backup checksum does not match.')
+      }
+      const photos = backup.version >= 2 ? photosFromBackup(backup.photos ?? []) : []
       const database = await db()
       const tx = database.transaction([...STORE_NAMES, 'meta'], 'readwrite')
       if (mode === 'replace') {
@@ -291,7 +294,7 @@ async function readAll(database: IDBPDatabase<RallyDB>): Promise<LoadedDatabase>
 
 async function pack(data: LoadedDatabase, includeDeleted: boolean): Promise<BackupFile> {
   const keep = <T extends { deletedAt?: string }>(rows: T[]) => (includeDeleted ? rows : rows.filter((row) => !row.deletedAt))
-  return {
+  const draft: BackupFile = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
@@ -311,4 +314,7 @@ async function pack(data: LoadedDatabase, includeDeleted: boolean): Promise<Back
     mealPlans: keep(data.mealPlans),
     photos: await photosToBackup(keep(data.photos)),
   }
+  draft.summary = backupSummary(draft)
+  draft.checksum = await checksumBackup(draft)
+  return draft
 }

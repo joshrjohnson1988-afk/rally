@@ -2,7 +2,7 @@ import type { BackupFile, BackupPhoto, ProgressPhoto } from '../domain/types.ts'
 
 export const BACKUP_FORMAT = 'rally-backup'
 /** New exports. Version 1 files still restore; they have no photos. */
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
 
 const IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'])
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024
@@ -28,19 +28,56 @@ export function validateBackup(input: unknown): { ok: true; value: BackupFile } 
   if (!input || typeof input !== 'object') return { ok: false, error: 'That file is not a Rally backup.' }
   const file = input as Record<string, unknown>
   if (file.format !== BACKUP_FORMAT) return { ok: false, error: 'That file is not a Rally backup.' }
-  if (file.version !== 1 && file.version !== 2) return { ok: false, error: 'That backup version is not supported.' }
+  if (file.version !== 1 && file.version !== 2 && file.version !== 3) return { ok: false, error: 'That backup version is not supported.' }
   if (typeof file.exportedAt !== 'string' || !file.exportedAt) return { ok: false, error: 'Backup is missing exportedAt.' }
   for (const key of COLLECTIONS) {
     const error = validateRows(file[key], key)
     if (error) return { ok: false, error }
   }
-  if (file.version === 2) {
+  if (file.version === 2 || file.version === 3) {
     const error = validatePhotos(file.photos)
     if (error) return { ok: false, error }
   } else if (file.photos != null) {
     return { ok: false, error: 'Version 1 backups cannot include photos. Export again from the current app.' }
   }
   return { ok: true, value: file as unknown as BackupFile }
+}
+
+export function backupSummary(file: Pick<BackupFile, 'profiles' | 'settings' | 'programs' | 'goals' | 'weeks' | 'foods' | 'favorites' | 'drinks' | 'workouts' | 'weights' | 'measurements' | 'sleep' | 'steps' | 'mealPlans' | 'photos'>): Record<string, number> {
+  return {
+    profiles: file.profiles.length,
+    settings: file.settings.length,
+    programs: file.programs.length,
+    goals: file.goals.length,
+    weeks: file.weeks.length,
+    foods: file.foods.length,
+    favorites: file.favorites.length,
+    drinks: file.drinks.length,
+    workouts: file.workouts.length,
+    weights: file.weights.length,
+    measurements: file.measurements.length,
+    sleep: file.sleep.length,
+    steps: file.steps.length,
+    mealPlans: file.mealPlans.length,
+    photos: file.photos?.length ?? 0,
+  }
+}
+
+export async function checksumBackup(file: BackupFile): Promise<string> {
+  const { checksum: _checksum, ...rest } = file
+  void _checksum
+  const canonical = JSON.parse(JSON.stringify(rest)) as unknown
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable(canonical)))
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((item) => stable(item)).join(',')}]`
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stable(record[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value)
 }
 
 export async function photosToBackup(photos: ProgressPhoto[]): Promise<BackupPhoto[]> {
