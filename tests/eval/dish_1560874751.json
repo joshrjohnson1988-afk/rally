@@ -1,0 +1,58 @@
+{
+  "dishId": "dish_1560874751",
+  "cafe": 1,
+  "mealKcal": 379.99,
+  "mealProtein": 12.56,
+  "mealFat": 10.96,
+  "mealCarbs": 58.69,
+  "massG": 220.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560874751. dish-level measured totals. Imagery: realsense_overhead/dish_1560874751/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560874751/rgb.png",
+  "items": [
+    {
+      "name": "bacon",
+      "grams": 11.0,
+      "kcal": 59.51,
+      "protein": 4.07,
+      "fat": 4.62,
+      "carbs": 0.15,
+      "ingredientId": "ingr_0000000004"
+    },
+    {
+      "name": "berries",
+      "grams": 72.0,
+      "kcal": 41.04,
+      "protein": 0.5,
+      "fat": 0.22,
+      "carbs": 10.08,
+      "ingredientId": "ingr_0000000013"
+    },
+    {
+      "name": "bagels",
+      "grams": 60.0,
+      "kcal": 150.0,
+      "protein": 6.06,
+      "fat": 0.9,
+      "carbs": 29.4,
+      "ingredientId": "ingr_0000000264"
+    },
+    {
+      "name": "cream cheese",
+      "grams": 15.0,
+      "kcal": 52.5,
+      "protein": 0.93,
+      "fat": 5.1,
+      "carbs": 0.82,
+      "ingredientId": "ingr_0000000495"
+    },
+    {
+      "name": "yam",
+      "grams": 62.0,
+      "kcal": 76.94,
+      "protein": 0.99,
+      "fat": 0.12,
+      "carbs": 18.23,
+      "ingredientId": "ingr_0000000192"
+    }
+  ]
+}

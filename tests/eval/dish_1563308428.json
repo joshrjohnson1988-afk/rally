@@ -1,0 +1,157 @@
+{
+  "dishId": "dish_1563308428",
+  "cafe": 1,
+  "mealKcal": 406.31,
+  "mealProtein": 26.59,
+  "mealFat": 20.3,
+  "mealCarbs": 28.68,
+  "massG": 329.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563308428. dish-level measured totals. Imagery: realsense_overhead/dish_1563308428/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563308428/rgb.png",
+  "items": [
+    {
+      "name": "orange juice",
+      "grams": 0.59,
+      "kcal": 0.28,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000498"
+    },
+    {
+      "name": "soy sauce",
+      "grams": 0.59,
+      "kcal": 0.31,
+      "protein": 0.05,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000508"
+    },
+    {
+      "name": "vinegar",
+      "grams": 0.59,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "onions",
+      "grams": 1.18,
+      "kcal": 0.47,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.11,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "kale",
+      "grams": 2.95,
+      "kcal": 1.45,
+      "protein": 0.1,
+      "fat": 0.02,
+      "carbs": 0.27,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "olive oil",
+      "grams": 1.61,
+      "kcal": 14.24,
+      "protein": 0.0,
+      "fat": 1.61,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.59,
+      "kcal": 0.88,
+      "protein": 0.04,
+      "fat": 0.0,
+      "carbs": 0.19,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "chili",
+      "grams": 0.59,
+      "kcal": 0.24,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.05,
+      "ingredientId": "ingr_0000000203"
+    },
+    {
+      "name": "carrot",
+      "grams": 66.0,
+      "kcal": 27.06,
+      "protein": 0.59,
+      "fat": 0.13,
+      "carbs": 6.6,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "beef",
+      "grams": 88.58,
+      "kcal": 221.44,
+      "protein": 23.03,
+      "fat": 13.29,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000025"
+    },
+    {
+      "name": "white rice",
+      "grams": 11.81,
+      "kcal": 15.35,
+      "protein": 0.32,
+      "fat": 0.04,
+      "carbs": 3.31,
+      "ingredientId": "ingr_0000000026"
+    },
+    {
+      "name": "eggplant",
+      "grams": 72.55,
+      "kcal": 17.99,
+      "protein": 0.73,
+      "fat": 0.15,
+      "carbs": 4.28,
+      "ingredientId": "ingr_0000000335"
+    },
+    {
+      "name": "salt",
+      "grams": 0.87,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 74.0,
+      "kcal": 104.34,
+      "protein": 1.55,
+      "fat": 5.03,
+      "carbs": 13.32,
+      "ingredientId": "ingr_0000000433"
+    },
+    {
+      "name": "broccoli",
+      "grams": 5.91,
+      "kcal": 2.07,
+      "protein": 0.14,
+      "fat": 0.02,
+      "carbs": 0.41,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "green onions",
+      "grams": 0.59,
+      "kcal": 0.19,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000535"
+    }
+  ]
+}

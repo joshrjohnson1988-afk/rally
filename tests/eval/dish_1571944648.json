@@ -1,0 +1,76 @@
+{
+  "dishId": "dish_1571944648",
+  "cafe": 2,
+  "mealKcal": 214.48,
+  "mealProtein": 11.27,
+  "mealFat": 15.27,
+  "mealCarbs": 8.28,
+  "massG": 88.0,
+  "source": "Nutrition5k dish_metadata_cafe2.csv dish_1571944648. sum of published ingredient rows (dish-level calorie field is 0). Imagery: realsense_overhead/dish_1571944648/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1571944648/rgb.png",
+  "items": [
+    {
+      "name": "celery",
+      "grams": 4.9,
+      "kcal": 0.78,
+      "protein": 0.03,
+      "fat": 0.01,
+      "carbs": 0.17,
+      "ingredientId": "ingr_0000000034"
+    },
+    {
+      "name": "shrimp",
+      "grams": 39.18,
+      "kcal": 38.78,
+      "protein": 9.4,
+      "fat": 0.12,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000051"
+    },
+    {
+      "name": "mayonnaise",
+      "grams": 19.86,
+      "kcal": 135.03,
+      "protein": 0.2,
+      "fat": 14.89,
+      "carbs": 0.12,
+      "ingredientId": "ingr_0000000116"
+    },
+    {
+      "name": "shallots",
+      "grams": 3.47,
+      "kcal": 0.69,
+      "protein": 0.05,
+      "fat": 0.01,
+      "carbs": 0.11,
+      "ingredientId": "ingr_0000000133"
+    },
+    {
+      "name": "salt",
+      "grams": 0.03,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "sourdough bread",
+      "grams": 13.13,
+      "kcal": 37.93,
+      "protein": 1.56,
+      "fat": 0.24,
+      "carbs": 7.38,
+      "ingredientId": "ingr_0000000314"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 7.44,
+      "kcal": 1.27,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.42,
+      "ingredientId": "ingr_0000000520"
+    }
+  ]
+}

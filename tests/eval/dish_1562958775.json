@@ -1,0 +1,166 @@
+{
+  "dishId": "dish_1562958775",
+  "cafe": 1,
+  "mealKcal": 227.18,
+  "mealProtein": 3.69,
+  "mealFat": 11.12,
+  "mealCarbs": 29.46,
+  "massG": 251.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1562958775. dish-level measured totals. Imagery: realsense_overhead/dish_1562958775/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1562958775/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.23,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "mustard",
+      "grams": 0.45,
+      "kcal": 0.28,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "chard",
+      "grams": 18.11,
+      "kcal": 3.44,
+      "protein": 0.33,
+      "fat": 0.04,
+      "carbs": 0.67,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 9.06,
+      "kcal": 0.91,
+      "protein": 0.09,
+      "fat": 0.0,
+      "carbs": 0.18,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "rice noodles",
+      "grams": 64.39,
+      "kcal": 70.18,
+      "protein": 0.58,
+      "fat": 0.13,
+      "carbs": 16.1,
+      "ingredientId": "ingr_0000000180"
+    },
+    {
+      "name": "olive oil",
+      "grams": 10.46,
+      "kcal": 92.51,
+      "protein": 0.0,
+      "fat": 10.46,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "figs",
+      "grams": 9.06,
+      "kcal": 24.91,
+      "protein": 0.23,
+      "fat": 0.0,
+      "carbs": 5.89,
+      "ingredientId": "ingr_0000000070"
+    },
+    {
+      "name": "garlic",
+      "grams": 1.21,
+      "kcal": 1.8,
+      "protein": 0.08,
+      "fat": 0.01,
+      "carbs": 0.4,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "radishes",
+      "grams": 6.44,
+      "kcal": 1.03,
+      "protein": 0.05,
+      "fat": 0.01,
+      "carbs": 0.22,
+      "ingredientId": "ingr_0000000073"
+    },
+    {
+      "name": "green onions",
+      "grams": 3.22,
+      "kcal": 1.03,
+      "protein": 0.06,
+      "fat": 0.01,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000535"
+    },
+    {
+      "name": "vinegar",
+      "grams": 10.06,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 27.17,
+      "kcal": 6.25,
+      "protein": 0.79,
+      "fat": 0.11,
+      "carbs": 0.98,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "cabbage",
+      "grams": 32.19,
+      "kcal": 6.76,
+      "protein": 0.42,
+      "fat": 0.16,
+      "carbs": 1.03,
+      "ingredientId": "ingr_0000000152"
+    },
+    {
+      "name": "soy sauce",
+      "grams": 1.61,
+      "kcal": 0.85,
+      "protein": 0.13,
+      "fat": 0.01,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000508"
+    },
+    {
+      "name": "carrot",
+      "grams": 16.1,
+      "kcal": 6.6,
+      "protein": 0.14,
+      "fat": 0.03,
+      "carbs": 1.61,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "mixed greens",
+      "grams": 32.19,
+      "kcal": 9.01,
+      "protein": 0.71,
+      "fat": 0.13,
+      "carbs": 1.71,
+      "ingredientId": "ingr_0000000029"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 9.06,
+      "kcal": 1.63,
+      "protein": 0.08,
+      "fat": 0.02,
+      "carbs": 0.35,
+      "ingredientId": "ingr_0000000471"
+    }
+  ]
+}

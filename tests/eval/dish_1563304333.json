@@ -1,0 +1,148 @@
+{
+  "dishId": "dish_1563304333",
+  "cafe": 1,
+  "mealKcal": 451.24,
+  "mealProtein": 47.09,
+  "mealFat": 16.55,
+  "mealCarbs": 26.73,
+  "massG": 308.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563304333. dish-level measured totals. Imagery: realsense_overhead/dish_1563304333/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563304333/rgb.png",
+  "items": [
+    {
+      "name": "croutons",
+      "grams": 0.23,
+      "kcal": 0.92,
+      "protein": 0.03,
+      "fat": 0.02,
+      "carbs": 0.16,
+      "ingredientId": "ingr_0000000306"
+    },
+    {
+      "name": "salt",
+      "grams": 0.17,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "chicken",
+      "grams": 134.3,
+      "kcal": 221.59,
+      "protein": 41.63,
+      "fat": 4.83,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 3.36,
+      "kcal": 0.77,
+      "protein": 0.1,
+      "fat": 0.01,
+      "carbs": 0.12,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "parsley",
+      "grams": 1.34,
+      "kcal": 0.5,
+      "protein": 0.04,
+      "fat": 0.01,
+      "carbs": 0.09,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 0.67,
+      "kcal": 0.11,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "caesar dressing",
+      "grams": 4.82,
+      "kcal": 2.13,
+      "protein": 0.15,
+      "fat": 0.1,
+      "carbs": 0.21,
+      "ingredientId": "ingr_0000000140"
+    },
+    {
+      "name": "olive oil",
+      "grams": 2.69,
+      "kcal": 23.74,
+      "protein": 0.0,
+      "fat": 2.69,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.67,
+      "kcal": 1.0,
+      "protein": 0.04,
+      "fat": 0.0,
+      "carbs": 0.22,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "wheat berry",
+      "grams": 13.43,
+      "kcal": 12.22,
+      "protein": 0.56,
+      "fat": 0.07,
+      "carbs": 2.57,
+      "ingredientId": "ingr_0000000514"
+    },
+    {
+      "name": "parmesan cheese",
+      "grams": 3.01,
+      "kcal": 12.98,
+      "protein": 1.16,
+      "fat": 0.86,
+      "carbs": 0.13,
+      "ingredientId": "ingr_0000000148"
+    },
+    {
+      "name": "kale",
+      "grams": 28.94,
+      "kcal": 14.18,
+      "protein": 0.95,
+      "fat": 0.2,
+      "carbs": 2.6,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "thyme",
+      "grams": 0.34,
+      "kcal": 0.34,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000518"
+    },
+    {
+      "name": "shallots",
+      "grams": 0.04,
+      "kcal": 0.01,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000133"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 114.0,
+      "kcal": 160.74,
+      "protein": 2.39,
+      "fat": 7.75,
+      "carbs": 20.52,
+      "ingredientId": "ingr_0000000433"
+    }
+  ]
+}

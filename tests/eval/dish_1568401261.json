@@ -1,0 +1,67 @@
+{
+  "dishId": "dish_1568401261",
+  "cafe": 1,
+  "mealKcal": 530.39,
+  "mealProtein": 39.13,
+  "mealFat": 26.35,
+  "mealCarbs": 34.58,
+  "massG": 443.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1568401261. dish-level measured totals. Imagery: realsense_overhead/dish_1568401261/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1568401261/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.43,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "squash",
+      "grams": 113.44,
+      "kcal": 23.26,
+      "protein": 1.02,
+      "fat": 0.34,
+      "carbs": 3.86,
+      "ingredientId": "ingr_0000000021"
+    },
+    {
+      "name": "carrot",
+      "grams": 75.0,
+      "kcal": 30.75,
+      "protein": 0.68,
+      "fat": 0.15,
+      "carbs": 7.5,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "avocado",
+      "grams": 25.0,
+      "kcal": 40.0,
+      "protein": 0.5,
+      "fat": 3.75,
+      "carbs": 2.25,
+      "ingredientId": "ingr_0000000042"
+    },
+    {
+      "name": "tuna salad",
+      "grams": 228.0,
+      "kcal": 426.36,
+      "protein": 36.94,
+      "fat": 20.98,
+      "carbs": 20.98,
+      "ingredientId": "ingr_0000000141"
+    },
+    {
+      "name": "olive oil",
+      "grams": 1.13,
+      "kcal": 10.03,
+      "protein": 0.0,
+      "fat": 1.13,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    }
+  ]
+}

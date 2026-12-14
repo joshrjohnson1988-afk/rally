@@ -1,0 +1,148 @@
+{
+  "dishId": "dish_1561061630",
+  "cafe": 1,
+  "mealKcal": 186.68,
+  "mealProtein": 6.37,
+  "mealFat": 11.3,
+  "mealCarbs": 17.85,
+  "massG": 150.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1561061630. dish-level measured totals. Imagery: realsense_overhead/dish_1561061630/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1561061630/rgb.png",
+  "items": [
+    {
+      "name": "apple",
+      "grams": 11.43,
+      "kcal": 5.94,
+      "protein": 0.03,
+      "fat": 0.02,
+      "carbs": 1.6,
+      "ingredientId": "ingr_0000000054"
+    },
+    {
+      "name": "caesar dressing",
+      "grams": 6.78,
+      "kcal": 2.99,
+      "protein": 0.22,
+      "fat": 0.14,
+      "carbs": 0.29,
+      "ingredientId": "ingr_0000000140"
+    },
+    {
+      "name": "olive oil",
+      "grams": 9.14,
+      "kcal": 80.82,
+      "protein": 0.0,
+      "fat": 9.14,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "cranberries",
+      "grams": 2.29,
+      "kcal": 1.05,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.27,
+      "ingredientId": "ingr_0000000473"
+    },
+    {
+      "name": "bulgur",
+      "grams": 11.43,
+      "kcal": 39.09,
+      "protein": 1.37,
+      "fat": 0.15,
+      "carbs": 8.69,
+      "ingredientId": "ingr_0000000153"
+    },
+    {
+      "name": "shallots",
+      "grams": 2.29,
+      "kcal": 0.46,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000133"
+    },
+    {
+      "name": "croutons",
+      "grams": 0.32,
+      "kcal": 1.3,
+      "protein": 0.04,
+      "fat": 0.02,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000306"
+    },
+    {
+      "name": "arugula",
+      "grams": 22.86,
+      "kcal": 5.71,
+      "protein": 0.59,
+      "fat": 0.16,
+      "carbs": 0.85,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "parmesan cheese",
+      "grams": 4.24,
+      "kcal": 18.25,
+      "protein": 1.63,
+      "fat": 1.21,
+      "carbs": 0.18,
+      "ingredientId": "ingr_0000000148"
+    },
+    {
+      "name": "mustard greens",
+      "grams": 34.29,
+      "kcal": 9.26,
+      "protein": 0.99,
+      "fat": 0.14,
+      "carbs": 1.61,
+      "ingredientId": "ingr_0000000526"
+    },
+    {
+      "name": "parsley",
+      "grams": 2.29,
+      "kcal": 0.85,
+      "protein": 0.07,
+      "fat": 0.02,
+      "carbs": 0.15,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "kale",
+      "grams": 40.67,
+      "kcal": 19.93,
+      "protein": 1.34,
+      "fat": 0.28,
+      "carbs": 3.66,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 1.14,
+      "kcal": 0.19,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "salt",
+      "grams": 0.29,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.57,
+      "kcal": 0.85,
+      "protein": 0.04,
+      "fat": 0.0,
+      "carbs": 0.19,
+      "ingredientId": "ingr_0000000122"
+    }
+  ]
+}

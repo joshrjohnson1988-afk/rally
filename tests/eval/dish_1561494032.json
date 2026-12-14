@@ -1,0 +1,112 @@
+{
+  "dishId": "dish_1561494032",
+  "cafe": 1,
+  "mealKcal": 185.44,
+  "mealProtein": 5.16,
+  "mealFat": 14.12,
+  "mealCarbs": 12.51,
+  "massG": 307.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1561494032. dish-level measured totals. Imagery: realsense_overhead/dish_1561494032/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1561494032/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.89,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "walnuts",
+      "grams": 2.56,
+      "kcal": 16.7,
+      "protein": 0.39,
+      "fat": 1.64,
+      "carbs": 0.36,
+      "ingredientId": "ingr_0000000124"
+    },
+    {
+      "name": "mustard",
+      "grams": 0.8,
+      "kcal": 0.49,
+      "protein": 0.03,
+      "fat": 0.03,
+      "carbs": 0.05,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "olive oil",
+      "grams": 11.31,
+      "kcal": 99.98,
+      "protein": 0.0,
+      "fat": 11.31,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "arugula",
+      "grams": 71.57,
+      "kcal": 17.89,
+      "protein": 1.86,
+      "fat": 0.5,
+      "carbs": 2.65,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "chard",
+      "grams": 12.78,
+      "kcal": 2.43,
+      "protein": 0.23,
+      "fat": 0.03,
+      "carbs": 0.47,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "blueberries",
+      "grams": 5.11,
+      "kcal": 2.92,
+      "protein": 0.04,
+      "fat": 0.02,
+      "carbs": 0.74,
+      "ingredientId": "ingr_0000000201"
+    },
+    {
+      "name": "vinegar",
+      "grams": 2.4,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "squash",
+      "grams": 108.51,
+      "kcal": 22.24,
+      "protein": 0.98,
+      "fat": 0.33,
+      "carbs": 3.69,
+      "ingredientId": "ingr_0000000021"
+    },
+    {
+      "name": "cauliflower",
+      "grams": 91.0,
+      "kcal": 22.75,
+      "protein": 1.64,
+      "fat": 0.27,
+      "carbs": 4.55,
+      "ingredientId": "ingr_0000000007"
+    },
+    {
+      "name": "pepper",
+      "grams": 0.08,
+      "kcal": 0.03,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.01,
+      "ingredientId": "ingr_0000000312"
+    }
+  ]
+}

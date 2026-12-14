@@ -1,0 +1,49 @@
+{
+  "dishId": "dish_1559062082",
+  "cafe": 1,
+  "mealKcal": 387.87,
+  "mealProtein": 25.47,
+  "mealFat": 21.62,
+  "mealCarbs": 22.05,
+  "massG": 311.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1559062082. dish-level measured totals. Imagery: realsense_overhead/dish_1559062082/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1559062082/rgb.png",
+  "items": [
+    {
+      "name": "watermelon",
+      "grams": 83.0,
+      "kcal": 24.9,
+      "protein": 0.5,
+      "fat": 0.17,
+      "carbs": 6.31,
+      "ingredientId": "ingr_0000000121"
+    },
+    {
+      "name": "eggs",
+      "grams": 124.0,
+      "kcal": 192.82,
+      "protein": 15.5,
+      "fat": 13.02,
+      "carbs": 1.49,
+      "ingredientId": "ingr_0000000179"
+    },
+    {
+      "name": "turkey bacon",
+      "grams": 30.0,
+      "kcal": 113.91,
+      "protein": 8.73,
+      "fat": 8.43,
+      "carbs": 0.93,
+      "ingredientId": "ingr_0000000080"
+    },
+    {
+      "name": "sweet potato",
+      "grams": 74.0,
+      "kcal": 56.24,
+      "protein": 0.74,
+      "fat": 0.0,
+      "carbs": 13.32,
+      "ingredientId": "ingr_0000000437"
+    }
+  ]
+}

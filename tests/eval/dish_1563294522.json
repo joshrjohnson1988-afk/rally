@@ -1,0 +1,76 @@
+{
+  "dishId": "dish_1563294522",
+  "cafe": 1,
+  "mealKcal": 250.97,
+  "mealProtein": 2.93,
+  "mealFat": 4.81,
+  "mealCarbs": 53.67,
+  "massG": 400.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563294522. dish-level measured totals. Imagery: realsense_overhead/dish_1563294522/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563294522/rgb.png",
+  "items": [
+    {
+      "name": "sweet potato",
+      "grams": 33.96,
+      "kcal": 25.81,
+      "protein": 0.34,
+      "fat": 0.0,
+      "carbs": 6.11,
+      "ingredientId": "ingr_0000000437"
+    },
+    {
+      "name": "yam",
+      "grams": 33.96,
+      "kcal": 42.15,
+      "protein": 0.54,
+      "fat": 0.07,
+      "carbs": 9.98,
+      "ingredientId": "ingr_0000000192"
+    },
+    {
+      "name": "watermelon",
+      "grams": 79.0,
+      "kcal": 23.7,
+      "protein": 0.47,
+      "fat": 0.16,
+      "carbs": 6.0,
+      "ingredientId": "ingr_0000000121"
+    },
+    {
+      "name": "strawberries",
+      "grams": 91.0,
+      "kcal": 30.03,
+      "protein": 0.64,
+      "fat": 0.27,
+      "carbs": 7.28,
+      "ingredientId": "ingr_0000000002"
+    },
+    {
+      "name": "olive oil",
+      "grams": 4.08,
+      "kcal": 36.03,
+      "protein": 0.0,
+      "fat": 4.08,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "pineapple",
+      "grams": 83.0,
+      "kcal": 41.5,
+      "protein": 0.41,
+      "fat": 0.08,
+      "carbs": 10.79,
+      "ingredientId": "ingr_0000000038"
+    },
+    {
+      "name": "grapes",
+      "grams": 75.0,
+      "kcal": 51.75,
+      "protein": 0.53,
+      "fat": 0.15,
+      "carbs": 13.5,
+      "ingredientId": "ingr_0000000440"
+    }
+  ]
+}

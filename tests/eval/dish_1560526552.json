@@ -1,0 +1,175 @@
+{
+  "dishId": "dish_1560526552",
+  "cafe": 1,
+  "mealKcal": 359.24,
+  "mealProtein": 14.59,
+  "mealFat": 21.78,
+  "mealCarbs": 28.02,
+  "massG": 319.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560526552. dish-level measured totals. Imagery: realsense_overhead/dish_1560526552/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560526552/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.23,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "sausage",
+      "grams": 18.0,
+      "kcal": 62.03,
+      "protein": 3.47,
+      "fat": 4.91,
+      "carbs": 0.76,
+      "ingredientId": "ingr_0000000039"
+    },
+    {
+      "name": "pineapple",
+      "grams": 56.0,
+      "kcal": 28.0,
+      "protein": 0.28,
+      "fat": 0.06,
+      "carbs": 7.28,
+      "ingredientId": "ingr_0000000038"
+    },
+    {
+      "name": "blueberries",
+      "grams": 6.6,
+      "kcal": 3.78,
+      "protein": 0.05,
+      "fat": 0.02,
+      "carbs": 0.95,
+      "ingredientId": "ingr_0000000201"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 42.94,
+      "kcal": 9.88,
+      "protein": 1.25,
+      "fat": 0.17,
+      "carbs": 1.55,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "parsley",
+      "grams": 0.33,
+      "kcal": 0.12,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "mustard greens",
+      "grams": 2.48,
+      "kcal": 0.67,
+      "protein": 0.07,
+      "fat": 0.01,
+      "carbs": 0.12,
+      "ingredientId": "ingr_0000000526"
+    },
+    {
+      "name": "potatoes",
+      "grams": 54.0,
+      "kcal": 41.58,
+      "protein": 1.08,
+      "fat": 0.05,
+      "carbs": 9.18,
+      "ingredientId": "ingr_0000000005"
+    },
+    {
+      "name": "berries",
+      "grams": 44.0,
+      "kcal": 25.08,
+      "protein": 0.31,
+      "fat": 0.13,
+      "carbs": 6.16,
+      "ingredientId": "ingr_0000000013"
+    },
+    {
+      "name": "tomatoes",
+      "grams": 1.24,
+      "kcal": 0.42,
+      "protein": 0.01,
+      "fat": 0.01,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000032"
+    },
+    {
+      "name": "scrambled eggs",
+      "grams": 77.0,
+      "kcal": 113.96,
+      "protein": 7.7,
+      "fat": 8.47,
+      "carbs": 1.23,
+      "ingredientId": "ingr_0000000008"
+    },
+    {
+      "name": "vinegar",
+      "grams": 2.31,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "mustard",
+      "grams": 0.45,
+      "kcal": 0.28,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 1.99,
+      "kcal": 0.2,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "almonds",
+      "grams": 1.32,
+      "kcal": 7.63,
+      "protein": 0.3,
+      "fat": 0.65,
+      "carbs": 0.3,
+      "ingredientId": "ingr_0000000077"
+    },
+    {
+      "name": "olive oil",
+      "grams": 7.27,
+      "kcal": 64.25,
+      "protein": 0.0,
+      "fat": 7.27,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.19,
+      "kcal": 0.28,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "carrot",
+      "grams": 2.64,
+      "kcal": 1.08,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.26,
+      "ingredientId": "ingr_0000000045"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "dishId": "dish_1575393132",
+  "cafe": 2,
+  "mealKcal": 316.56,
+  "mealProtein": 6.99,
+  "mealFat": 22.47,
+  "mealCarbs": 26.17,
+  "massG": 162.0,
+  "source": "Nutrition5k dish_metadata_cafe2.csv dish_1575393132. sum of published ingredient rows (dish-level calorie field is 0). Imagery: realsense_overhead/dish_1575393132/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1575393132/rgb.png",
+  "items": [
+    {
+      "name": "tomatoes",
+      "grams": 34.09,
+      "kcal": 11.59,
+      "protein": 0.24,
+      "fat": 0.24,
+      "carbs": 2.32,
+      "ingredientId": "ingr_0000000032"
+    },
+    {
+      "name": "avocado",
+      "grams": 51.14,
+      "kcal": 81.82,
+      "protein": 1.02,
+      "fat": 7.67,
+      "carbs": 4.6,
+      "ingredientId": "ingr_0000000042"
+    },
+    {
+      "name": "multigrain bread",
+      "grams": 30.06,
+      "kcal": 85.89,
+      "protein": 1.23,
+      "fat": 2.77,
+      "carbs": 14.73,
+      "ingredientId": "ingr_0000000098"
+    },
+    {
+      "name": "olive oil",
+      "grams": 8.52,
+      "kcal": 75.34,
+      "protein": 0.0,
+      "fat": 8.52,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "edamame",
+      "grams": 34.09,
+      "kcal": 41.59,
+      "protein": 3.75,
+      "fat": 1.74,
+      "carbs": 3.34,
+      "ingredientId": "ingr_0000000281"
+    },
+    {
+      "name": "salt",
+      "grams": 0.1,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "sunflower seeds",
+      "grams": 2.5,
+      "kcal": 13.64,
+      "protein": 0.47,
+      "fat": 1.25,
+      "carbs": 0.37,
+      "ingredientId": "ingr_0000000364"
+    },
+    {
+      "name": "pumpkin seeds",
+      "grams": 1.5,
+      "kcal": 6.69,
+      "protein": 0.28,
+      "fat": 0.28,
+      "carbs": 0.81,
+      "ingredientId": "ingr_0000000531"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "dishId": "dish_1567526845",
+  "cafe": 1,
+  "mealKcal": 448.15,
+  "mealProtein": 45.69,
+  "mealFat": 7.38,
+  "mealCarbs": 44.13,
+  "massG": 709.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1567526845. dish-level measured totals. Imagery: realsense_overhead/dish_1567526845/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1567526845/rgb.png",
+  "items": [
+    {
+      "name": "olive oil",
+      "grams": 6.0,
+      "kcal": 53.04,
+      "protein": 0.0,
+      "fat": 6.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "egg whites",
+      "grams": 433.0,
+      "kcal": 225.16,
+      "protein": 43.3,
+      "fat": 0.87,
+      "carbs": 3.03,
+      "ingredientId": "ingr_0000000128"
+    },
+    {
+      "name": "watermelon",
+      "grams": 100.0,
+      "kcal": 30.0,
+      "protein": 0.6,
+      "fat": 0.2,
+      "carbs": 7.6,
+      "ingredientId": "ingr_0000000121"
+    },
+    {
+      "name": "yam",
+      "grams": 50.0,
+      "kcal": 62.05,
+      "protein": 0.8,
+      "fat": 0.1,
+      "carbs": 14.7,
+      "ingredientId": "ingr_0000000192"
+    },
+    {
+      "name": "sweet potato",
+      "grams": 50.0,
+      "kcal": 38.0,
+      "protein": 0.5,
+      "fat": 0.0,
+      "carbs": 9.0,
+      "ingredientId": "ingr_0000000437"
+    },
+    {
+      "name": "berries",
+      "grams": 70.0,
+      "kcal": 39.9,
+      "protein": 0.49,
+      "fat": 0.21,
+      "carbs": 9.8,
+      "ingredientId": "ingr_0000000013"
+    }
+  ]
+}

@@ -1,37 +1,49 @@
 /**
- * Compare photos plus ground-truth JSON with the staging capture endpoint.
+ * Compare Nutrition5k overhead photos with the staging capture endpoint.
  *
- *   npm run eval:capture
- *   EVAL_DIR=tests/eval STAGING_URL=https://rally-staging.joshrjohnson.workers.dev CAPTURE_PASSPHRASE=... npm run eval:capture
+ *   CAPTURE_PASSPHRASE=... npm run eval:capture
+ *   EVAL_OFFSET=0 EVAL_LIMIT=18 CAPTURE_PASSPHRASE=... npm run eval:capture
  *
  * The household session is the HttpOnly rally-gate cookie. Set CAPTURE_PASSPHRASE or
- * CAPTURE_COOKIE in the environment. Do not put either value in the repo, and do not
- * mint a JavaScript-readable token. A CI job can pass the passphrase as a secret; this
- * script is not part of the user session and does not change it.
+ * CAPTURE_COOKIE in the environment. Do not put either value in the repo.
+ * The worker allows 30 captures an hour. Use EVAL_OFFSET and EVAL_LIMIT for a second batch.
  *
- * Each stem needs a photo (.jpg, .png, or .webp) and a JSON file cited in sources:
- *   { "mealKcal": 310, "mealProtein": 12.6, "source": "USDA FDC 169770", "items": [{ "name": "macaroni and cheese", "quantity": 1, "kcal": 310 }] }
- *
- * The endpoint returns recognition only. This script fills calories in code, then applies the
- * ground-truth quantities as the clarification pass. It does not promise a photo will match a scale.
+ * Each dish_*.png has a dish_*.json from Nutrition5k. Raw calories come from the photo.
+ * Clarification rebuilds the plate from the weighed ingredient list and does not call the model again.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyPortion, mealKcal, mealProtein, resolveCaptureItem } from '../src/nutrition/engine.ts'
+import { mealKcal, mealProtein, resolveCaptureItem } from '../src/nutrition/engine.ts'
+import { clarifyFromIngredients, errorStats } from '../src/nutrition/eval.ts'
 import type { CaptureItem } from '../src/capture/protocol.ts'
 
-const dir = process.env.EVAL_DIR || join(dirname(fileURLToPath(import.meta.url)), '../tests/eval')
+const root = dirname(fileURLToPath(import.meta.url))
+const dir = process.env.EVAL_DIR || join(root, '../tests/eval')
 const origin = (process.env.STAGING_URL || 'https://rally-staging.joshrjohnson.workers.dev').replace(/\/$/, '')
+const offset = Number(process.env.EVAL_OFFSET || 0)
+const gapMs = Number(process.env.EVAL_GAP_MS || 2000)
+const resultsPath = process.env.EVAL_RESULTS || join(dir, 'results.json')
 
-interface TruthItem { name: string; quantity?: number; kcal?: number; protein?: number }
+interface TruthItem { name: string; grams?: number; quantity?: number; kcal?: number; protein?: number }
 interface Truth { date?: string; mealKcal?: number; mealProtein?: number; source?: string; items?: TruthItem[] }
+interface Row {
+  photo: string
+  source?: string
+  error?: string
+  photoKcalError?: number
+  clarifiedKcalError?: number
+  photoProteinError?: number
+  clarifiedProteinError?: number
+  unmatchedIngredients?: number
+  matchedKcalError?: number
+  matchedProteinError?: number
+  dbCoveragePct?: number
+  aiUsd?: number | null
+}
 
-function median(values: number[]): number | null {
-  if (!values.length) return null
-  const sorted = [...values].map((value) => Math.abs(value)).sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 async function sessionCookie(): Promise<string> {
@@ -55,68 +67,95 @@ async function sessionCookie(): Promise<string> {
   return `rally-gate=${match[1]}`
 }
 
+function report(rows: Row[], stopped?: string) {
+  const scored = rows.filter((row) => row.photoKcalError != null)
+  const summary = {
+    count: scored.length,
+    attempted: rows.length,
+    stopped: stopped ?? null,
+    calorieError: {
+      raw: errorStats(scored.map((row) => row.photoKcalError ?? 0)),
+      clarified: errorStats(scored.map((row) => row.clarifiedKcalError ?? 0)),
+    },
+    proteinError: {
+      raw: errorStats(scored.map((row) => row.photoProteinError ?? 0)),
+      clarified: errorStats(scored.map((row) => row.clarifiedProteinError ?? 0)),
+    },
+    matchedIngredientError: {
+      calorie: errorStats(scored.map((row) => row.matchedKcalError ?? 0)),
+      protein: errorStats(scored.map((row) => row.matchedProteinError ?? 0)),
+    },
+    rows,
+  }
+  writeFileSync(resultsPath, JSON.stringify(summary, null, 2) + '\n')
+  console.log(JSON.stringify(summary, null, 2))
+}
+
 if (!existsSync(dir)) {
-  console.log(JSON.stringify({ count: 0, medianCalorieError: { raw: null, clarified: null }, rows: [], note: `${dir} does not exist. No ground truth was invented.` }, null, 2))
+  console.log(JSON.stringify({ count: 0, note: `${dir} does not exist.` }))
   process.exit(0)
 }
 
-const photos = readdirSync(dir).filter((name) => /\.(jpe?g|png|webp)$/i.test(name))
-if (!photos.length) {
-  console.log(JSON.stringify({ count: 0, medianCalorieError: { raw: null, clarified: null }, rows: [], note: 'No licensed photos with cited ground truth are in tests/eval yet.' }, null, 2))
+const photos = readdirSync(dir).filter((name) => /\.(jpe?g|png|webp)$/i.test(name)).sort()
+const limit = process.env.EVAL_LIMIT ? Number(process.env.EVAL_LIMIT) : photos.length
+const selected = photos.slice(offset, offset + limit)
+if (!selected.length) {
+  console.log(JSON.stringify({ count: 0, note: 'No photos in this batch.' }))
   process.exit(0)
 }
+
+const previous: Row[] = existsSync(resultsPath) ? (JSON.parse(readFileSync(resultsPath, 'utf8')) as { rows?: Row[] }).rows ?? [] : []
+const byPhoto = new Map(previous.filter((row) => row.photoKcalError != null).map((row) => [row.photo, row]))
 
 const cookie = await sessionCookie()
-const rows = []
-for (const photo of photos) {
+let stopped: string | undefined
+for (const photo of selected) {
   const stem = photo.slice(0, photo.length - extname(photo).length)
   let truth: Truth
   try { truth = JSON.parse(readFileSync(join(dir, `${stem}.json`), 'utf8')) as Truth } catch {
-    console.error(`Missing ground truth for ${photo}`)
+    byPhoto.set(photo, { photo, error: 'missing ground truth' })
     continue
   }
   if (truth.mealKcal == null || !truth.source) {
-    console.error(`Skipping ${photo}: ground truth needs mealKcal and a source citation.`)
+    byPhoto.set(photo, { photo, error: 'ground truth needs mealKcal and a source citation' })
     continue
   }
   const bytes = readFileSync(join(dir, photo))
   const mime = photo.endsWith('.png') ? 'image/png' : photo.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
   const response = await fetch(`${origin}/v1/analyze`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'content-type': 'application/json', cookie },
     body: JSON.stringify({ imageBase64: bytes.toString('base64'), mime, channel: 'photo', today: truth.date || new Date().toISOString().slice(0, 10) }),
   })
   const body = await response.json() as { error?: string; result?: { items?: CaptureItem[] }; usage?: { estimatedUsd?: number } }
   if (!response.ok) {
-    rows.push({ photo, error: body.error || response.status })
+    const error = body.error || String(response.status)
+    byPhoto.set(photo, { photo, error })
+    if (/this hour|too many/i.test(error) || response.status === 429) {
+      stopped = error
+      break
+    }
     continue
   }
-  const recognized = (body.result?.items ?? []).filter((item) => item.recordType === 'food')
+  const recognized = (body.result?.items ?? []).filter((item) => item.recordType === 'food' || item.recordType === 'drink')
   const photoOnly = recognized.map((item) => resolveCaptureItem(item))
-  const clarified = photoOnly.map((item) => {
-    const known = (truth.items ?? []).find((row) => item.name.toLowerCase().includes(row.name.toLowerCase()) || row.name.toLowerCase().includes(item.name.toLowerCase()))
-    return known?.quantity != null ? applyPortion(item, known.quantity) : item
-  })
+  const clarified = clarifyFromIngredients(truth.items ?? [])
   const covered = photoOnly.filter((item) => item.nutritionSource && item.nutritionSource !== 'estimate').length
-  rows.push({
+  byPhoto.set(photo, {
     photo,
     source: truth.source,
     photoKcalError: mealKcal(photoOnly) - Number(truth.mealKcal),
-    clarifiedKcalError: mealKcal(clarified) - Number(truth.mealKcal),
+    clarifiedKcalError: mealKcal(clarified.items) - Number(truth.mealKcal),
     photoProteinError: Math.round((mealProtein(photoOnly) - Number(truth.mealProtein || 0)) * 10) / 10,
-    clarifiedProteinError: Math.round((mealProtein(clarified) - Number(truth.mealProtein || 0)) * 10) / 10,
+    clarifiedProteinError: Math.round((mealProtein(clarified.items) - Number(truth.mealProtein || 0)) * 10) / 10,
+    unmatchedIngredients: clarified.unmatched,
+    matchedKcalError: clarified.matchedKcalError,
+    matchedProteinError: clarified.matchedProteinError,
     dbCoveragePct: recognized.length ? Math.round((covered / recognized.length) * 100) : 0,
     aiUsd: body.usage?.estimatedUsd ?? null,
   })
+  if (gapMs > 0) await sleep(gapMs)
 }
 
-const scored = rows.filter((row) => 'photoKcalError' in row) as { photoKcalError: number; clarifiedKcalError: number }[]
-console.log(JSON.stringify({
-  count: scored.length,
-  medianCalorieError: {
-    raw: median(scored.map((row) => row.photoKcalError)),
-    clarified: median(scored.map((row) => row.clarifiedKcalError)),
-  },
-  rows,
-}, null, 2))
+report([...byPhoto.values()].sort((a, b) => a.photo.localeCompare(b.photo)), stopped)
+if (stopped) process.exit(75)

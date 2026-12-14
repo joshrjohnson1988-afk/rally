@@ -1,0 +1,49 @@
+{
+  "dishId": "dish_1564761488",
+  "cafe": 1,
+  "mealKcal": 327.99,
+  "mealProtein": 21.74,
+  "mealFat": 8.36,
+  "mealCarbs": 40.56,
+  "massG": 336.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564761488. dish-level measured totals. Imagery: realsense_overhead/dish_1564761488/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564761488/rgb.png",
+  "items": [
+    {
+      "name": "turkey bacon",
+      "grams": 21.0,
+      "kcal": 79.74,
+      "protein": 6.11,
+      "fat": 5.9,
+      "carbs": 0.65,
+      "ingredientId": "ingr_0000000080"
+    },
+    {
+      "name": "egg whites",
+      "grams": 105.0,
+      "kcal": 54.6,
+      "protein": 10.5,
+      "fat": 0.21,
+      "carbs": 0.73,
+      "ingredientId": "ingr_0000000128"
+    },
+    {
+      "name": "fried rice",
+      "grams": 97.0,
+      "kcal": 152.97,
+      "protein": 4.56,
+      "fat": 2.13,
+      "carbs": 29.0,
+      "ingredientId": "ingr_0000000194"
+    },
+    {
+      "name": "honeydew melons",
+      "grams": 113.0,
+      "kcal": 40.68,
+      "protein": 0.56,
+      "fat": 0.11,
+      "carbs": 10.17,
+      "ingredientId": "ingr_0000000112"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "dishId": "dish_1567023375",
+  "cafe": 1,
+  "mealKcal": 248.57,
+  "mealProtein": 15.37,
+  "mealFat": 19.27,
+  "mealCarbs": 8.7,
+  "massG": 268.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1567023375. dish-level measured totals. Imagery: realsense_overhead/dish_1567023375/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1567023375/rgb.png",
+  "items": [
+    {
+      "name": "tofu",
+      "grams": 151.0,
+      "kcal": 110.23,
+      "protein": 12.08,
+      "fat": 7.25,
+      "carbs": 2.87,
+      "ingredientId": "ingr_0000000050"
+    },
+    {
+      "name": "almonds",
+      "grams": 1.03,
+      "kcal": 5.98,
+      "protein": 0.23,
+      "fat": 0.51,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000077"
+    },
+    {
+      "name": "chard",
+      "grams": 8.53,
+      "kcal": 1.62,
+      "protein": 0.15,
+      "fat": 0.02,
+      "carbs": 0.32,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "blueberries",
+      "grams": 3.93,
+      "kcal": 2.25,
+      "protein": 0.03,
+      "fat": 0.01,
+      "carbs": 0.57,
+      "ingredientId": "ingr_0000000201"
+    },
+    {
+      "name": "vinegar",
+      "grams": 1.66,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "pecans",
+      "grams": 0.67,
+      "kcal": 4.64,
+      "protein": 0.06,
+      "fat": 0.48,
+      "carbs": 0.09,
+      "ingredientId": "ingr_0000000082"
+    },
+    {
+      "name": "arugula",
+      "grams": 26.59,
+      "kcal": 6.65,
+      "protein": 0.69,
+      "fat": 0.19,
+      "carbs": 0.98,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "carrot",
+      "grams": 2.58,
+      "kcal": 1.06,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.26,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "mustard",
+      "grams": 0.34,
+      "kcal": 0.21,
+      "protein": 0.01,
+      "fat": 0.01,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "olive oil",
+      "grams": 4.76,
+      "kcal": 42.06,
+      "protein": 0.0,
+      "fat": 4.76,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.13,
+      "kcal": 0.19,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "greek salad",
+      "grams": 64.0,
+      "kcal": 72.32,
+      "protein": 2.05,
+      "fat": 6.02,
+      "carbs": 3.01,
+      "ingredientId": "ingr_0000000409"
+    },
+    {
+      "name": "raspberries",
+      "grams": 2.58,
+      "kcal": 1.37,
+      "protein": 0.03,
+      "fat": 0.02,
+      "carbs": 0.31,
+      "ingredientId": "ingr_0000000040"
+    },
+    {
+      "name": "salt",
+      "grams": 0.19,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    }
+  ]
+}

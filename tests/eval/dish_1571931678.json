@@ -1,0 +1,49 @@
+{
+  "dishId": "dish_1571931678",
+  "cafe": 2,
+  "mealKcal": 605.17,
+  "mealProtein": 37.8,
+  "mealFat": 41.05,
+  "mealCarbs": 17.93,
+  "massG": 351.0,
+  "source": "Nutrition5k dish_metadata_cafe2.csv dish_1571931678. sum of published ingredient rows (dish-level calorie field is 0). Imagery: realsense_overhead/dish_1571931678/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1571931678/rgb.png",
+  "items": [
+    {
+      "name": "scrambled eggs",
+      "grams": 120.0,
+      "kcal": 177.6,
+      "protein": 12.0,
+      "fat": 13.2,
+      "carbs": 1.92,
+      "ingredientId": "ingr_0000000008"
+    },
+    {
+      "name": "sausage",
+      "grams": 85.0,
+      "kcal": 292.91,
+      "protein": 16.41,
+      "fat": 23.2,
+      "carbs": 3.57,
+      "ingredientId": "ingr_0000000039"
+    },
+    {
+      "name": "egg whites",
+      "grams": 80.0,
+      "kcal": 41.6,
+      "protein": 8.0,
+      "fat": 0.16,
+      "carbs": 0.56,
+      "ingredientId": "ingr_0000000128"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 66.0,
+      "kcal": 93.06,
+      "protein": 1.39,
+      "fat": 4.49,
+      "carbs": 11.88,
+      "ingredientId": "ingr_0000000433"
+    }
+  ]
+}

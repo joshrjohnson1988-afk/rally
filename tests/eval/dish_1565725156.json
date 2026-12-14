@@ -1,0 +1,67 @@
+{
+  "dishId": "dish_1565725156",
+  "cafe": 1,
+  "mealKcal": 452.67,
+  "mealProtein": 61.74,
+  "mealFat": 11.92,
+  "mealCarbs": 24.23,
+  "massG": 500.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1565725156. dish-level measured totals. Imagery: realsense_overhead/dish_1565725156/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1565725156/rgb.png",
+  "items": [
+    {
+      "name": "carrot",
+      "grams": 66.0,
+      "kcal": 27.06,
+      "protein": 0.59,
+      "fat": 0.13,
+      "carbs": 6.6,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "bell peppers",
+      "grams": 80.0,
+      "kcal": 32.0,
+      "protein": 1.6,
+      "fat": 0.16,
+      "carbs": 7.2,
+      "ingredientId": "ingr_0000000033"
+    },
+    {
+      "name": "chicken",
+      "grams": 187.0,
+      "kcal": 308.55,
+      "protein": 57.97,
+      "fat": 6.73,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    },
+    {
+      "name": "onions",
+      "grams": 56.0,
+      "kcal": 22.4,
+      "protein": 0.62,
+      "fat": 0.06,
+      "carbs": 5.04,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 67.0,
+      "kcal": 12.06,
+      "protein": 0.6,
+      "fat": 0.13,
+      "carbs": 2.61,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "olives",
+      "grams": 44.0,
+      "kcal": 50.6,
+      "protein": 0.35,
+      "fat": 4.71,
+      "carbs": 2.77,
+      "ingredientId": "ingr_0000000012"
+    }
+  ]
+}

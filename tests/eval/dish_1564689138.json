@@ -1,0 +1,202 @@
+{
+  "dishId": "dish_1564689138",
+  "cafe": 1,
+  "mealKcal": 268.27,
+  "mealProtein": 5.8,
+  "mealFat": 21.97,
+  "mealCarbs": 15.52,
+  "massG": 223.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564689138. dish-level measured totals. Imagery: realsense_overhead/dish_1564689138/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564689138/rgb.png",
+  "items": [
+    {
+      "name": "garlic",
+      "grams": 0.52,
+      "kcal": 0.78,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.17,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "onions",
+      "grams": 2.99,
+      "kcal": 1.19,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.27,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 4.17,
+      "kcal": 0.71,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "mustard",
+      "grams": 0.36,
+      "kcal": 0.22,
+      "protein": 0.01,
+      "fat": 0.01,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "olive oil",
+      "grams": 20.01,
+      "kcal": 176.87,
+      "protein": 0.0,
+      "fat": 20.01,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "almonds",
+      "grams": 1.42,
+      "kcal": 8.23,
+      "protein": 0.32,
+      "fat": 0.7,
+      "carbs": 0.32,
+      "ingredientId": "ingr_0000000077"
+    },
+    {
+      "name": "mixed greens",
+      "grams": 22.39,
+      "kcal": 6.27,
+      "protein": 0.49,
+      "fat": 0.09,
+      "carbs": 1.19,
+      "ingredientId": "ingr_0000000029"
+    },
+    {
+      "name": "lime",
+      "grams": 0.75,
+      "kcal": 0.22,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000367"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 5.97,
+      "kcal": 1.07,
+      "protein": 0.05,
+      "fat": 0.01,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "pepper",
+      "grams": 6.44,
+      "kcal": 2.58,
+      "protein": 0.13,
+      "fat": 0.01,
+      "carbs": 0.6,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 7.46,
+      "kcal": 0.75,
+      "protein": 0.07,
+      "fat": 0.0,
+      "carbs": 0.15,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 35.6,
+      "kcal": 8.19,
+      "protein": 1.03,
+      "fat": 0.14,
+      "carbs": 1.28,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "blueberries",
+      "grams": 7.12,
+      "kcal": 4.07,
+      "protein": 0.05,
+      "fat": 0.02,
+      "carbs": 1.03,
+      "ingredientId": "ingr_0000000201"
+    },
+    {
+      "name": "vinegar",
+      "grams": 4.41,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "arugula",
+      "grams": 52.13,
+      "kcal": 13.03,
+      "protein": 1.36,
+      "fat": 0.36,
+      "carbs": 1.93,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "parsley",
+      "grams": 1.4,
+      "kcal": 0.52,
+      "protein": 0.04,
+      "fat": 0.01,
+      "carbs": 0.09,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "lettuce",
+      "grams": 14.93,
+      "kcal": 2.24,
+      "protein": 0.21,
+      "fat": 0.03,
+      "carbs": 0.43,
+      "ingredientId": "ingr_0000000030"
+    },
+    {
+      "name": "salt",
+      "grams": 0.81,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "carrot",
+      "grams": 2.85,
+      "kcal": 1.17,
+      "protein": 0.03,
+      "fat": 0.01,
+      "carbs": 0.28,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "chickpeas",
+      "grams": 20.85,
+      "kcal": 34.2,
+      "protein": 1.88,
+      "fat": 0.54,
+      "carbs": 5.63,
+      "ingredientId": "ingr_0000000187"
+    },
+    {
+      "name": "pears",
+      "grams": 10.43,
+      "kcal": 5.96,
+      "protein": 0.04,
+      "fat": 0.01,
+      "carbs": 1.58,
+      "ingredientId": "ingr_0000000213"
+    }
+  ]
+}

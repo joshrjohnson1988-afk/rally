@@ -1,0 +1,103 @@
+{
+  "dishId": "dish_1564169298",
+  "cafe": 1,
+  "mealKcal": 187.08,
+  "mealProtein": 8.46,
+  "mealFat": 7.09,
+  "mealCarbs": 25.31,
+  "massG": 299.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564169298. dish-level measured totals. Imagery: realsense_overhead/dish_1564169298/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564169298/rgb.png",
+  "items": [
+    {
+      "name": "lemon juice",
+      "grams": 5.67,
+      "kcal": 0.96,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.32,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "kale",
+      "grams": 14.18,
+      "kcal": 6.95,
+      "protein": 0.47,
+      "fat": 0.1,
+      "carbs": 1.28,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "tatsoi",
+      "grams": 56.71,
+      "kcal": 12.48,
+      "protein": 1.25,
+      "fat": 0.17,
+      "carbs": 2.21,
+      "ingredientId": "ingr_0000000522"
+    },
+    {
+      "name": "parsley",
+      "grams": 0.53,
+      "kcal": 0.2,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.71,
+      "kcal": 1.06,
+      "protein": 0.05,
+      "fat": 0.0,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "sandwiches",
+      "grams": 50.0,
+      "kcal": 116.45,
+      "protein": 5.5,
+      "fat": 6.5,
+      "carbs": 8.95,
+      "ingredientId": "ingr_0000000273"
+    },
+    {
+      "name": "salt",
+      "grams": 0.35,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "pepper",
+      "grams": 5.67,
+      "kcal": 2.27,
+      "protein": 0.11,
+      "fat": 0.01,
+      "carbs": 0.53,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "watermelon",
+      "grams": 151.0,
+      "kcal": 45.3,
+      "protein": 0.91,
+      "fat": 0.3,
+      "carbs": 11.48,
+      "ingredientId": "ingr_0000000121"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 14.18,
+      "kcal": 1.42,
+      "protein": 0.14,
+      "fat": 0.0,
+      "carbs": 0.28,
+      "ingredientId": "ingr_0000000031"
+    }
+  ]
+}

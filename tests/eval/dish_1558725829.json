@@ -1,0 +1,49 @@
+{
+  "dishId": "dish_1558725829",
+  "cafe": 1,
+  "mealKcal": 278.31,
+  "mealProtein": 8.45,
+  "mealFat": 3.39,
+  "mealCarbs": 64.11,
+  "massG": 460.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1558725829. dish-level measured totals. Imagery: realsense_overhead/dish_1558725829/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1558725829/rgb.png",
+  "items": [
+    {
+      "name": "brussels sprouts",
+      "grams": 117.0,
+      "kcal": 50.31,
+      "protein": 3.98,
+      "fat": 0.35,
+      "carbs": 10.53,
+      "ingredientId": "ingr_0000000016"
+    },
+    {
+      "name": "carrot",
+      "grams": 75.0,
+      "kcal": 30.75,
+      "protein": 0.68,
+      "fat": 0.15,
+      "carbs": 7.5,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "corn on the cob",
+      "grams": 107.0,
+      "kcal": 113.53,
+      "protein": 3.32,
+      "fat": 2.57,
+      "carbs": 23.54,
+      "ingredientId": "ingr_0000000205"
+    },
+    {
+      "name": "apple",
+      "grams": 161.0,
+      "kcal": 83.72,
+      "protein": 0.48,
+      "fat": 0.32,
+      "carbs": 22.54,
+      "ingredientId": "ingr_0000000054"
+    }
+  ]
+}

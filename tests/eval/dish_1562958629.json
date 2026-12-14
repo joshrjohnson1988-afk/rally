@@ -1,0 +1,49 @@
+{
+  "dishId": "dish_1562958629",
+  "cafe": 1,
+  "mealKcal": 208.97,
+  "mealProtein": 13.02,
+  "mealFat": 10.57,
+  "mealCarbs": 18.13,
+  "massG": 172.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1562958629. dish-level measured totals. Imagery: realsense_overhead/dish_1562958629/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1562958629/rgb.png",
+  "items": [
+    {
+      "name": "chicken salad",
+      "grams": 47.0,
+      "kcal": 106.69,
+      "protein": 7.99,
+      "fat": 7.52,
+      "carbs": 1.36,
+      "ingredientId": "ingr_0000000484"
+    },
+    {
+      "name": "chickpeas",
+      "grams": 25.0,
+      "kcal": 41.0,
+      "protein": 2.25,
+      "fat": 0.65,
+      "carbs": 6.75,
+      "ingredientId": "ingr_0000000187"
+    },
+    {
+      "name": "artichokes",
+      "grams": 79.0,
+      "kcal": 37.13,
+      "protein": 2.61,
+      "fat": 0.16,
+      "carbs": 8.69,
+      "ingredientId": "ingr_0000000095"
+    },
+    {
+      "name": "olives",
+      "grams": 21.0,
+      "kcal": 24.15,
+      "protein": 0.17,
+      "fat": 2.25,
+      "carbs": 1.32,
+      "ingredientId": "ingr_0000000012"
+    }
+  ]
+}

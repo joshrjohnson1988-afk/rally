@@ -1,0 +1,202 @@
+{
+  "dishId": "dish_1559593794",
+  "cafe": 1,
+  "mealKcal": 450.56,
+  "mealProtein": 40.38,
+  "mealFat": 25.55,
+  "mealCarbs": 14.11,
+  "massG": 380.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1559593794. dish-level measured totals. Imagery: realsense_overhead/dish_1559593794/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1559593794/rgb.png",
+  "items": [
+    {
+      "name": "garlic",
+      "grams": 0.75,
+      "kcal": 1.11,
+      "protein": 0.05,
+      "fat": 0.0,
+      "carbs": 0.25,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "quinoa",
+      "grams": 20.44,
+      "kcal": 24.53,
+      "protein": 0.9,
+      "fat": 0.39,
+      "carbs": 4.29,
+      "ingredientId": "ingr_0000000377"
+    },
+    {
+      "name": "chard",
+      "grams": 8.32,
+      "kcal": 1.58,
+      "protein": 0.15,
+      "fat": 0.02,
+      "carbs": 0.31,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "chicken thighs",
+      "grams": 149.23,
+      "kcal": 264.44,
+      "protein": 35.67,
+      "fat": 12.39,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000155"
+    },
+    {
+      "name": "eggplant",
+      "grams": 7.46,
+      "kcal": 1.85,
+      "protein": 0.07,
+      "fat": 0.01,
+      "carbs": 0.44,
+      "ingredientId": "ingr_0000000335"
+    },
+    {
+      "name": "squash",
+      "grams": 87.46,
+      "kcal": 17.93,
+      "protein": 0.79,
+      "fat": 0.26,
+      "carbs": 2.97,
+      "ingredientId": "ingr_0000000021"
+    },
+    {
+      "name": "kale",
+      "grams": 18.39,
+      "kcal": 9.01,
+      "protein": 0.61,
+      "fat": 0.13,
+      "carbs": 1.65,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "salt",
+      "grams": 0.56,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "wine",
+      "grams": 0.75,
+      "kcal": 0.63,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000092"
+    },
+    {
+      "name": "walnuts",
+      "grams": 1.66,
+      "kcal": 10.87,
+      "protein": 0.25,
+      "fat": 1.07,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000124"
+    },
+    {
+      "name": "spinach (cooked)",
+      "grams": 3.73,
+      "kcal": 0.86,
+      "protein": 0.11,
+      "fat": 0.0,
+      "carbs": 0.15,
+      "ingredientId": "ingr_0000000511"
+    },
+    {
+      "name": "pepper",
+      "grams": 3.73,
+      "kcal": 1.49,
+      "protein": 0.07,
+      "fat": 0.01,
+      "carbs": 0.35,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "vinegar",
+      "grams": 3.4,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "arugula",
+      "grams": 46.59,
+      "kcal": 11.65,
+      "protein": 1.21,
+      "fat": 0.33,
+      "carbs": 1.72,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "mushroom",
+      "grams": 7.46,
+      "kcal": 1.64,
+      "protein": 0.23,
+      "fat": 0.02,
+      "carbs": 0.25,
+      "ingredientId": "ingr_0000000046"
+    },
+    {
+      "name": "olive oil",
+      "grams": 10.71,
+      "kcal": 94.64,
+      "protein": 0.0,
+      "fat": 10.71,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "blueberries",
+      "grams": 6.09,
+      "kcal": 3.48,
+      "protein": 0.04,
+      "fat": 0.02,
+      "carbs": 0.88,
+      "ingredientId": "ingr_0000000201"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 0.19,
+      "kcal": 0.03,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.01,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "mustard",
+      "grams": 0.69,
+      "kcal": 0.42,
+      "protein": 0.03,
+      "fat": 0.02,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "pumpkin seeds",
+      "grams": 0.92,
+      "kcal": 4.1,
+      "protein": 0.17,
+      "fat": 0.17,
+      "carbs": 0.5,
+      "ingredientId": "ingr_0000000531"
+    },
+    {
+      "name": "shallots",
+      "grams": 1.49,
+      "kcal": 0.3,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.05,
+      "ingredientId": "ingr_0000000133"
+    }
+  ]
+}

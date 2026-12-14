@@ -1,4 +1,362 @@
 {
-  "meals": [],
-  "note": "No public-domain or licensed photo was paired with a cited USDA or label value for the portion in that photo. The count is 0. Ground truth was not invented."
+  "dataset": "Nutrition5k",
+  "license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+  "attribution": "Google Research. Thames, Karpur, Norris, Xia, Panait, Weyand, and Sim. Nutrition5k: Towards Automatic Nutritional Understanding of Generic Food. CVPR 2021.",
+  "url": "https://github.com/google-research-datasets/Nutrition5k",
+  "bucket": "gs://nutrition5k_dataset/nutrition5k_dataset",
+  "imagery": "imagery/realsense_overhead/<dish_id>/rgb.png",
+  "metadata": "metadata/dish_metadata_cafe1.csv and metadata/dish_metadata_cafe2.csv",
+  "selection": "35 cafeteria plates with an overhead photo, 4 or more ingredients, dish mass consistent with the sum of ingredient grams, and calories between 180 and 1100. Cafe 1 uses the published dish-level measured totals. Cafe 2 dish-level calorie fields are 0 in the public file, so those totals are the sum of the published ingredient rows in the same file. Dishes with an ingredient mass larger than the plate mass were left out.",
+  "meals": [
+    {
+      "dishId": "dish_1561061630",
+      "cafe": 1,
+      "bucket": "salad",
+      "primary": "kale",
+      "mealKcal": 186.68,
+      "mealProtein": 6.37,
+      "massG": 150.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1562958629",
+      "cafe": 1,
+      "bucket": "salad",
+      "primary": "chicken salad",
+      "mealKcal": 208.97,
+      "mealProtein": 13.02,
+      "massG": 172.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1568401261",
+      "cafe": 1,
+      "bucket": "salad",
+      "primary": "tuna salad",
+      "mealKcal": 530.39,
+      "mealProtein": 39.13,
+      "massG": 443.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1563308428",
+      "cafe": 1,
+      "bucket": "beef",
+      "primary": "beef",
+      "mealKcal": 406.31,
+      "mealProtein": 26.59,
+      "massG": 329.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1571931678",
+      "cafe": 2,
+      "bucket": "beef",
+      "primary": "sausage",
+      "mealKcal": 605.17,
+      "mealProtein": 37.8,
+      "massG": 351.0,
+      "totals": "sum of published ingredient rows (dish-level calorie field is 0)"
+    },
+    {
+      "dishId": "dish_1571944648",
+      "cafe": 2,
+      "bucket": "fish",
+      "primary": "shrimp",
+      "mealKcal": 214.48,
+      "mealProtein": 11.27,
+      "massG": 88.0,
+      "totals": "sum of published ingredient rows (dish-level calorie field is 0)"
+    },
+    {
+      "dishId": "dish_1565809120",
+      "cafe": 1,
+      "bucket": "fish",
+      "primary": "tuna",
+      "mealKcal": 365.63,
+      "mealProtein": 63.23,
+      "massG": 502.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1560453356",
+      "cafe": 1,
+      "bucket": "fish",
+      "primary": "salmon",
+      "mealKcal": 389.07,
+      "mealProtein": 40.63,
+      "massG": 408.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1560526552",
+      "cafe": 1,
+      "bucket": "egg",
+      "primary": "scrambled eggs",
+      "mealKcal": 359.24,
+      "mealProtein": 14.59,
+      "massG": 319.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1559062082",
+      "cafe": 1,
+      "bucket": "egg",
+      "primary": "eggs",
+      "mealKcal": 387.87,
+      "mealProtein": 25.47,
+      "massG": 311.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1562958775",
+      "cafe": 1,
+      "bucket": "rice",
+      "primary": "rice noodles",
+      "mealKcal": 227.18,
+      "mealProtein": 3.69,
+      "massG": 251.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1564761488",
+      "cafe": 1,
+      "bucket": "rice",
+      "primary": "fried rice",
+      "mealKcal": 327.99,
+      "mealProtein": 21.74,
+      "massG": 336.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1573764183",
+      "cafe": 2,
+      "bucket": "potato",
+      "primary": "mashed potatoes",
+      "mealKcal": 226.76,
+      "mealProtein": 4.93,
+      "massG": 271.0,
+      "totals": "sum of published ingredient rows (dish-level calorie field is 0)"
+    },
+    {
+      "dishId": "dish_1564590254",
+      "cafe": 1,
+      "bucket": "potato",
+      "primary": "sweet potato",
+      "mealKcal": 248.54,
+      "mealProtein": 3.24,
+      "massG": 432.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1560543755",
+      "cafe": 1,
+      "bucket": "potato",
+      "primary": "roasted potatoes",
+      "mealKcal": 257.92,
+      "mealProtein": 17.4,
+      "massG": 264.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1575393132",
+      "cafe": 2,
+      "bucket": "bread",
+      "primary": "multigrain bread",
+      "mealKcal": 316.56,
+      "mealProtein": 6.99,
+      "massG": 162.0,
+      "totals": "sum of published ingredient rows (dish-level calorie field is 0)"
+    },
+    {
+      "dishId": "dish_1560874751",
+      "cafe": 1,
+      "bucket": "bread",
+      "primary": "bagels",
+      "mealKcal": 379.99,
+      "mealProtein": 12.56,
+      "massG": 220.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1560367980",
+      "cafe": 1,
+      "bucket": "bread",
+      "primary": "pizza",
+      "mealKcal": 421.47,
+      "mealProtein": 25.66,
+      "massG": 254.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1558636980",
+      "cafe": 1,
+      "bucket": "fruit",
+      "primary": "apple",
+      "mealKcal": 222.78,
+      "mealProtein": 4.42,
+      "massG": 397.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1563294522",
+      "cafe": 1,
+      "bucket": "fruit",
+      "primary": "grapes",
+      "mealKcal": 250.97,
+      "mealProtein": 2.93,
+      "massG": 400.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1562170331",
+      "cafe": 1,
+      "bucket": "fruit",
+      "primary": "berries",
+      "mealKcal": 263.83,
+      "mealProtein": 3.48,
+      "massG": 400.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1567023375",
+      "cafe": 1,
+      "bucket": "beans",
+      "primary": "tofu",
+      "mealKcal": 248.57,
+      "mealProtein": 15.37,
+      "massG": 268.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1564689138",
+      "cafe": 1,
+      "bucket": "beans",
+      "primary": "chickpeas",
+      "mealKcal": 268.27,
+      "mealProtein": 5.8,
+      "massG": 223.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1572291722",
+      "cafe": 2,
+      "bucket": "beans",
+      "primary": "hummus",
+      "mealKcal": 271.55,
+      "mealProtein": 25.87,
+      "massG": 245.0,
+      "totals": "sum of published ingredient rows (dish-level calorie field is 0)"
+    },
+    {
+      "dishId": "dish_1561494032",
+      "cafe": 1,
+      "bucket": "vegetable",
+      "primary": "cauliflower",
+      "mealKcal": 185.44,
+      "mealProtein": 5.16,
+      "massG": 307.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1563997386",
+      "cafe": 1,
+      "bucket": "vegetable",
+      "primary": "carrot",
+      "mealKcal": 215.88,
+      "mealProtein": 4.21,
+      "massG": 238.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1558725829",
+      "cafe": 1,
+      "bucket": "vegetable",
+      "primary": "corn on the cob",
+      "mealKcal": 278.31,
+      "mealProtein": 8.45,
+      "massG": 460.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1564169298",
+      "cafe": 1,
+      "bucket": "other",
+      "primary": "sandwiches",
+      "mealKcal": 187.08,
+      "mealProtein": 8.46,
+      "massG": 299.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1564686855",
+      "cafe": 1,
+      "bucket": "other",
+      "primary": "brownies",
+      "mealKcal": 1030.16,
+      "mealProtein": 56.85,
+      "massG": 435.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1559593794",
+      "cafe": 1,
+      "bucket": "chicken",
+      "primary": "chicken thighs",
+      "mealKcal": 450.56,
+      "mealProtein": 40.38,
+      "massG": 380.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1563304333",
+      "cafe": 1,
+      "bucket": "chicken",
+      "primary": "chicken",
+      "mealKcal": 451.24,
+      "mealProtein": 47.09,
+      "massG": 308.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1565725156",
+      "cafe": 1,
+      "bucket": "chicken",
+      "primary": "chicken",
+      "mealKcal": 452.67,
+      "mealProtein": 61.74,
+      "massG": 500.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1563823292",
+      "cafe": 1,
+      "bucket": "beef",
+      "primary": "steak",
+      "mealKcal": 450.55,
+      "mealProtein": 39.79,
+      "massG": 208.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1567526845",
+      "cafe": 1,
+      "bucket": "egg",
+      "primary": "egg whites",
+      "mealKcal": 448.15,
+      "mealProtein": 45.69,
+      "massG": 709.0,
+      "totals": "dish-level measured totals"
+    },
+    {
+      "dishId": "dish_1562007817",
+      "cafe": 1,
+      "bucket": "rice",
+      "primary": "quinoa",
+      "mealKcal": 444.12,
+      "mealProtein": 26.16,
+      "massG": 391.0,
+      "totals": "dish-level measured totals"
+    }
+  ]
 }

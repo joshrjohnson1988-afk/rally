@@ -1,0 +1,76 @@
+{
+  "dishId": "dish_1563823292",
+  "cafe": 1,
+  "mealKcal": 450.55,
+  "mealProtein": 39.79,
+  "mealFat": 29.36,
+  "mealCarbs": 7.7,
+  "massG": 208.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563823292. dish-level measured totals. Imagery: realsense_overhead/dish_1563823292/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563823292/rgb.png",
+  "items": [
+    {
+      "name": "lime",
+      "grams": 2.03,
+      "kcal": 0.61,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.21,
+      "ingredientId": "ingr_0000000367"
+    },
+    {
+      "name": "salt",
+      "grams": 1.01,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "olive oil",
+      "grams": 0.25,
+      "kcal": 2.24,
+      "protein": 0.0,
+      "fat": 0.25,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "cauliflower",
+      "grams": 20.27,
+      "kcal": 5.07,
+      "protein": 0.36,
+      "fat": 0.06,
+      "carbs": 1.01,
+      "ingredientId": "ingr_0000000007"
+    },
+    {
+      "name": "wheat berry",
+      "grams": 30.4,
+      "kcal": 27.67,
+      "protein": 1.28,
+      "fat": 0.15,
+      "carbs": 5.81,
+      "ingredientId": "ingr_0000000514"
+    },
+    {
+      "name": "garlic",
+      "grams": 2.03,
+      "kcal": 3.02,
+      "protein": 0.13,
+      "fat": 0.01,
+      "carbs": 0.67,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "steak",
+      "grams": 152.01,
+      "kcal": 411.95,
+      "protein": 38.0,
+      "fat": 28.88,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000010"
+    }
+  ]
+}

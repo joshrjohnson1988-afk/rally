@@ -1,0 +1,130 @@
+{
+  "dishId": "dish_1572291722",
+  "cafe": 2,
+  "mealKcal": 271.55,
+  "mealProtein": 25.87,
+  "mealFat": 11.69,
+  "mealCarbs": 16.41,
+  "massG": 245.0,
+  "source": "Nutrition5k dish_metadata_cafe2.csv dish_1572291722. sum of published ingredient rows (dish-level calorie field is 0). Imagery: realsense_overhead/dish_1572291722/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1572291722/rgb.png",
+  "items": [
+    {
+      "name": "chicken",
+      "grams": 61.55,
+      "kcal": 101.56,
+      "protein": 19.08,
+      "fat": 2.22,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 73.0,
+      "kcal": 7.3,
+      "protein": 0.73,
+      "fat": 0.0,
+      "carbs": 1.46,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "tomatoes",
+      "grams": 7.69,
+      "kcal": 2.62,
+      "protein": 0.05,
+      "fat": 0.05,
+      "carbs": 0.52,
+      "ingredientId": "ingr_0000000032"
+    },
+    {
+      "name": "bell peppers",
+      "grams": 7.69,
+      "kcal": 3.08,
+      "protein": 0.15,
+      "fat": 0.02,
+      "carbs": 0.69,
+      "ingredientId": "ingr_0000000033"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 3.08,
+      "kcal": 0.71,
+      "protein": 0.09,
+      "fat": 0.01,
+      "carbs": 0.11,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "onions",
+      "grams": 3.08,
+      "kcal": 1.23,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.28,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "garlic",
+      "grams": 1.54,
+      "kcal": 2.29,
+      "protein": 0.1,
+      "fat": 0.01,
+      "carbs": 0.51,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "olive oil",
+      "grams": 3.08,
+      "kcal": 27.2,
+      "protein": 0.0,
+      "fat": 3.08,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "salt",
+      "grams": 1.54,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "pepper",
+      "grams": 0.29,
+      "kcal": 0.12,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "hummus",
+      "grams": 64.0,
+      "kcal": 106.24,
+      "protein": 5.06,
+      "fat": 6.14,
+      "carbs": 8.96,
+      "ingredientId": "ingr_0000000442"
+    },
+    {
+      "name": "jalapenos",
+      "grams": 3.08,
+      "kcal": 0.89,
+      "protein": 0.03,
+      "fat": 0.01,
+      "carbs": 0.2,
+      "ingredientId": "ingr_0000000448"
+    },
+    {
+      "name": "millet",
+      "grams": 15.39,
+      "kcal": 18.31,
+      "protein": 0.54,
+      "fat": 0.15,
+      "carbs": 3.65,
+      "ingredientId": "ingr_0000000513"
+    }
+  ]
+}
