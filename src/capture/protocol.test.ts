@@ -62,6 +62,15 @@ describe('capture protocol', () => {
       items: [{ ...food, protein: 12, carbs: 1, fat: 10 }],
     })
     expect(full.ok && calorieGaps(full.value)).toEqual([])
+    const zero = validateCapture({
+      format: 'rally-capture', kind: 'drink', confidence: 0.9,
+      items: [{ recordType: 'drink', name: 'Coke Zero', basis: 'estimate', confidence: 0.9, drinkKind: 'soda-zero' }],
+    })
+    expect(zero.ok).toBe(true)
+    if (zero.ok) {
+      expect(zero.value.items[0]?.calories).toBe(0)
+      expect(calorieGaps(zero.value)).toEqual([])
+    }
     expect(nextStepTotal(7200, 8420, true)).toBe(8420)
     expect(nextStepTotal(1000, 500, false)).toBe(1500)
   })

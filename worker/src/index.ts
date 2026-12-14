@@ -66,6 +66,7 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   if (body.mime && body.mime !== 'image/jpeg' && body.mime !== 'image/png' && body.mime !== 'image/webp') {
     return json({ error: 'Images must be jpeg, png, or webp.' }, 400, env, origin)
   }
+  // The app and live e2e send the device's local YYYY-MM-DD. This fallback is UTC, so a caller that omits today can be a day off near midnight UTC.
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10)
   const first = await modelCall(env, device, origin, { ...body, today })
   if (!first.ok) return first.response

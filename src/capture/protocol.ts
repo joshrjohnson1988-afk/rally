@@ -67,11 +67,12 @@ export function validateCapture(input: unknown): { ok: true; value: CaptureResul
   return { ok: true, value: { format: CAPTURE_FORMAT, kind: raw.kind as CaptureResult['kind'], confidence: raw.confidence, question: raw.question as string | undefined, items } }
 }
 
-/** Food, and any drink that is not water, must carry a numeric calorie count. */
+/** Food, and drinks that have calories, must carry a numeric calorie count. Water and zero-sugar soda do not. */
 export function calorieGaps(result: CaptureResult): string[] {
   const gaps: string[] = []
   result.items.forEach((item, index) => {
-    const needsCalories = item.recordType === 'food' || (item.recordType === 'drink' && item.drinkKind !== 'water')
+    const zeroCalorieDrink = item.recordType === 'drink' && (item.drinkKind === 'water' || item.drinkKind === 'soda-zero')
+    const needsCalories = item.recordType === 'food' || (item.recordType === 'drink' && !zeroCalorieDrink)
     if (!needsCalories || (typeof item.calories === 'number' && Number.isFinite(item.calories))) return
     const fields = ['calories']
     if (item.recordType === 'food') {
@@ -122,6 +123,9 @@ function cleanItem(item: CaptureItem): CaptureItem {
     const weightField = key === 'weightLb' || key === 'weightKg'
     if (weightField && (value <= 0 || !used.has(key))) delete next[key]
     else if (!used.has(key) && value <= 0) delete next[key]
+  }
+  if (next.recordType === 'drink' && (next.drinkKind === 'water' || next.drinkKind === 'soda-zero') && typeof next.calories !== 'number') {
+    next.calories = 0
   }
   return next
 }

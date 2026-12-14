@@ -126,11 +126,18 @@ async function session() {
   return body.token
 }
 
+function localToday() {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
 async function analyze(token, payload) {
   const response = await fetch(`${base}/v1/analyze`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, today: localToday() }),
   })
   const body = await response.json().catch(() => ({}))
   return { status: response.status, body }
