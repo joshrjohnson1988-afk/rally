@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, resolvedWeightKg, settleFutureDate } from './save.ts'
+import type { CaptureItem } from './protocol.ts'
+
+const weight: CaptureItem = {
+  recordType: 'weight', name: 'Scale', basis: 'extracted', confidence: 0.9, weightLb: 160, date: '2026-12-14',
+}
+const fat: CaptureItem = {
+  recordType: 'measurement', name: 'Body fat', basis: 'extracted', confidence: 0.9, bodyFatPct: 22.4, date: '2026-12-14',
+}
+
+describe('capture save', () => {
+  it('flags a repeated image hash and fingerprint', () => {
+    expect(isDuplicateImage('abc', [])).toBe(false)
+    expect(isDuplicateImage('abc', ['abc'])).toBe(true)
+    expect(isDuplicateImage('', ['abc'])).toBe(false)
+    expect(isDuplicateFingerprint('food|eggs', ['food|eggs'])).toBe(true)
+  })
+
+  it('merges a scale weight and body fat without inventing a zero weight', () => {
+    const merged = mergeScaleItems([weight, fat, { ...fat, weightLb: 0, recordType: 'measurement' }], 'us')
+    expect(merged.scales).toHaveLength(1)
+    expect(merged.scales[0]?.weight).toBe(160)
+    expect(merged.scales[0]?.bodyFatPct).toBe(22.4)
+    const fatOnly = mergeScaleItems([fat], 'us')
+    expect(fatOnly.scales[0]?.weight).toBeUndefined()
+  })
+
+  it('never resolves a non-positive request into a stored weight', () => {
+    expect(resolvedWeightKg(70, 0, 'metric')).toBe(70)
+    expect(resolvedWeightKg(70, undefined, 'metric')).toBe(70)
+    expect(resolvedWeightKg(undefined, 0, 'us')).toBeUndefined()
+    expect(resolvedWeightKg(undefined, 160, 'us')).toBeGreaterThan(70)
+  })
+
+  it('labels free text as an estimate unless the number was typed', () => {
+    const eggs: CaptureItem = { recordType: 'food', name: 'Eggs', basis: 'extracted', confidence: 0.5, calories: 280 }
+    expect(basisFromText(eggs, 'I ate three scrambled eggs')).toBe('estimate')
+    const typed: CaptureItem = { recordType: 'weight', name: 'Weight', basis: 'extracted', confidence: 0.9, weightLb: 211.4 }
+    expect(basisFromText(typed, 'My weight this morning was 211.4 pounds')).toBe('extracted')
+  })
+
+  it('defaults a future date to today and remembers the original', () => {
+    const settled = settleFutureDate({ ...weight, date: '2026-12-20' }, '2026-12-14')
+    expect(settled.item.date).toBe('2026-12-14')
+    expect(settled.futureDate).toBe('2026-12-20')
+    expect(settleFutureDate(weight, '2026-12-14').futureDate).toBeUndefined()
+  })
+})

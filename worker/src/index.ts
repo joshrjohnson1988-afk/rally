@@ -1,4 +1,6 @@
 import {
+  billedOutputTokens,
+  DEFAULT_GEMINI_MODEL,
   estimateCostUsd,
   MONTHLY_CAP_USD,
   signToken,
@@ -75,9 +77,10 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   try { parsed = JSON.parse(generated.text) } catch { return json({ error: 'The model returned invalid JSON. Try again.' }, 502, env, origin) }
   const validated = validateCapture(parsed)
   if (!validated.ok) return json({ error: validated.error }, 502, env, origin)
-  const inputTokens = generated.inputTokens || 1200
-  const outputTokens = generated.outputTokens || 400
-  const estimatedUsd = estimateCostUsd(inputTokens, outputTokens)
+  const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
+  const inputTokens = generated.inputTokens > 0 ? generated.inputTokens : 1200
+  const outputTokens = billedOutputTokens(generated.outputTokens, generated.thoughtTokens) || 400
+  const estimatedUsd = estimateCostUsd(inputTokens, outputTokens, model)
   await addSpend(env, device, estimatedUsd)
   return json({
     result: validated.value,
@@ -120,7 +123,7 @@ async function takeSlot(env: Env, device: string): Promise<{ ok: true } | { ok: 
     bucket.reset = now + 60 * 60 * 1000
   }
   if (bucket.count >= 30) return { ok: false, error: 'Too many capture requests this hour. Manual logging still works.' }
-  const next = estimateCostUsd(1500, 600)
+  const next = estimateCostUsd(1500, 600, env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
   const allowedSpend = spendAllows(bucket.spent, next)
   if (!allowedSpend.ok) return allowedSpend
   bucket.count += 1
@@ -159,7 +162,9 @@ function allowed(env: Env, origin: string, requestUrl: string): boolean {
 }
 
 function cors(env: Env, origin: string): HeadersInit {
-  const allow = env.ALLOWED_ORIGIN || origin || '*'
+  const list = (env.ALLOWED_ORIGIN || '').split(',').map((item) => item.trim()).filter(Boolean)
+  // A CORS header may hold one origin only. Echo the caller's origin when it is on the list.
+  const allow = list.length === 0 ? (origin || '*') : list.includes(origin) ? origin : list[0]
   return {
     'access-control-allow-origin': allow,
     'access-control-allow-headers': 'authorization,content-type',

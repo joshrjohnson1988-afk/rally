@@ -716,7 +716,14 @@ details { display: flex; flex-direction: column; gap: 10px; }
   box-shadow: inset 0 0 0 10px rgba(198, 245, 49, 0.08);
 }
 .capture-page .pair { display: flex; gap: 8px; flex-wrap: wrap; }
-.capture-page .pair .btn { flex: 1; }
+.capture-page .pair .btn,
+.capture-page label.btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .toast, .ring-value, .meter span, .progress-bar > span {

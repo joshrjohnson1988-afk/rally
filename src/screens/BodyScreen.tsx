@@ -33,7 +33,7 @@ export function BodyScreen() {
   const [shareNote, setShareNote] = useState('')
   if (!data) return null
   const units = data.profile.units
-  const points = data.weights.slice().sort((a, b) => a.date.localeCompare(b.date)).map((entry) => ({ date: entry.date, kg: entry.weightKg }))
+  const points = data.weights.filter((entry) => entry.weightKg > 0).slice().sort((a, b) => a.date.localeCompare(b.date)).map((entry) => ({ date: entry.date, kg: entry.weightKg }))
   const lines = data.goals.filter((goal) => goal.kind === 'weight' && goal.target != null).map((goal) => ({ label: goal.title, kg: goal.target as number }))
   const rows = mergeCheckIns(data.weights, data.measurements)
   const latest = rows.at(-1)

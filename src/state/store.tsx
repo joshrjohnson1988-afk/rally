@@ -30,6 +30,7 @@ import type {
   WorkoutEntry,
   WorkoutType,
 } from '../domain/types.ts'
+import { hasScaleExtras, resolvedWeightKg } from '../capture/save.ts'
 import { displayLengthToCm, displayWeightToKg } from '../domain/units.ts'
 import { REGULAR_SODA_CALORIES, SODA_CAN_ML } from '../domain/nutrition.ts'
 import { estimateWorkoutCalories } from '../domain/workouts.ts'
@@ -93,10 +94,14 @@ export interface RallyApi extends RallyState {
   removeWorkout: (id: string) => Promise<void>
   addWeight: (input: WeightInput) => Promise<void>
   removeWeight: (id: string) => Promise<void>
+  restoreSteps: (date: string, steps: number | null) => Promise<void>
+  restoreWeight: (id: string, previous: WeightEntry | null) => Promise<void>
+  restoreMeasurement: (id: string, previous: MeasurementEntry | null) => Promise<void>
   saveBodyCheckIn: (input: CheckInInput) => Promise<void>
   removePhoto: (id: string) => Promise<void>
   addMeasurement: (input: MeasurementInput) => Promise<void>
-  saveSleep: (input: { date: string; bedtime: string; wakeDate?: string; wakeTime?: string }) => Promise<void>
+  saveSleep: (input: { id?: string; date: string; bedtime: string; wakeDate?: string; wakeTime?: string }) => Promise<void>
+  restoreSleep: (id: string, previous: SleepEntry | null) => Promise<void>
   removeSleep: (id: string) => Promise<void>
   generateMeals: (weekStart: string) => Promise<void>
   swapMeal: (planId: string, mealId: string, recipeId: string) => Promise<void>
@@ -145,7 +150,8 @@ interface MeasurementInput {
 }
 
 interface CheckInInput extends MeasurementInput {
-  weight: number
+  /** Display units. Omit or use a non-positive value to keep the existing weigh-in. */
+  weight?: number
   bodyFatPct?: number
   muscle?: number
   waterPct?: number
@@ -155,6 +161,8 @@ interface CheckInInput extends MeasurementInput {
   note?: string
   photos?: { mime: string; blob: Blob }[]
   source?: 'manual' | 'ai-estimate' | 'ai-extracted'
+  weightId?: string
+  measurementId?: string
 }
 
 const RallyContext = createContext<RallyApi | null>(null)
@@ -181,7 +189,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
     repoRef.current = repo
     void repo
       .load()
-      .then((db) => {
+      .then(async (db) => {
         if (!active) return
         let pending: SetupFile | null = null
         let setupError: string | null = null
@@ -190,7 +198,9 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           if (parsed.ok) pending = parsed.value
           else setupError = parsed.error
         }
-        setState((current) => ({ ...current, ready: true, db, pending, setupError, storageError: null }))
+        const repaired = await repairZeroWeights(repo, db)
+        if (!active) return
+        setState((current) => ({ ...current, ready: true, db: repaired, pending, setupError, storageError: null }))
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -542,6 +552,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       addWeight: (input) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
+          if (!(input.weight > 0)) return
           const iso = new Date().toISOString()
           const units = data.profile.units
           const entry: WeightEntry = {
@@ -570,26 +581,29 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const units = data.profile.units
           const date = input.date ?? state.viewDate
           const toCm = (value?: number) => (value == null ? undefined : displayLengthToCm(value, units))
-          const existingWeight = data.weights.find((entry) => entry.date === date)
-          const weight: WeightEntry = {
-            id: existingWeight?.id ?? crypto.randomUUID(),
+          const existingWeight = data.weights.find((entry) => entry.date === date && entry.weightKg > 0)
+            ?? data.weights.find((entry) => entry.date === date)
+          const weightKg = resolvedWeightKg(existingWeight?.weightKg, input.weight, units)
+          const kept = existingWeight && existingWeight.weightKg > 0 ? existingWeight : undefined
+          const weight: WeightEntry | null = weightKg == null ? null : {
+            id: kept?.id ?? input.weightId ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date,
-            weightKg: displayWeightToKg(input.weight, units),
-            bodyFatPct: input.bodyFatPct,
-            muscleKg: input.muscle != null ? displayWeightToKg(input.muscle, units) : undefined,
-            waterPct: input.waterPct,
-            boneKg: input.bone != null ? displayWeightToKg(input.bone, units) : undefined,
-            visceralFat: input.visceralFat,
-            bmi: input.bmi,
-            note: input.note,
-            loggedAt: existingWeight?.loggedAt ?? iso,
-            source: input.source ?? existingWeight?.source,
+            weightKg,
+            bodyFatPct: input.bodyFatPct ?? kept?.bodyFatPct,
+            muscleKg: input.muscle != null ? displayWeightToKg(input.muscle, units) : kept?.muscleKg,
+            waterPct: input.waterPct ?? kept?.waterPct,
+            boneKg: input.bone != null ? displayWeightToKg(input.bone, units) : kept?.boneKg,
+            visceralFat: input.visceralFat ?? kept?.visceralFat,
+            bmi: input.bmi ?? kept?.bmi,
+            note: input.note ?? kept?.note,
+            loggedAt: kept?.loggedAt ?? iso,
+            source: input.source ?? kept?.source,
             updatedAt: iso,
           }
           const existingMeasure = data.measurements.find((entry) => entry.date === date)
           const measurement: MeasurementEntry = {
-            id: existingMeasure?.id ?? crypto.randomUUID(),
+            id: existingMeasure?.id ?? input.measurementId ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date,
             waistCm: toCm(input.waist),
@@ -610,8 +624,39 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             blob: photo.blob,
             updatedAt: iso,
           }))
-          await repo.putMany([write('weights', weight), write('measurements', measurement), ...photos.map((photo) => write('photos', photo))])
+          const hasMeasure = [input.waist, input.chest, input.hips, input.neck, input.arm, input.thigh].some((value) => value != null)
+          const writes: Write[] = [...photos.map((photo) => write('photos', photo))]
+          if (weight) writes.push(write('weights', weight))
+          if (hasMeasure || existingMeasure) writes.push(write('measurements', measurement))
+          if (writes.length) await repo.putMany(writes)
           return 'Check-in saved'
+        }),
+      restoreSteps: (date, steps) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const existing = data.steps.find((entry) => entry.date === date)
+          if (steps == null) {
+            if (existing) await repo.softDelete('steps', existing.id)
+            return
+          }
+          await repo.put('steps', {
+            id: existing?.id ?? crypto.randomUUID(),
+            profileId: data.profile.id,
+            date,
+            steps: Math.max(0, Math.round(steps)),
+            source: existing?.source,
+            updatedAt: new Date().toISOString(),
+          })
+        }),
+      restoreWeight: (id, previous) =>
+        run(async (repo) => {
+          if (previous) await repo.put('weights', previous)
+          else await repo.softDelete('weights', id)
+        }),
+      restoreMeasurement: (id, previous) =>
+        run(async (repo) => {
+          if (previous) await repo.put('measurements', previous)
+          else await repo.softDelete('measurements', id)
         }),
       removePhoto: (id) => run(async (repo) => { await repo.softDelete('photos', id) }),
       addMeasurement: (input) =>
@@ -642,7 +687,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const iso = new Date().toISOString()
           const existing = data.sleep.find((entry) => entry.date === input.date)
           const entry: SleepEntry = {
-            id: existing?.id ?? crypto.randomUUID(),
+            id: input.id ?? existing?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date: input.date,
             bedtime: input.bedtime,
@@ -656,6 +701,11 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           if (isBedtimeHit(input.bedtime, targets.bedtime)) return 'In bed on time'
         }),
       removeSleep: (id) => run(async (repo) => { await repo.softDelete('sleep', id) }),
+      restoreSleep: (id, previous) =>
+        run(async (repo) => {
+          if (previous) await repo.put('sleep', previous)
+          else await repo.softDelete('sleep', id)
+        }),
       generateMeals: (weekStart) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
@@ -805,6 +855,14 @@ async function upsertMealPlans(repo: Repository, existing: MealPlan[], incoming:
     for (const old of previous) await repo.softDelete('mealPlans', old.id)
     await repo.put('mealPlans', plan)
   }
+}
+
+/** Tombstone weigh-ins that are only a non-positive number. Scale extras on the same row stay. */
+async function repairZeroWeights(repo: Repository, db: LoadedDatabase): Promise<LoadedDatabase> {
+  const drop = db.weights.filter((entry) => entry.weightKg <= 0 && !hasScaleExtras(entry))
+  if (!drop.length) return db
+  for (const entry of drop) await repo.softDelete('weights', entry.id)
+  return repo.load()
 }
 
 function applyTheme(theme: ProfileSettings['theme']) {

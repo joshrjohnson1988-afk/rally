@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_GEMINI_MODEL, estimateCostUsd, itemFingerprint, nextStepTotal, scaleItem, signToken, spendAllows, validateCapture, verifyToken } from './protocol.ts'
+import { billedOutputTokens, DEFAULT_GEMINI_MODEL, estimateCostUsd, itemFingerprint, nextStepTotal, scaleItem, signToken, spendAllows, validateCapture, verifyToken } from './protocol.ts'
 import type { CaptureItem } from './protocol.ts'
 
 const food: CaptureItem = {
@@ -38,7 +38,11 @@ describe('capture protocol', () => {
     expect(spendAllows(1, 0.01).ok).toBe(true)
     expect(estimateCostUsd(1500, 600)).toBeGreaterThan(0)
     expect(estimateCostUsd(1500, 600)).toBeLessThan(0.01)
-    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-2.5-flash')
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-3.5-flash-lite')
+    expect(estimateCostUsd(1_000_000, 0, 'gemini-3.1-flash-lite')).toBeCloseTo(0.25)
+    expect(estimateCostUsd(0, 1_000_000, 'gemini-3.5-flash')).toBeCloseTo(9)
+    expect(estimateCostUsd(1_000_000, 1_000_000, 'gemini-9-unknown')).toBeCloseTo(1.5 + 9)
+    expect(billedOutputTokens(400, 50)).toBe(450)
     expect(nextStepTotal(7200, 8420, true)).toBe(8420)
     expect(nextStepTotal(1000, 500, false)).toBe(1500)
   })

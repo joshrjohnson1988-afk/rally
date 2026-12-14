@@ -434,7 +434,7 @@ function evalNightSnacks(goal: WeekGoal, slice: WeekSlice): GoalEvaluation {
 }
 
 function bestWeight(goal: WeekGoal, slice: WeekSlice): number | null {
-  const values = slice.weights.filter((row) => row.date <= slice.today).map((row) => row.weightKg)
+  const values = slice.weights.filter((row) => row.date <= slice.today && row.weightKg > 0).map((row) => row.weightKg)
   if (!values.length) return null
   return goal.direction === 'increase' ? Math.max(...values) : Math.min(...values)
 }
@@ -508,7 +508,7 @@ export function evaluateOverall(goal: Goal, data: ProfileData, today: string): O
 }
 
 function overallWeight(goal: Goal, weights: WeightEntry[], units: ProfileData['profile']['units']): OverallEvaluation {
-  const latest = [...weights].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  const latest = [...weights].filter((entry) => entry.weightKg > 0).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
   if (!latest || goal.target == null) {
     return { progress: 0, detail: 'Log a weight to see progress', currentLabel: '—', targetLabel: goal.target != null ? formatWeight(goal.target, units) : '—' }
   }

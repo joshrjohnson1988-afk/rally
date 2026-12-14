@@ -1,0 +1,9 @@
+{
+  "format": "rally-capture",
+  "kind": "steps",
+  "confidence": 0.9,
+  "note": "Dev-only test stub. Not a live model response.",
+  "items": [
+    { "recordType": "steps", "name": "Daily steps", "basis": "extracted", "confidence": 0.9, "steps": 8420, "stepsAreDailyTotal": true, "date": "2026-12-14" }
+  ]
+}

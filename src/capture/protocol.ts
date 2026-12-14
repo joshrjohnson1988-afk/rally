@@ -3,7 +3,7 @@
 export const CAPTURE_FORMAT = 'rally-capture'
 export const MONTHLY_CAP_USD = 10
 /** Default multimodal model. Override on the worker with GEMINI_MODEL. */
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 export type CaptureBasis = 'estimate' | 'extracted'
 export type CaptureRecordType = 'food' | 'drink' | 'workout' | 'steps' | 'sleep' | 'weight' | 'measurement'
@@ -110,12 +110,26 @@ export function bytesSha256(bytes: Uint8Array): Promise<string> {
   })
 }
 
-/** Gemini 2.5 Flash standard paid rates, USD per token. */
+/** USD per token. Unknown models use the highest rate so the cap cannot be under-counted. */
+const MODEL_PRICE_PER_MILLION: Record<string, { input: number; output: number }> = {
+  'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
+  'gemini-3.1-flash-lite': { input: 0.25, output: 1.50 },
+  'gemini-3.5-flash': { input: 1.50, output: 9 },
+  'gemini-2.5-flash': { input: 0.30, output: 2.50 },
+}
+const FALLBACK_PRICE = MODEL_PRICE_PER_MILLION['gemini-3.5-flash']
+
 export const GEMINI_FLASH_INPUT_USD = 0.30 / 1_000_000
 export const GEMINI_FLASH_OUTPUT_USD = 2.50 / 1_000_000
 
-export function estimateCostUsd(inputTokens: number, outputTokens: number): number {
-  return inputTokens * GEMINI_FLASH_INPUT_USD + outputTokens * GEMINI_FLASH_OUTPUT_USD
+export function estimateCostUsd(inputTokens: number, outputTokens: number, model = DEFAULT_GEMINI_MODEL): number {
+  const price = MODEL_PRICE_PER_MILLION[model] ?? FALLBACK_PRICE
+  return (inputTokens * price.input + outputTokens * price.output) / 1_000_000
+}
+
+/** Thinking tokens are billed as output. */
+export function billedOutputTokens(candidates: number, thoughts = 0): number {
+  return Math.max(0, candidates) + Math.max(0, thoughts)
 }
 
 export function spendAllows(spentUsd: number, nextUsd: number, cap = MONTHLY_CAP_USD): { ok: true } | { ok: false; error: string } {

@@ -70,7 +70,7 @@ export function buildToday(data: ProfileData, date: string, now = new Date()): T
   const soda = drinks.filter((drink) => drink.kind === 'soda' || (targets.strictSoda && drink.kind === 'soda-zero')).length
   const sleep = data.sleep.find((entry) => entry.date === date)
   const night = foods.filter((food) => isNightSnack(food, targets.nightSnackHour)).length
-  const weights = data.weights.filter((entry) => entry.date <= date).sort((a, b) => a.date.localeCompare(b.date))
+  const weights = data.weights.filter((entry) => entry.date <= date && entry.weightKg > 0).sort((a, b) => a.date.localeCompare(b.date))
   const goal = primaryWeightGoal(data.goals)
   const startKg = weights[0]?.weightKg ?? goal?.startValue ?? null
   const currentKg = weights.at(-1)?.weightKg ?? null

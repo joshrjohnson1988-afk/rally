@@ -10,6 +10,7 @@ export interface ProviderOutput {
   text: string
   inputTokens: number
   outputTokens: number
+  thoughtTokens: number
 }
 
 export interface GeminiEnv {
@@ -18,7 +19,7 @@ export interface GeminiEnv {
 }
 
 /**
- * Thin adapter. Gemini 2.5 Flash is the default. Swap the model with GEMINI_MODEL.
+ * Thin adapter. Gemini 3.5 Flash-Lite is the default. Swap the model with GEMINI_MODEL.
  * A second provider would be another function with this same return shape.
  */
 export async function generateCapture(env: GeminiEnv, input: ProviderInput): Promise<ProviderOutput> {
@@ -38,14 +39,16 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
       contents: [{ role: 'user', parts }],
       generationConfig: {
         responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
         temperature: 0.1,
-        thinkingConfig: { thinkingBudget: 0 },
+        // Gemini 3.x rejects thinkingBudget (400); only 2.5 models accept it.
+        ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     }),
   })
   if (!response.ok) throw new ProviderError('The model request failed. Nothing was saved.', 502)
   const payload = await response.json() as {
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
     candidates?: { content?: { parts?: { text?: string }[] } }[]
   }
   const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
@@ -54,6 +57,7 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
     text,
     inputTokens: payload.usageMetadata?.promptTokenCount ?? 0,
     outputTokens: payload.usageMetadata?.candidatesTokenCount ?? 0,
+    thoughtTokens: payload.usageMetadata?.thoughtsTokenCount ?? 0,
   }
 }
 
@@ -70,11 +74,60 @@ Shape: {"format":"rally-capture","kind":"...","confidence":0-1,"question":"optio
 kind is one of: food, drink, label, workout, steps, sleep, body, multiple, unknown.
 Each item needs recordType (food, drink, workout, steps, sleep, weight, measurement), name, basis, confidence.
 basis is "estimate" for a photo of food or a guessed portion. basis is "extracted" when the number is printed on a label or screenshot.
-Photo food always includes caloriesLow and caloriesHigh. Never present a photo guess as exact.
+Every food item must include numeric calories (best single estimate), protein, carbs and fat in grams, a portion text (for example "about 1 cup, 3 eggs"), and quantity (a number of servings or pieces). Photo food also includes caloriesLow and caloriesHigh around calories. Never present a photo guess as exact.
+A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout).
 A nutrition label's printed calories are extracted, not estimated.
 If several records are visible, kind is "multiple" and items lists each one.
 A daily step total sets stepsAreDailyTotal true. A single walk or run with a duration is a workout, not steps added onto a day.
 "16-ounce Coke Zero" is recordType drink, drinkKind "soda-zero". Regular Coke is drinkKind "soda".
 Weight in pounds uses weightLb. Keep the unit you can see.
 If you cannot tell what it is, kind is "unknown", items is [], and question asks the person. Do not invent a record.
+Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, waistIn, bedtime, notes.
+Workout length is minutes, never duration. A step count goes in steps, never count. Body fat percent is recordType measurement with bodyFatPct. Put distance, active calories and any other extra detail in notes as text.
 Do not include image bytes.`
+
+const RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  required: ['format', 'kind', 'confidence', 'items'],
+  properties: {
+    format: { type: 'STRING' },
+    kind: { type: 'STRING', enum: ['food', 'drink', 'label', 'workout', 'steps', 'sleep', 'body', 'multiple', 'unknown'] },
+    confidence: { type: 'NUMBER' },
+    question: { type: 'STRING' },
+    items: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['recordType', 'name', 'basis', 'confidence'],
+        properties: {
+          recordType: { type: 'STRING', enum: ['food', 'drink', 'workout', 'steps', 'sleep', 'weight', 'measurement'] },
+          name: { type: 'STRING' },
+          basis: { type: 'STRING', enum: ['estimate', 'extracted'] },
+          confidence: { type: 'NUMBER' },
+          date: { type: 'STRING' },
+          meal: { type: 'STRING', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
+          calories: { type: 'NUMBER' },
+          caloriesLow: { type: 'NUMBER' },
+          caloriesHigh: { type: 'NUMBER' },
+          protein: { type: 'NUMBER' },
+          carbs: { type: 'NUMBER' },
+          fat: { type: 'NUMBER' },
+          portion: { type: 'STRING' },
+          quantity: { type: 'NUMBER' },
+          drinkKind: { type: 'STRING', enum: ['soda', 'soda-zero', 'water', 'other'] },
+          amountMl: { type: 'NUMBER' },
+          workoutType: { type: 'STRING', enum: ['walk', 'run', 'gym', 'bike', 'hike', 'swim', 'sport', 'home', 'yoga', 'other'] },
+          minutes: { type: 'NUMBER' },
+          steps: { type: 'NUMBER' },
+          stepsAreDailyTotal: { type: 'BOOLEAN' },
+          weightLb: { type: 'NUMBER' },
+          weightKg: { type: 'NUMBER' },
+          bodyFatPct: { type: 'NUMBER' },
+          waistIn: { type: 'NUMBER' },
+          bedtime: { type: 'STRING' },
+          notes: { type: 'STRING' },
+        },
+      },
+    },
+  },
+}

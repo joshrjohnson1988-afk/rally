@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDuplicateImage } from '../../src/capture/duplicate.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const workerDir = resolve(root, 'worker')
@@ -48,7 +49,7 @@ function writeDevVars() {
     'TOKEN_SECRET=local-e2e-token-secret',
     `ACCESS_PASSPHRASE=${passphrase}`,
     'E2E_SPEND_SEED=1',
-    'GEMINI_MODEL=gemini-2.5-flash',
+    'GEMINI_MODEL=gemini-3.5-flash-lite',
     '',
   ].join('\n')
   writeFileSync(devVars, body, { mode: 0o600 })
@@ -233,11 +234,10 @@ try {
 
   const again = imagePayload('food-plate.jpg')
   const againHash = createHash('sha256').update(again.bytes).digest('hex')
-  const duplicate = await analyze(token, again.body)
-  const duplicateUsage = usageOf(duplicate.body)
-  if (foodHash !== againHash) record('duplicate', 'fail', 'image hash changed between reads', duplicateUsage)
-  else if (duplicate.status !== 200) record('duplicate', 'fail', `${duplicate.status} ${failDetail(duplicate.body)}`, duplicateUsage)
-  else record('duplicate', 'pass', `same sha256 ${foodHash.slice(0, 12)}`, duplicateUsage)
+  const seen = [foodHash]
+  const duplicateHit = isDuplicateImage(againHash, seen) && !isDuplicateImage(foodHash, [])
+  if (!duplicateHit) record('duplicate', 'fail', 'duplicate detection did not flag the repeated image', null)
+  else record('duplicate', 'pass', `detected sha256 ${foodHash.slice(0, 12)}`, null)
 
   const seeded = await fetch(`${base}/v1/test/seed-spend`, {
     method: 'POST',
