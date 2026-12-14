@@ -1,0 +1,131 @@
+{
+  "dishId": "dish_1563219035",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 410.21,
+  "mealProtein": 32.03,
+  "mealFat": 21.88,
+  "mealCarbs": 20.19,
+  "massG": 221.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563219035. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563219035/rgb.png",
+  "items": [
+    {
+      "name": "white rice",
+      "grams": 13.38,
+      "kcal": 17.4,
+      "protein": 0.36,
+      "fat": 0.04,
+      "carbs": 3.75,
+      "ingredientId": "ingr_0000000026"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.67,
+      "kcal": 1.0,
+      "protein": 0.04,
+      "fat": 0.0,
+      "carbs": 0.22,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "celery",
+      "grams": 30.0,
+      "kcal": 4.8,
+      "protein": 0.21,
+      "fat": 0.06,
+      "carbs": 1.02,
+      "ingredientId": "ingr_0000000034"
+    },
+    {
+      "name": "arugula",
+      "grams": 3.35,
+      "kcal": 0.84,
+      "protein": 0.09,
+      "fat": 0.02,
+      "carbs": 0.12,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "pepperoni pizza",
+      "grams": 41.0,
+      "kcal": 115.62,
+      "protein": 4.92,
+      "fat": 4.92,
+      "carbs": 13.12,
+      "ingredientId": "ingr_0000000392"
+    },
+    {
+      "name": "rosemary",
+      "grams": 0.67,
+      "kcal": 0.88,
+      "protein": 0.02,
+      "fat": 0.04,
+      "carbs": 0.13,
+      "ingredientId": "ingr_0000000516"
+    },
+    {
+      "name": "pork",
+      "grams": 100.38,
+      "kcal": 238.91,
+      "protein": 26.1,
+      "fat": 14.05,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000462"
+    },
+    {
+      "name": "onions",
+      "grams": 4.68,
+      "kcal": 1.87,
+      "protein": 0.05,
+      "fat": 0.0,
+      "carbs": 0.42,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "parsley",
+      "grams": 0.33,
+      "kcal": 0.12,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "olive oil",
+      "grams": 0.67,
+      "kcal": 5.92,
+      "protein": 0.0,
+      "fat": 0.67,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "zucchini",
+      "grams": 6.69,
+      "kcal": 1.0,
+      "protein": 0.07,
+      "fat": 0.03,
+      "carbs": 0.18,
+      "ingredientId": "ingr_0000000485"
+    },
+    {
+      "name": "salt",
+      "grams": 0.17,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "olives",
+      "grams": 19.0,
+      "kcal": 21.85,
+      "protein": 0.15,
+      "fat": 2.03,
+      "carbs": 1.2,
+      "ingredientId": "ingr_0000000012"
+    }
+  ]
+}

@@ -25,6 +25,15 @@ export function errorStats(values: number[]): ErrorStats {
   return { median: round1(median), mean: round1(mean) }
 }
 
+/** Absolute error as a percent of the reference value. */
+export function percentError(errors: number[], truths: number[]): ErrorStats {
+  const percents = errors.map((error, index) => {
+    const truth = Math.abs(truths[index] ?? 0)
+    return truth > 0 ? (Math.abs(error) / truth) * 100 : 0
+  })
+  return errorStats(percents)
+}
+
 /**
  * The clarified plate is the dataset's ingredient list and weighed grams, filled by the same
  * nutrition code as a photo. An ingredient Rally cannot match keeps that ingredient's published

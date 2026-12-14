@@ -1,0 +1,68 @@
+{
+  "dishId": "dish_1563205982",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 316.24,
+  "mealProtein": 16.15,
+  "mealFat": 4.36,
+  "mealCarbs": 54.79,
+  "massG": 469.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563205982. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563205982/rgb.png",
+  "items": [
+    {
+      "name": "egg whites",
+      "grams": 87.0,
+      "kcal": 45.24,
+      "protein": 8.7,
+      "fat": 0.17,
+      "carbs": 0.61,
+      "ingredientId": "ingr_0000000128"
+    },
+    {
+      "name": "yam",
+      "grams": 29.5,
+      "kcal": 36.61,
+      "protein": 0.47,
+      "fat": 0.06,
+      "carbs": 8.67,
+      "ingredientId": "ingr_0000000192"
+    },
+    {
+      "name": "berries",
+      "grams": 171.0,
+      "kcal": 97.47,
+      "protein": 1.2,
+      "fat": 0.51,
+      "carbs": 23.94,
+      "ingredientId": "ingr_0000000013"
+    },
+    {
+      "name": "chicken apple sausage",
+      "grams": 35.0,
+      "kcal": 56.0,
+      "protein": 4.9,
+      "fat": 3.5,
+      "carbs": 1.05,
+      "ingredientId": "ingr_0000000510"
+    },
+    {
+      "name": "sweet potato",
+      "grams": 29.5,
+      "kcal": 22.42,
+      "protein": 0.29,
+      "fat": 0.0,
+      "carbs": 5.31,
+      "ingredientId": "ingr_0000000437"
+    },
+    {
+      "name": "pineapple",
+      "grams": 117.0,
+      "kcal": 58.5,
+      "protein": 0.58,
+      "fat": 0.12,
+      "carbs": 15.21,
+      "ingredientId": "ingr_0000000038"
+    }
+  ]
+}

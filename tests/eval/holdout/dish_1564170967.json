@@ -1,0 +1,131 @@
+{
+  "dishId": "dish_1564170967",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 400.2,
+  "mealProtein": 32.55,
+  "mealFat": 16.15,
+  "mealCarbs": 32.56,
+  "massG": 410.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564170967. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564170967/rgb.png",
+  "items": [
+    {
+      "name": "olive oil",
+      "grams": 6.62,
+      "kcal": 58.51,
+      "protein": 0.0,
+      "fat": 6.62,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "thyme",
+      "grams": 0.13,
+      "kcal": 0.13,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000518"
+    },
+    {
+      "name": "salt",
+      "grams": 0.25,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "broccoli",
+      "grams": 30.33,
+      "kcal": 10.62,
+      "protein": 0.73,
+      "fat": 0.12,
+      "carbs": 2.12,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "zucchini",
+      "grams": 30.33,
+      "kcal": 4.55,
+      "protein": 0.33,
+      "fat": 0.12,
+      "carbs": 0.82,
+      "ingredientId": "ingr_0000000485"
+    },
+    {
+      "name": "squash",
+      "grams": 30.33,
+      "kcal": 6.22,
+      "protein": 0.27,
+      "fat": 0.09,
+      "carbs": 1.03,
+      "ingredientId": "ingr_0000000021"
+    },
+    {
+      "name": "salmon",
+      "grams": 101.37,
+      "kcal": 180.44,
+      "protein": 24.33,
+      "fat": 8.11,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000332"
+    },
+    {
+      "name": "chard",
+      "grams": 44.5,
+      "kcal": 8.46,
+      "protein": 0.8,
+      "fat": 0.09,
+      "carbs": 1.65,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "kale",
+      "grams": 44.5,
+      "kcal": 21.8,
+      "protein": 1.47,
+      "fat": 0.31,
+      "carbs": 4.0,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "pepper",
+      "grams": 5.07,
+      "kcal": 2.03,
+      "protein": 0.1,
+      "fat": 0.01,
+      "carbs": 0.47,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "wheat berry",
+      "grams": 92.23,
+      "kcal": 83.93,
+      "protein": 3.87,
+      "fat": 0.46,
+      "carbs": 17.62,
+      "ingredientId": "ingr_0000000514"
+    },
+    {
+      "name": "brown rice",
+      "grams": 20.27,
+      "kcal": 22.5,
+      "protein": 0.53,
+      "fat": 0.18,
+      "carbs": 4.66,
+      "ingredientId": "ingr_0000000023"
+    },
+    {
+      "name": "arugula",
+      "grams": 4.05,
+      "kcal": 1.01,
+      "protein": 0.11,
+      "fat": 0.03,
+      "carbs": 0.15,
+      "ingredientId": "ingr_0000000515"
+    }
+  ]
+}

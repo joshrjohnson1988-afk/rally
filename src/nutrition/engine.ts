@@ -1,4 +1,4 @@
-import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
+import type { CaptureItem, CaptureResult, PortionSizeClass } from '../capture/protocol.ts'
 import type { FoodHit } from '../food/model.ts'
 import { plateTotals, withoutPart } from '../food/plate.ts'
 import type { PlatePart } from '../food/plate.ts'
@@ -117,7 +117,14 @@ function scale(per: number, quantity: number): number {
   return round1(per * quantity)
 }
 
-export function portionChoices(name: string, unit: string): { label: string; quantity: number }[] {
+export function portionChoices(name: string, unit: string, span?: { quantity?: number; qtyLow?: number; qtyHigh?: number }): { label: string; quantity: number }[] {
+  if (unit === 'g' && span?.quantity && span.qtyLow && span.qtyHigh && span.qtyHigh > span.qtyLow * 1.4) {
+    return [
+      { label: `${Math.round(span.qtyLow)} g`, quantity: span.qtyLow },
+      { label: `${Math.round(span.quantity)} g`, quantity: span.quantity },
+      { label: `${Math.round(span.qtyHigh)} g`, quantity: span.qtyHigh },
+    ]
+  }
   const text = name.toLowerCase()
   if (text.includes('yogurt')) return [0.5, 1, 1.5, 2].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : `${quantity} cup${quantity === 1 ? '' : 's'}`, quantity }))
   if (text.includes('granola')) return [{ label: '1/8 cup', quantity: 0.125 }, { label: '1/4 cup', quantity: 0.25 }, { label: '1/2 cup', quantity: 0.5 }]
@@ -180,13 +187,101 @@ function applyNumbers(item: CaptureItem, per: { calories: number; protein: numbe
   }
 }
 
+const SIZE_SCALE: Record<PortionSizeClass, number> = { crumb: 0.25, bite: 0.45, small: 0.7, medium: 1, large: 1.5, heap: 2.2 }
+const SIZE_ORDER: PortionSizeClass[] = ['crumb', 'bite', 'small', 'medium', 'large', 'heap']
+
+function neighborSize(size: PortionSizeClass | undefined, step: number): PortionSizeClass {
+  const index = SIZE_ORDER.indexOf(size ?? 'medium')
+  return SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, Math.max(0, index + step))] ?? 'medium'
+}
+
+function portionPrior(name: string): { mode: 'count' | 'piece' | 'scoop'; grams: number; plateGrams: number } {
+  const text = name.toLowerCase()
+  if (/\begg white/.test(text)) return { mode: 'count', grams: 33, plateGrams: 80 }
+  if (/\beggs?\b/.test(text) && !/eggplant|egg plant/.test(text)) return { mode: 'count', grams: 50, plateGrams: 100 }
+  if (/bacon/.test(text)) return { mode: 'count', grams: 8, plateGrams: 40 }
+  if (/berr|grape/.test(text)) return { mode: 'scoop', grams: 40, plateGrams: 350 }
+  if (/apple|banana|orange|pineapple|melon|watermelon|cantaloupe|peach|pear|mango|fruit/.test(text)) return { mode: 'piece', grams: 70, plateGrams: 420 }
+  if (/granola|rice|oat|quinoa|potato/.test(text)) return { mode: 'scoop', grams: 45, plateGrams: 380 }
+  if (/yogurt/.test(text)) return { mode: 'scoop', grams: 110, plateGrams: 280 }
+  if (/chicken|beef|turkey|fish|salmon|steak|pork|shrimp|tuna/.test(text)) return { mode: 'piece', grams: 85, plateGrams: 350 }
+  return { mode: 'scoop', grams: 40, plateGrams: 350 }
+}
+
+export interface VisualPortion {
+  grams: number
+  low: number
+  high: number
+  wide: boolean
+  question?: string
+}
+
+/** Turns a photo's size cues into grams. A typed cup or ounce is not used. */
+const DENSE_PORTION = /dressing|oil|peanut|cheese|sauce|butter|mayo|cream/
+
+export function visualPortion(item: Pick<CaptureItem, 'name' | 'basis' | 'portionLocked' | 'sizeClass' | 'plateFraction' | 'visibleCount' | 'qtyLow' | 'qtyHigh'>): VisualPortion | null {
+  if (item.basis === 'extracted' || item.portionLocked) return null
+  const fraction = item.plateFraction
+  const count = item.visibleCount
+  if (!item.sizeClass && (fraction == null || fraction <= 0) && (count == null || count <= 0)) return null
+  const size = item.sizeClass
+  const prior = portionPrior(item.name)
+  const scale = SIZE_SCALE[size ?? 'medium']
+  const lowScale = SIZE_SCALE[neighborSize(size, -1)]
+  const highScale = SIZE_SCALE[neighborSize(size, 1)]
+  let grams: number
+  let low: number
+  let high: number
+  if (prior.mode === 'count' && count && count > 0) {
+    const each = prior.grams * scale
+    const countLow = item.qtyLow && item.qtyLow > 0 ? item.qtyLow : count
+    const countHigh = item.qtyHigh && item.qtyHigh > 0 ? item.qtyHigh : count
+    grams = count * each
+    low = countLow * prior.grams * lowScale
+    high = countHigh * prior.grams * highScale
+  } else if (fraction != null && fraction > 0 && prior.mode !== 'count') {
+    grams = fraction * prior.plateGrams
+    low = Math.max(5, grams * 0.6)
+    high = grams * 1.6
+  } else {
+    const pieces = count && count > 0 ? count : 1
+    grams = prior.grams * scale * pieces
+    low = prior.grams * lowScale * pieces
+    high = prior.grams * highScale * pieces
+  }
+  const countSpread = item.qtyLow != null && item.qtyHigh != null && item.qtyLow > 0 && item.qtyHigh >= item.qtyLow * 2
+  const fractionOnly = !item.sizeClass && fraction != null && fraction > 0 && !(prior.mode === 'count' && count && count > 0)
+  const denseAndUnclear = DENSE_PORTION.test(item.name.toLowerCase()) && (fractionOnly || size === 'crumb' || size === 'heap' || size === 'bite')
+  const wide = countSpread || fractionOnly || size === 'crumb' || size === 'heap' || denseAndUnclear
+  const round = (value: number) => Math.max(1, Math.round(value))
+  return {
+    grams: round(grams),
+    low: round(Math.min(low, grams)),
+    high: round(Math.max(high, grams)),
+    wide,
+    question: wide ? `How much ${item.name} is on the plate?` : undefined,
+  }
+}
+
 export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | null, meal?: MealType, hints: string[] = []): CaptureItem {
   if (item.recordType === 'drink') return resolveDrink(item)
   if (item.recordType !== 'food') return item
   if (item.basis === 'extracted' && typeof item.calories === 'number' && item.calories > 0) {
     return { ...item, nutritionSource: 'label', confirmedLabel: item.confirmedLabel ?? true }
   }
-  const cleared: CaptureItem = { ...item, name: canonicalizeName(item.name, item.form, [...hints, ...(memory?.usual.map((row) => row.match) ?? [])]) }
+  const seen = visualPortion(item)
+  const cleared: CaptureItem = {
+    ...item,
+    name: canonicalizeName(item.name, item.form, [...hints, ...(memory?.usual.map((row) => row.match) ?? [])]),
+    ...(seen ? {
+      quantity: seen.grams,
+      unit: 'g',
+      qtyLow: seen.low,
+      qtyHigh: seen.high,
+      questions: [item.questions, seen.question].filter(Boolean).join('; ') || undefined,
+      confidence: seen.wide ? Math.min(item.confidence, 0.5) : item.confidence,
+    } : {}),
+  }
   if (item.basis === 'estimate') {
     delete cleared.calories
     delete cleared.caloriesLow
@@ -195,11 +290,11 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
     delete cleared.carbs
     delete cleared.fat
   }
-  const locked = Boolean(item.portionLocked && item.unit && item.quantity && item.quantity > 0)
-  const statedQty = typeof item.quantity === 'number' && item.quantity > 0
-  const guessed = locked || (statedQty && item.unit) ? null : defaultPortion(cleared.name, cleared.form)
-  const unit = item.unit || guessed?.unit || inferUnit(cleared.name, cleared.portion)
-  const starting = statedQty ? item.quantity ?? 1 : guessed?.quantity ?? 1
+  const locked = Boolean(cleared.portionLocked && cleared.unit && cleared.quantity && cleared.quantity > 0)
+  const statedQty = typeof cleared.quantity === 'number' && cleared.quantity > 0
+  const guessed = locked || (statedQty && cleared.unit) ? null : defaultPortion(cleared.name, cleared.form)
+  const unit = cleared.unit || guessed?.unit || inferUnit(cleared.name, cleared.portion)
+  const starting = statedQty ? cleared.quantity ?? 1 : guessed?.quantity ?? 1
   const floored = locked ? { quantity: starting, unit, note: undefined } : floorPortion(cleared.name, starting, unit, cleared.visibility)
   let quantity = floored.quantity
   let nextUnit = floored.unit
@@ -207,6 +302,10 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
   if (usual && !locked) {
     quantity = usual.quantity
     nextUnit = usual.unit
+    cleared.qtyLow = undefined
+    cleared.qtyHigh = undefined
+    const kept = (cleared.questions ?? '').split(';').map((part) => part.trim()).filter((part) => part && !/^How much /i.test(part))
+    cleared.questions = kept.join('; ') || undefined
   }
   const reference = matchGeneric(cleared.name)
   const withUnit: CaptureItem = {
@@ -298,6 +397,8 @@ export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
 export function materialQuestions(items: CaptureItem[]): string[] {
   const names = items.map((item) => item.name.toLowerCase()).join(' ')
   const questions: { text: string; impact: number }[] = []
+  const fruitProtein = fruitPlateProteinQuestion(items)
+  if (fruitProtein) questions.push({ text: fruitProtein, impact: 80 })
   if (/salad|greens|lettuce/.test(names) && !/dressing|oil|vinaigrette/.test(names)) {
     questions.push({ text: 'Any dressing or oil on the salad?', impact: OIL_KCAL })
   }
@@ -310,10 +411,19 @@ export function materialQuestions(items: CaptureItem[]): string[] {
       questions.push({ text: `Confirm ${item.name}?`, impact: item.calories ?? 40 })
     }
     for (const question of (item.questions ?? '').split(';').map((part) => part.trim()).filter(Boolean)) {
-      questions.push({ text: question, impact: 40 })
+      const dense = DENSE_PORTION.test(item.name.toLowerCase())
+      const span = item.qtyHigh != null && item.qtyLow != null && item.quantity
+        ? Math.abs(item.qtyHigh - item.qtyLow) / Math.max(item.quantity, 1)
+        : 0.5
+      const swing = (item.calories ?? item.perCalories ?? 40) * span
+      questions.push({ text: question, impact: dense ? swing * 3 : swing })
     }
   }
-  return questions.filter((question) => question.impact >= 25).map((question) => question.text)
+  return questions
+    .filter((question) => question.impact >= 25)
+    .sort((a, b) => b.impact - a.impact)
+    .slice(0, 2)
+    .map((question) => question.text)
 }
 
 export function macroEnergyShares(protein = 0, carbs = 0, fat = 0): { protein: number; carbs: number; fat: number } {
@@ -382,7 +492,32 @@ export function portionPlausibility(item: CaptureItem): string | null {
     const perGram = item.calories / quantity
     if (perGram > 9) return `${item.name} is ${Math.round(perGram * 10) / 10} kcal per gram, above pure fat. Confirm the serving before treating this as exact.`
   }
+  if (item.protein != null && item.protein > 0) {
+    const fromProtein = item.protein * 4
+    const share = fromProtein / item.calories
+    if (share > proteinShareLimit(name)) {
+      return `${item.name} is ${Math.round(item.protein)} g protein for ${Math.round(item.calories)} kcal, far too much protein for this kind of food. Confirm the match before treating this as exact.`
+    }
+  }
   return null
+}
+
+function proteinShareLimit(name: string): number {
+  if (/apple|banana|orange|pineapple|melon|watermelon|cantaloupe|peach|pear|mango|berr|grape|fruit|juice/.test(name) && !/passion/.test(name)) return 0.2
+  if (/oil|butter|sugar|honey|syrup/.test(name)) return 0.08
+  if (/lettuce|spinach|kale|greens|salad|vegetable|broccoli|carrot/.test(name)) return 0.4
+  if (/rice|potato|bread|oat|granola|pasta|quinoa/.test(name)) return 0.3
+  return 1.05
+}
+
+/** A plate whose names are fruit but whose protein matches meat or a bad unit. */
+export function fruitPlateProteinQuestion(items: CaptureItem[]): string | null {
+  const foods = items.filter((item) => item.recordType === 'food' && (item.calories ?? 0) > 0)
+  if (foods.length < 2 || !foods.every((item) => proteinShareLimit(item.name.toLowerCase()) <= 0.2)) return null
+  const calories = foods.reduce((sum, item) => sum + (item.calories ?? 0), 0)
+  const protein = foods.reduce((sum, item) => sum + (item.protein ?? 0), 0)
+  if (calories < 80 || protein * 4 / calories <= 0.2) return null
+  return `This looks like fruit, but it is ${Math.round(protein)} g protein for ${Math.round(calories)} kcal. Confirm the foods before treating this as exact.`
 }
 
 /** A bad database match stays visible, but it is a question rather than a confident USDA row. */

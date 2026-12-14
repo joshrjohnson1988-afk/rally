@@ -1,0 +1,59 @@
+{
+  "dishId": "dish_1564590226",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 220.54,
+  "mealProtein": 2.96,
+  "mealFat": 3.55,
+  "mealCarbs": 46.89,
+  "massG": 376.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564590226. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564590226/rgb.png",
+  "items": [
+    {
+      "name": "olive oil",
+      "grams": 2.95,
+      "kcal": 26.09,
+      "protein": 0.0,
+      "fat": 2.95,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "watermelon",
+      "grams": 84.0,
+      "kcal": 25.2,
+      "protein": 0.5,
+      "fat": 0.17,
+      "carbs": 6.38,
+      "ingredientId": "ingr_0000000121"
+    },
+    {
+      "name": "berries",
+      "grams": 93.0,
+      "kcal": 53.01,
+      "protein": 0.65,
+      "fat": 0.28,
+      "carbs": 13.02,
+      "ingredientId": "ingr_0000000013"
+    },
+    {
+      "name": "sweet potato",
+      "grams": 118.05,
+      "kcal": 89.72,
+      "protein": 1.18,
+      "fat": 0.0,
+      "carbs": 21.25,
+      "ingredientId": "ingr_0000000437"
+    },
+    {
+      "name": "cantaloupe",
+      "grams": 78.0,
+      "kcal": 26.52,
+      "protein": 0.62,
+      "fat": 0.16,
+      "carbs": 6.24,
+      "ingredientId": "ingr_0000000037"
+    }
+  ]
+}

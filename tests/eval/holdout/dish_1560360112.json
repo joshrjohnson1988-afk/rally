@@ -1,0 +1,41 @@
+{
+  "dishId": "dish_1560360112",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 401.49,
+  "mealProtein": 23.03,
+  "mealFat": 27.99,
+  "mealCarbs": 13.67,
+  "massG": 248.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560360112. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560360112/rgb.png",
+  "items": [
+    {
+      "name": "berries",
+      "grams": 68.0,
+      "kcal": 38.76,
+      "protein": 0.48,
+      "fat": 0.2,
+      "carbs": 9.52,
+      "ingredientId": "ingr_0000000013"
+    },
+    {
+      "name": "scrambled eggs",
+      "grams": 131.0,
+      "kcal": 193.88,
+      "protein": 13.1,
+      "fat": 14.41,
+      "carbs": 2.1,
+      "ingredientId": "ingr_0000000008"
+    },
+    {
+      "name": "sausage",
+      "grams": 49.0,
+      "kcal": 168.85,
+      "protein": 9.46,
+      "fat": 13.38,
+      "carbs": 2.06,
+      "ingredientId": "ingr_0000000039"
+    }
+  ]
+}

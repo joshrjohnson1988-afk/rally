@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { clarifyFromIngredients, errorStats, plateErrors } from './eval.ts'
+import { clarifyFromIngredients, errorStats, percentError, plateErrors } from './eval.ts'
 
 describe('nutrition5k eval math', () => {
   it('reports median and mean absolute error', () => {
     expect(errorStats([10, -30, 20])).toEqual({ median: 20, mean: 20 })
+    expect(percentError([-50, 20], [200, 100])).toEqual({ median: 22.5, mean: 22.5 })
     expect(errorStats([])).toEqual({ median: null, mean: null })
   })
 

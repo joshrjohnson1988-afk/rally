@@ -9,13 +9,14 @@
  * The worker allows 30 captures an hour. Use EVAL_OFFSET and EVAL_LIMIT for a second batch.
  *
  * Each dish_*.png has a dish_*.json from Nutrition5k. Raw calories come from the photo.
+ * tests/eval is the tuning set. tests/eval/holdout is a separate slice: EVAL_DIR=tests/eval/holdout.
  * Clarification rebuilds the plate from the weighed ingredient list and does not call the model again.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mealKcal, mealProtein, resolveCaptureItem } from '../src/nutrition/engine.ts'
-import { clarifyFromIngredients, errorStats } from '../src/nutrition/eval.ts'
+import { clarifyFromIngredients, errorStats, percentError } from '../src/nutrition/eval.ts'
 import type { CaptureItem } from '../src/capture/protocol.ts'
 
 const root = dirname(fileURLToPath(import.meta.url))
@@ -27,10 +28,16 @@ const resultsPath = process.env.EVAL_RESULTS || join(dir, 'results.json')
 
 interface TruthItem { name: string; grams?: number; quantity?: number; kcal?: number; protein?: number }
 interface Truth { date?: string; mealKcal?: number; mealProtein?: number; source?: string; items?: TruthItem[] }
+interface PredictedItem { name: string; quantity?: number; unit?: string; calories?: number; protein?: number }
+interface Prediction { kcal: number; protein: number; items: PredictedItem[] }
 interface Row {
   photo: string
   source?: string
   error?: string
+  truthKcal?: number
+  truthProtein?: number
+  predicted?: Prediction
+  clarified?: Prediction
   photoKcalError?: number
   clarifiedKcalError?: number
   photoProteinError?: number
@@ -76,6 +83,14 @@ function report(rows: Row[], stopped?: string) {
     calorieError: {
       raw: errorStats(scored.map((row) => row.photoKcalError ?? 0)),
       clarified: errorStats(scored.map((row) => row.clarifiedKcalError ?? 0)),
+    },
+    caloriePercentError: {
+      raw: percentError(scored.map((row) => row.photoKcalError ?? 0), scored.map((row) => row.truthKcal ?? 0)),
+      clarified: percentError(scored.map((row) => row.clarifiedKcalError ?? 0), scored.map((row) => row.truthKcal ?? 0)),
+    },
+    within20Percent: {
+      raw: scored.filter((row) => row.truthKcal && Math.abs(row.photoKcalError ?? 0) / row.truthKcal <= 0.2).length,
+      clarified: scored.filter((row) => row.truthKcal && Math.abs(row.clarifiedKcalError ?? 0) / row.truthKcal <= 0.2).length,
     },
     proteinError: {
       raw: errorStats(scored.map((row) => row.photoProteinError ?? 0)),
@@ -141,13 +156,24 @@ for (const photo of selected) {
   const photoOnly = recognized.map((item) => resolveCaptureItem(item))
   const clarified = clarifyFromIngredients(truth.items ?? [])
   const covered = photoOnly.filter((item) => item.nutritionSource && item.nutritionSource !== 'estimate').length
+  const predicted = (items: CaptureItem[]): Prediction => ({
+    kcal: mealKcal(items),
+    protein: mealProtein(items),
+    items: items.map((item) => ({ name: item.name, quantity: item.quantity, unit: item.unit, calories: item.calories, protein: item.protein })),
+  })
+  const photoPrediction = predicted(photoOnly)
+  const clarifiedPrediction = predicted(clarified.items)
   byPhoto.set(photo, {
     photo,
     source: truth.source,
-    photoKcalError: mealKcal(photoOnly) - Number(truth.mealKcal),
-    clarifiedKcalError: mealKcal(clarified.items) - Number(truth.mealKcal),
-    photoProteinError: Math.round((mealProtein(photoOnly) - Number(truth.mealProtein || 0)) * 10) / 10,
-    clarifiedProteinError: Math.round((mealProtein(clarified.items) - Number(truth.mealProtein || 0)) * 10) / 10,
+    truthKcal: Number(truth.mealKcal),
+    truthProtein: Number(truth.mealProtein || 0),
+    predicted: photoPrediction,
+    clarified: clarifiedPrediction,
+    photoKcalError: photoPrediction.kcal - Number(truth.mealKcal),
+    clarifiedKcalError: clarifiedPrediction.kcal - Number(truth.mealKcal),
+    photoProteinError: Math.round((photoPrediction.protein - Number(truth.mealProtein || 0)) * 10) / 10,
+    clarifiedProteinError: Math.round((clarifiedPrediction.protein - Number(truth.mealProtein || 0)) * 10) / 10,
     unmatchedIngredients: clarified.unmatched,
     matchedKcalError: clarified.matchedKcalError,
     matchedProteinError: clarified.matchedProteinError,

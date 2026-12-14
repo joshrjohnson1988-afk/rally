@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, DEFAULT_USUAL, flagImplausible, formatQuantity, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal, writePortionMemory } from './engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, DEFAULT_USUAL, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
 import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
 import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
@@ -82,6 +82,57 @@ describe('nutrition engine', () => {
     expect(dryCup.nutritionSource).toBe('estimate')
     expect(materialQuestions([dryCup]).some((question) => /kcal per cup/i.test(question))).toBe(true)
     expect(flagImplausible({ ...food({ name: 'Olive oil', quantity: 1, unit: 'tbsp', calories: 119, nutritionSource: 'usda' }) }).nutritionSource).toBe('usda')
+    const fruity = flagImplausible(food({ name: 'pineapple', quantity: 1, unit: 'cup', calories: 249, protein: 73, nutritionSource: 'usda', confidence: 0.9 }))
+    expect(fruity.nutritionSource).toBe('estimate')
+    expect(fruity.confidence).toBeLessThan(0.55)
+    expect(fruity.questions).toMatch(/protein/i)
+    const plate = [
+      food({ name: 'pineapple', calories: 120, protein: 18 }),
+      food({ name: 'watermelon', calories: 129, protein: 20 }),
+    ]
+    expect(fruitPlateProteinQuestion(plate)).toMatch(/fruit/i)
+    expect(materialQuestions(plate).some((question) => /protein/i.test(question))).toBe(true)
+  })
+
+  it('maps a visible count to grams and ignores a full-cup guess', () => {
+    const bacon = resolveCaptureItem(food({ name: 'bacon', quantity: 1, unit: 'cup', visibleCount: 2, sizeClass: 'medium' }))
+    expect(bacon.unit).toBe('g')
+    expect(bacon.quantity).toBe(16)
+    expect(bacon.calories ?? 0).toBeLessThan(120)
+    const eggs = resolveCaptureItem(food({ name: 'eggs', quantity: 1, unit: 'cup', visibleCount: 2, sizeClass: 'medium' }))
+    expect(eggs.quantity).toBe(100)
+    expect(eggs.calories ?? 0).toBeGreaterThan(120)
+    expect(eggs.calories ?? 0).toBeLessThan(180)
+    const chunk = visualPortion({ name: 'pineapple', basis: 'estimate', sizeClass: 'small' })
+    expect(chunk?.grams).toBeLessThan(80)
+    expect(chunk?.grams).toBeGreaterThan(30)
+    const unsure = resolveCaptureItem(food({ name: 'bacon', visibleCount: 2, sizeClass: 'medium', qtyLow: 1, qtyHigh: 4, confidence: 0.9 }))
+    expect(unsure.questions).toMatch(/How much bacon/)
+    expect(unsure.confidence).toBeLessThan(0.55)
+    expect(portionChoices('bacon', 'g', { quantity: unsure.quantity, qtyLow: unsure.qtyLow, qtyHigh: unsure.qtyHigh }).map((choice) => choice.label)).toEqual([
+      `${Math.round(unsure.qtyLow ?? 0)} g`,
+      `${Math.round(unsure.quantity ?? 0)} g`,
+      `${Math.round(unsure.qtyHigh ?? 0)} g`,
+    ])
+    const vague = visualPortion({ name: 'rice', basis: 'estimate', plateFraction: 0.2 })
+    expect(vague).not.toBeNull()
+    expect(vague?.wide).toBe(true)
+    expect(vague!.high).toBeGreaterThan(vague!.grams)
+    expect(vague!.low).toBeLessThan(vague!.grams)
+    const counted = visualPortion({ name: 'eggs', basis: 'estimate', visibleCount: 2, sizeClass: 'medium' })
+    expect(counted?.wide).toBe(false)
+    const ranked = materialQuestions([
+      food({ name: 'blueberries', questions: 'How much blueberries is on the plate?', calories: 30, quantity: 40, unit: 'g', qtyLow: 20, qtyHigh: 80 }),
+      food({ name: 'ranch dressing', questions: 'How much ranch dressing is on the plate?', calories: 140, quantity: 15, unit: 'g', qtyLow: 5, qtyHigh: 30 }),
+    ])
+    expect(ranked[0]).toMatch(/dressing/)
+    expect(ranked.length).toBeLessThanOrEqual(2)
+    const remembered = resolveCaptureItem(food({ name: 'granola', sizeClass: 'heap', visibleCount: 1, confidence: 0.9 }), {
+      profileId: 'a', usual: [{ match: 'granola', quantity: 0.25, unit: 'cup' }],
+    })
+    expect(remembered.unit).toBe('cup')
+    expect(remembered.quantity).toBe(0.25)
+    expect(remembered.questions ?? '').not.toMatch(/How much/)
   })
 
   it('rescales a serving in code and flags a bad estimate without rewriting a label', () => {

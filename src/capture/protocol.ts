@@ -6,6 +6,8 @@ export const MONTHLY_CAP_USD = 10
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 export type CaptureBasis = 'estimate' | 'extracted'
+/** What a photo shows, relative to a usual piece or scoop of that food. Not a household serving. */
+export type PortionSizeClass = 'crumb' | 'bite' | 'small' | 'medium' | 'large' | 'heap'
 export type CaptureRecordType = 'food' | 'drink' | 'workout' | 'steps' | 'sleep' | 'weight' | 'measurement'
 
 export interface CaptureItem {
@@ -27,6 +29,12 @@ export interface CaptureItem {
   unit?: string
   qtyLow?: number
   qtyHigh?: number
+  /** Photo only. How many separate pieces are visible. 1 for a pile or scoop. */
+  visibleCount?: number
+  /** Photo only. Size of one piece or scoop, compared with a usual one. */
+  sizeClass?: PortionSizeClass
+  /** Photo only. About how much of the plate this food covers, from 0.05 to 0.9. */
+  plateFraction?: number
   visibility?: 'visible' | 'hidden_possible'
   questions?: string
   nutritionSource?: 'label' | 'saved' | 'restaurant' | 'brand' | 'usda' | 'estimate'
@@ -121,6 +129,9 @@ function validateItem(input: unknown): CaptureItem | string {
   if (typeof item.confidence !== 'number' || item.confidence < 0 || item.confidence > 1) return 'Item confidence is invalid.'
   if (item.visibility != null && item.visibility !== 'visible' && item.visibility !== 'hidden_possible') return 'Visibility must be visible or hidden_possible.'
   if (item.questions != null && typeof item.questions !== 'string') return 'Questions must be text.'
+  if (item.sizeClass != null && !['crumb', 'bite', 'small', 'medium', 'large', 'heap'].includes(String(item.sizeClass))) return 'Size class is not supported.'
+  if (item.plateFraction != null && (typeof item.plateFraction !== 'number' || item.plateFraction < 0 || item.plateFraction > 1)) return 'Plate fraction must be between 0 and 1.'
+  if (item.visibleCount != null && (typeof item.visibleCount !== 'number' || item.visibleCount < 0)) return 'Visible count must be a positive number.'
   for (const key of ['calories', 'protein', 'carbs', 'fat', 'quantity', 'qtyLow', 'qtyHigh', 'perCalories', 'perProtein', 'perCarbs', 'perFat', 'amountMl', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn'] as const) {
     if (item[key] != null && (typeof item[key] !== 'number' || !Number.isFinite(item[key] as number) || (item[key] as number) < 0)) {
       return `${key} must be a positive number.`

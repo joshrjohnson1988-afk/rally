@@ -1,0 +1,95 @@
+{
+  "dishId": "dish_1563567599",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 194.23,
+  "mealProtein": 3.54,
+  "mealFat": 18.53,
+  "mealCarbs": 6.48,
+  "massG": 156.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563567599. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563567599/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.7,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.7,
+      "kcal": 1.05,
+      "protein": 0.04,
+      "fat": 0.0,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "olive oil",
+      "grams": 14.99,
+      "kcal": 132.52,
+      "protein": 0.0,
+      "fat": 14.99,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "mustard",
+      "grams": 1.17,
+      "kcal": 0.72,
+      "protein": 0.04,
+      "fat": 0.04,
+      "carbs": 0.07,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "pecans",
+      "grams": 3.75,
+      "kcal": 25.86,
+      "protein": 0.34,
+      "fat": 2.7,
+      "carbs": 0.52,
+      "ingredientId": "ingr_0000000082"
+    },
+    {
+      "name": "vinegar",
+      "grams": 3.51,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "chard",
+      "grams": 18.74,
+      "kcal": 3.56,
+      "protein": 0.34,
+      "fat": 0.04,
+      "carbs": 0.69,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "arugula",
+      "grams": 104.94,
+      "kcal": 26.23,
+      "protein": 2.73,
+      "fat": 0.73,
+      "carbs": 3.88,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "blueberries",
+      "grams": 7.5,
+      "kcal": 4.29,
+      "protein": 0.05,
+      "fat": 0.02,
+      "carbs": 1.08,
+      "ingredientId": "ingr_0000000201"
+    }
+  ]
+}

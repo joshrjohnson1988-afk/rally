@@ -1,0 +1,185 @@
+{
+  "dishId": "dish_1562613403",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 398.7,
+  "mealProtein": 24.51,
+  "mealFat": 25.43,
+  "mealCarbs": 19.96,
+  "massG": 315.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1562613403. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1562613403/rgb.png",
+  "items": [
+    {
+      "name": "vinegar",
+      "grams": 0.54,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "steak",
+      "grams": 80.25,
+      "kcal": 217.49,
+      "protein": 20.06,
+      "fat": 15.25,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000010"
+    },
+    {
+      "name": "squash",
+      "grams": 76.94,
+      "kcal": 15.77,
+      "protein": 0.69,
+      "fat": 0.23,
+      "carbs": 2.62,
+      "ingredientId": "ingr_0000000021"
+    },
+    {
+      "name": "jalapenos",
+      "grams": 0.27,
+      "kcal": 0.08,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000448"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 4.1,
+      "kcal": 0.7,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.23,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "mustard greens",
+      "grams": 44.56,
+      "kcal": 12.03,
+      "protein": 1.29,
+      "fat": 0.18,
+      "carbs": 2.09,
+      "ingredientId": "ingr_0000000526"
+    },
+    {
+      "name": "cilantro",
+      "grams": 0.27,
+      "kcal": 0.06,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.01,
+      "ingredientId": "ingr_0000000523"
+    },
+    {
+      "name": "pineapple",
+      "grams": 2.68,
+      "kcal": 1.34,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.35,
+      "ingredientId": "ingr_0000000038"
+    },
+    {
+      "name": "white rice",
+      "grams": 10.7,
+      "kcal": 13.91,
+      "protein": 0.29,
+      "fat": 0.03,
+      "carbs": 3.0,
+      "ingredientId": "ingr_0000000026"
+    },
+    {
+      "name": "apple",
+      "grams": 8.91,
+      "kcal": 4.63,
+      "protein": 0.03,
+      "fat": 0.02,
+      "carbs": 1.25,
+      "ingredientId": "ingr_0000000054"
+    },
+    {
+      "name": "kale",
+      "grams": 2.68,
+      "kcal": 1.31,
+      "protein": 0.09,
+      "fat": 0.02,
+      "carbs": 0.24,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "arugula",
+      "grams": 8.91,
+      "kcal": 2.23,
+      "protein": 0.23,
+      "fat": 0.06,
+      "carbs": 0.33,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "broccoli",
+      "grams": 46.83,
+      "kcal": 16.39,
+      "protein": 1.12,
+      "fat": 0.19,
+      "carbs": 3.28,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "olive oil",
+      "grams": 9.07,
+      "kcal": 80.18,
+      "protein": 0.0,
+      "fat": 9.07,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "onions",
+      "grams": 6.42,
+      "kcal": 2.57,
+      "protein": 0.07,
+      "fat": 0.01,
+      "carbs": 0.58,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "goat cheese",
+      "grams": 1.78,
+      "kcal": 4.71,
+      "protein": 0.34,
+      "fat": 0.37,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000425"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.54,
+      "kcal": 0.8,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.18,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "salt",
+      "grams": 0.65,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "figs",
+      "grams": 8.91,
+      "kcal": 24.51,
+      "protein": 0.22,
+      "fat": 0.0,
+      "carbs": 5.79,
+      "ingredientId": "ingr_0000000070"
+    }
+  ]
+}

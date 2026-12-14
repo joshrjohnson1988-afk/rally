@@ -1,0 +1,227 @@
+{
+  "dataset": "Nutrition5k",
+  "role": "holdout",
+  "license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+  "attribution": "Google Research. Nutrition5k, CVPR 2021.",
+  "url": "https://github.com/google-research-datasets/Nutrition5k",
+  "note": "These plates are a separate slice from tests/eval. Portion priors were not chosen against them.",
+  "meals": [
+    {
+      "dishId": "dish_1563567599",
+      "bucket": "salad",
+      "primary": "arugula",
+      "mealKcal": 194.23,
+      "mealProtein": 3.54
+    },
+    {
+      "dishId": "dish_1562095283",
+      "bucket": "salad",
+      "primary": "spinach (raw)",
+      "mealKcal": 229.52,
+      "mealProtein": 5.27
+    },
+    {
+      "dishId": "dish_1568401233",
+      "bucket": "salad",
+      "primary": "tuna salad",
+      "mealKcal": 490.39,
+      "mealProtein": 38.63
+    },
+    {
+      "dishId": "dish_1563219035",
+      "bucket": "beef",
+      "primary": "pork",
+      "mealKcal": 410.21,
+      "mealProtein": 32.03
+    },
+    {
+      "dishId": "dish_1562097673",
+      "bucket": "fish",
+      "primary": "fish",
+      "mealKcal": 345.66,
+      "mealProtein": 32.7
+    },
+    {
+      "dishId": "dish_1565809080",
+      "bucket": "fish",
+      "primary": "tuna",
+      "mealKcal": 362.74,
+      "mealProtein": 63.16
+    },
+    {
+      "dishId": "dish_1564775182",
+      "bucket": "fish",
+      "primary": "salmon",
+      "mealKcal": 398.0,
+      "mealProtein": 27.54
+    },
+    {
+      "dishId": "dish_1557937157",
+      "bucket": "egg",
+      "primary": "eggs",
+      "mealKcal": 355.25,
+      "mealProtein": 24.34
+    },
+    {
+      "dishId": "dish_1566838407",
+      "bucket": "egg",
+      "primary": "scrambled eggs",
+      "mealKcal": 358.95,
+      "mealProtein": 9.73
+    },
+    {
+      "dishId": "dish_1561406817",
+      "bucket": "rice",
+      "primary": "white rice",
+      "mealKcal": 273.39,
+      "mealProtein": 6.8
+    },
+    {
+      "dishId": "dish_1560456833",
+      "bucket": "rice",
+      "primary": "wild rice",
+      "mealKcal": 351.58,
+      "mealProtein": 31.1
+    },
+    {
+      "dishId": "dish_1564590226",
+      "bucket": "potato",
+      "primary": "sweet potato",
+      "mealKcal": 220.54,
+      "mealProtein": 2.96
+    },
+    {
+      "dishId": "dish_1560526530",
+      "bucket": "potato",
+      "primary": "potatoes",
+      "mealKcal": 245.28,
+      "mealProtein": 6.89
+    },
+    {
+      "dishId": "dish_1566416388",
+      "bucket": "potato",
+      "primary": "roasted potatoes",
+      "mealKcal": 259.87,
+      "mealProtein": 5.2
+    },
+    {
+      "dishId": "dish_1565728562",
+      "bucket": "bread",
+      "primary": "cheese pizza",
+      "mealKcal": 354.98,
+      "mealProtein": 29.57
+    },
+    {
+      "dishId": "dish_1563464670",
+      "bucket": "bread",
+      "primary": "bagels",
+      "mealKcal": 384.18,
+      "mealProtein": 18.15
+    },
+    {
+      "dishId": "dish_1560367952",
+      "bucket": "bread",
+      "primary": "pizza",
+      "mealKcal": 414.73,
+      "mealProtein": 24.94
+    },
+    {
+      "dishId": "dish_1558638292",
+      "bucket": "fruit",
+      "primary": "apple",
+      "mealKcal": 190.31,
+      "mealProtein": 3.18
+    },
+    {
+      "dishId": "dish_1558637932",
+      "bucket": "fruit",
+      "primary": "grapes",
+      "mealKcal": 248.29,
+      "mealProtein": 4.28
+    },
+    {
+      "dishId": "dish_1563205982",
+      "bucket": "fruit",
+      "primary": "berries",
+      "mealKcal": 316.24,
+      "mealProtein": 16.15
+    },
+    {
+      "dishId": "dish_1564690167",
+      "bucket": "beans",
+      "primary": "lentils",
+      "mealKcal": 251.78,
+      "mealProtein": 15.27
+    },
+    {
+      "dishId": "dish_1565981898",
+      "bucket": "beans",
+      "primary": "tofu",
+      "mealKcal": 260.98,
+      "mealProtein": 17.3
+    },
+    {
+      "dishId": "dish_1562611853",
+      "bucket": "beans",
+      "primary": "chickpeas",
+      "mealKcal": 267.21,
+      "mealProtein": 9.07
+    },
+    {
+      "dishId": "dish_1562008780",
+      "bucket": "vegetable",
+      "primary": "cauliflower",
+      "mealKcal": 180.85,
+      "mealProtein": 4.77
+    },
+    {
+      "dishId": "dish_1561739649",
+      "bucket": "vegetable",
+      "primary": "broccoli",
+      "mealKcal": 208.23,
+      "mealProtein": 8.46
+    },
+    {
+      "dishId": "dish_1564686740",
+      "primary": "cheese pizza",
+      "mealKcal": 399.8,
+      "mealProtein": 13.2
+    },
+    {
+      "dishId": "dish_1564170967",
+      "primary": "salmon",
+      "mealKcal": 400.2,
+      "mealProtein": 32.55
+    },
+    {
+      "dishId": "dish_1560368815",
+      "primary": "tofu",
+      "mealKcal": 400.34,
+      "mealProtein": 11.47
+    },
+    {
+      "dishId": "dish_1566332154",
+      "primary": "chicken",
+      "mealKcal": 401.05,
+      "mealProtein": 50.26
+    },
+    {
+      "dishId": "dish_1562613403",
+      "primary": "steak",
+      "mealKcal": 398.7,
+      "mealProtein": 24.51
+    },
+    {
+      "dishId": "dish_1563567319",
+      "primary": "fish",
+      "mealKcal": 398.63,
+      "mealProtein": 52.5
+    },
+    {
+      "dishId": "dish_1560360112",
+      "primary": "scrambled eggs",
+      "mealKcal": 401.49,
+      "mealProtein": 23.03
+    }
+  ]
+}

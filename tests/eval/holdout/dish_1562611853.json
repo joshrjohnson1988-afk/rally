@@ -1,0 +1,95 @@
+{
+  "dishId": "dish_1562611853",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 267.21,
+  "mealProtein": 9.07,
+  "mealFat": 15.79,
+  "mealCarbs": 25.9,
+  "massG": 243.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1562611853. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1562611853/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.34,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "broccoli",
+      "grams": 130.73,
+      "kcal": 45.76,
+      "protein": 3.14,
+      "fat": 0.52,
+      "carbs": 9.15,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "chickpeas",
+      "grams": 54.6,
+      "kcal": 89.55,
+      "protein": 4.91,
+      "fat": 1.42,
+      "carbs": 14.74,
+      "ingredientId": "ingr_0000000187"
+    },
+    {
+      "name": "parsley",
+      "grams": 5.46,
+      "kcal": 2.03,
+      "protein": 0.16,
+      "fat": 0.04,
+      "carbs": 0.35,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "mustard greens",
+      "grams": 13.65,
+      "kcal": 3.69,
+      "protein": 0.4,
+      "fat": 0.05,
+      "carbs": 0.64,
+      "ingredientId": "ingr_0000000526"
+    },
+    {
+      "name": "olive oil",
+      "grams": 13.64,
+      "kcal": 120.6,
+      "protein": 0.0,
+      "fat": 13.64,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "arugula",
+      "grams": 13.65,
+      "kcal": 3.41,
+      "protein": 0.35,
+      "fat": 0.1,
+      "carbs": 0.51,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "vinegar",
+      "grams": 5.46,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "pepper",
+      "grams": 5.46,
+      "kcal": 2.18,
+      "protein": 0.11,
+      "fat": 0.01,
+      "carbs": 0.51,
+      "ingredientId": "ingr_0000000312"
+    }
+  ]
+}

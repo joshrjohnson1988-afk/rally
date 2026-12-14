@@ -1,0 +1,50 @@
+{
+  "dishId": "dish_1558637932",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 248.29,
+  "mealProtein": 4.28,
+  "mealFat": 2.31,
+  "mealCarbs": 60.89,
+  "massG": 393.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1558637932. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1558637932/rgb.png",
+  "items": [
+    {
+      "name": "corn on the cob",
+      "grams": 67.0,
+      "kcal": 71.09,
+      "protein": 2.08,
+      "fat": 1.61,
+      "carbs": 14.74,
+      "ingredientId": "ingr_0000000205"
+    },
+    {
+      "name": "apple",
+      "grams": 154.0,
+      "kcal": 80.08,
+      "protein": 0.46,
+      "fat": 0.31,
+      "carbs": 21.56,
+      "ingredientId": "ingr_0000000054"
+    },
+    {
+      "name": "cauliflower",
+      "grams": 49.0,
+      "kcal": 12.25,
+      "protein": 0.88,
+      "fat": 0.15,
+      "carbs": 2.45,
+      "ingredientId": "ingr_0000000007"
+    },
+    {
+      "name": "grapes",
+      "grams": 123.0,
+      "kcal": 84.87,
+      "protein": 0.86,
+      "fat": 0.25,
+      "carbs": 22.14,
+      "ingredientId": "ingr_0000000440"
+    }
+  ]
+}

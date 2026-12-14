@@ -580,7 +580,7 @@ export function CaptureScreen() {
                 {sourceHonesty(item.nutritionSource, Boolean(item.brand && /mcdonald|chipotle|whataburger|wendy|burger king|taco bell|starbucks/i.test(item.brand))) ? <p className="muted">{sourceHonesty(item.nutritionSource, Boolean(item.brand && /mcdonald|chipotle|whataburger|wendy|burger king|taco bell|starbucks/i.test(item.brand)))}</p> : null}
                 {itemFlags(item).map((flag) => <p key={flag} className="error" data-testid="item-flag">{flag}</p>)}
                 <div className="portion-chips">
-                  {portionChoices(item.name, item.unit || 'each').map((choice) => (
+                  {portionChoices(item.name, item.unit || 'each', { quantity: item.quantity, qtyLow: item.qtyLow, qtyHigh: item.qtyHigh }).map((choice) => (
                     <button key={choice.label} type="button" className={item.quantity === choice.quantity ? 'is-on' : ''} onClick={() => updateItem(index, applyPortion(item, choice.quantity))}>{choice.label}</button>
                   ))}
                 </div>

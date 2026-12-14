@@ -1,0 +1,59 @@
+{
+  "dishId": "dish_1565809080",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 362.74,
+  "mealProtein": 63.16,
+  "mealFat": 1.73,
+  "mealCarbs": 21.95,
+  "massG": 485.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1565809080. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1565809080/rgb.png",
+  "items": [
+    {
+      "name": "onions",
+      "grams": 56.0,
+      "kcal": 22.4,
+      "protein": 0.62,
+      "fat": 0.06,
+      "carbs": 5.04,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 74.0,
+      "kcal": 13.32,
+      "protein": 0.67,
+      "fat": 0.15,
+      "carbs": 2.89,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "tuna",
+      "grams": 205.0,
+      "kcal": 266.5,
+      "protein": 59.45,
+      "fat": 1.23,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000402"
+    },
+    {
+      "name": "carrot",
+      "grams": 52.0,
+      "kcal": 21.32,
+      "protein": 0.47,
+      "fat": 0.1,
+      "carbs": 5.2,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "bell peppers",
+      "grams": 98.0,
+      "kcal": 39.2,
+      "protein": 1.96,
+      "fat": 0.2,
+      "carbs": 8.82,
+      "ingredientId": "ingr_0000000033"
+    }
+  ]
+}

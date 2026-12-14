@@ -96,7 +96,8 @@ Shape: {"format":"rally-capture","kind":"...","confidence":0-1,"question":"optio
 kind is one of: food, drink, label, workout, steps, sleep, body, multiple, unknown.
 Each item needs recordType (food, drink, workout, steps, sleep, weight, measurement), name, basis, confidence.
 basis is "estimate" for a photo of food or a guessed portion. basis is "extracted" when the number is printed on a label or screenshot.
-For every food item, quantity, unit, qtyLow, and qtyHigh are required. quantity is your best portion estimate in that unit. qtyLow and qtyHigh are the range. unit is cup, tbsp, oz, each, slice, or scoop. Do not calculate calories, protein, carbs, or fat for a photo. Include brand when you can see it, form ("base" or "topping"), visibility "visible" or "hidden_possible", and questions as one short string separated by semicolons. A bowl base such as yogurt, oats, or rice is about 1 cup, not a spoonful. Granola on top is about 1/4 cup. Nut butter is about 1 tbsp. Berries are about 1/2 to 1 cup. For a record that is not food, set quantity to 1, unit to each, and qtyLow and qtyHigh to 1.
+Do not calculate calories, protein, carbs, or fat for a photo. Include brand when you can see it, form ("base" or "topping"), visibility "visible" or "hidden_possible", and questions as one short string separated by semicolons.
+For a photo of food, do not choose a household serving and do not fill quantity or unit. Describe the portion you can see: visibleCount (how many separate pieces; 1 for a pile or scoop), sizeClass (crumb, bite, small, medium, large, or heap, compared with a usual piece or scoop of that food), and plateFraction (about how much of the plate that food covers, from 0.05 to 0.9). If the piece count is uncertain, set qtyLow and qtyHigh to that count range. A typed amount such as "two eggs" or "1 cup" goes in quantity and unit. For a record that is not food, set quantity to 1, unit to each, and qtyLow and qtyHigh to 1.
 A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout).
 A nutrition label's printed calories, protein, carbs, and fat are extracted. Copy those numbers. Do not adjust them.
 If several records are visible, kind is "multiple" and items lists each one.
@@ -104,11 +105,11 @@ A daily step total sets stepsAreDailyTotal true. A single walk or run with a dur
 "16-ounce Coke Zero" is recordType drink, drinkKind "soda-zero". Regular Coke is drinkKind "soda".
 Weight in pounds uses weightLb. Keep the unit you can see.
 If you cannot tell what it is, kind is "unknown", items is [], and question asks the person. Do not invent a record.
-Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), brand, form, unit, qtyLow, qtyHigh, visibility, questions, drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, distanceMi, activeCalories, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, muscleLb, waterPct, boneLb, visceralFat, bmi, waistIn, bedtime, notes.
+Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), brand, form, unit, qtyLow, qtyHigh, visibleCount, sizeClass, plateFraction, visibility, questions, drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, distanceMi, activeCalories, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, muscleLb, waterPct, boneLb, visceralFat, bmi, waistIn, bedtime, notes.
 Workout length is minutes, never duration. Distance in miles is distanceMi. Active calories for a workout are activeCalories, not the food calories field. A step count goes in steps, never count. Body fat percent is bodyFatPct. Muscle mass in pounds is muscleLb. Body water percent is waterPct. Omit any measurement you cannot see. Do not write 0 for a missing measurement.
 Do not include image bytes.`
 
-const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'brand', 'form', 'unit', 'qtyLow', 'qtyHigh', 'visibility', 'questions', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn', 'bedtime', 'notes']
+const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'brand', 'form', 'unit', 'qtyLow', 'qtyHigh', 'visibleCount', 'sizeClass', 'plateFraction', 'visibility', 'questions', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn', 'bedtime', 'notes']
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -123,7 +124,7 @@ const RESPONSE_SCHEMA = {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
-        required: ['recordType', 'name', 'basis', 'confidence', 'quantity', 'unit', 'qtyLow', 'qtyHigh'],
+        required: ['recordType', 'name', 'basis', 'confidence'],
         propertyOrdering: ITEM_FIELDS,
         properties: {
           recordType: { type: 'STRING', enum: ['food', 'drink', 'workout', 'steps', 'sleep', 'weight', 'measurement'] },
@@ -143,8 +144,11 @@ const RESPONSE_SCHEMA = {
           brand: { type: 'STRING' },
           form: { type: 'STRING' },
           unit: { type: 'STRING', description: 'cup, tbsp, oz, each, slice, or scoop.' },
-          qtyLow: { type: 'NUMBER' },
-          qtyHigh: { type: 'NUMBER' },
+          qtyLow: { type: 'NUMBER', description: 'Low end of a piece-count range, when the count is uncertain. Not a cup amount.' },
+          qtyHigh: { type: 'NUMBER', description: 'High end of a piece-count range, when the count is uncertain.' },
+          visibleCount: { type: 'NUMBER', description: 'How many separate pieces are visible. 1 for a pile or scoop.' },
+          sizeClass: { type: 'STRING', enum: ['crumb', 'bite', 'small', 'medium', 'large', 'heap'], description: 'Size of one piece or scoop compared with a usual one of that food.' },
+          plateFraction: { type: 'NUMBER', description: 'About how much of the plate this food covers, from 0.05 to 0.9.' },
           visibility: { type: 'STRING', enum: ['visible', 'hidden_possible'] },
           questions: { type: 'STRING', description: 'Short clarification questions separated by semicolons. Omit when nothing material is uncertain.' },
           drinkKind: { type: 'STRING', enum: ['soda', 'soda-zero', 'water', 'other'] },

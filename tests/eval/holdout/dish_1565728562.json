@@ -1,0 +1,185 @@
+{
+  "dishId": "dish_1565728562",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 354.98,
+  "mealProtein": 29.57,
+  "mealFat": 14.15,
+  "mealCarbs": 25.37,
+  "massG": 262.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1565728562. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1565728562/rgb.png",
+  "items": [
+    {
+      "name": "vinegar",
+      "grams": 0.04,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "beef",
+      "grams": 25.2,
+      "kcal": 63.0,
+      "protein": 6.55,
+      "fat": 3.78,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000025"
+    },
+    {
+      "name": "chicken",
+      "grams": 51.32,
+      "kcal": 84.68,
+      "protein": 15.91,
+      "fat": 1.85,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    },
+    {
+      "name": "millet",
+      "grams": 3.36,
+      "kcal": 4.0,
+      "protein": 0.12,
+      "fat": 0.03,
+      "carbs": 0.8,
+      "ingredientId": "ingr_0000000513"
+    },
+    {
+      "name": "spinach (cooked)",
+      "grams": 0.84,
+      "kcal": 0.19,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000511"
+    },
+    {
+      "name": "shallots",
+      "grams": 1.7,
+      "kcal": 0.34,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000133"
+    },
+    {
+      "name": "salt",
+      "grams": 0.46,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "bok choy",
+      "grams": 0.84,
+      "kcal": 0.11,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000525"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 0.26,
+      "kcal": 0.04,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.01,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "thyme",
+      "grams": 0.13,
+      "kcal": 0.13,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000518"
+    },
+    {
+      "name": "olive oil",
+      "grams": 2.17,
+      "kcal": 19.19,
+      "protein": 0.0,
+      "fat": 2.17,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "wheat berry",
+      "grams": 5.13,
+      "kcal": 4.67,
+      "protein": 0.22,
+      "fat": 0.03,
+      "carbs": 0.98,
+      "ingredientId": "ingr_0000000514"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 1.28,
+      "kcal": 0.3,
+      "protein": 0.04,
+      "fat": 0.01,
+      "carbs": 0.05,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.26,
+      "kcal": 0.38,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 23.0,
+      "kcal": 32.43,
+      "protein": 0.48,
+      "fat": 1.56,
+      "carbs": 4.14,
+      "ingredientId": "ingr_0000000433"
+    },
+    {
+      "name": "cheese pizza",
+      "grams": 47.0,
+      "kcal": 124.97,
+      "protein": 5.26,
+      "fat": 4.42,
+      "carbs": 15.74,
+      "ingredientId": "ingr_0000000011"
+    },
+    {
+      "name": "onions",
+      "grams": 0.84,
+      "kcal": 0.34,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "parsley",
+      "grams": 0.51,
+      "kcal": 0.19,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "squash",
+      "grams": 97.66,
+      "kcal": 20.02,
+      "protein": 0.88,
+      "fat": 0.29,
+      "carbs": 3.32,
+      "ingredientId": "ingr_0000000021"
+    }
+  ]
+}

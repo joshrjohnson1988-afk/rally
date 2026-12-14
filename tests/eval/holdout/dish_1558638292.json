@@ -1,0 +1,50 @@
+{
+  "dishId": "dish_1558638292",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 190.31,
+  "mealProtein": 3.18,
+  "mealFat": 0.76,
+  "mealCarbs": 46.08,
+  "massG": 356.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1558638292. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1558638292/rgb.png",
+  "items": [
+    {
+      "name": "cantaloupe",
+      "grams": 97.0,
+      "kcal": 32.98,
+      "protein": 0.78,
+      "fat": 0.19,
+      "carbs": 7.76,
+      "ingredientId": "ingr_0000000037"
+    },
+    {
+      "name": "apple",
+      "grams": 117.0,
+      "kcal": 60.84,
+      "protein": 0.35,
+      "fat": 0.23,
+      "carbs": 16.38,
+      "ingredientId": "ingr_0000000054"
+    },
+    {
+      "name": "white rice",
+      "grams": 43.0,
+      "kcal": 55.9,
+      "protein": 1.16,
+      "fat": 0.13,
+      "carbs": 12.04,
+      "ingredientId": "ingr_0000000026"
+    },
+    {
+      "name": "carrot",
+      "grams": 99.0,
+      "kcal": 40.59,
+      "protein": 0.89,
+      "fat": 0.2,
+      "carbs": 9.9,
+      "ingredientId": "ingr_0000000045"
+    }
+  ]
+}
