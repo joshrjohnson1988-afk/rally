@@ -1,4 +1,4 @@
-import { dedupeFoods, groupFoods, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaFood, parseUsdaSearch } from '../../src/food/model.ts'
+import { fatSecretErrorCode, groupFoods, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaFood, parseUsdaSearch } from '../../src/food/model.ts'
 import type { FoodHit, FoodSearchPayload, FoodSource } from '../../src/food/model.ts'
 
 export interface FoodEnv {
@@ -73,8 +73,38 @@ async function signedFatSecret(env: FoodEnv, fields: Record<string, string>, fet
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body,
   })
-  if (!response.ok) throw new Error('fatsecret')
-  return response.json()
+  if (!response.ok) throw fatSecretFailure(0)
+  const payload = await response.json()
+  const code = fatSecretErrorCode(payload)
+  if (code != null) throw fatSecretFailure(code)
+  return payload
+}
+
+function fatSecretFailure(code: number): Error {
+  const error = new Error('fatsecret')
+  error.name = 'FatSecretError'
+  ;(error as Error & { code: number }).code = code
+  return error
+}
+
+function fatSecretCode(error: unknown): number | undefined {
+  return error instanceof Error && error.name === 'FatSecretError' ? (error as Error & { code?: number }).code : undefined
+}
+
+async function fatSecretWithFallback(
+  env: FoodEnv,
+  newer: Record<string, string>,
+  basic: Record<string, string>,
+  fetchImpl: typeof fetch,
+): Promise<unknown> {
+  try {
+    return await signedFatSecret(env, newer, fetchImpl)
+  } catch (error) {
+    const code = fatSecretCode(error)
+    if (code == null) throw error
+    console.error('fatsecret_fallback', newer.method, code)
+    return signedFatSecret(env, basic, fetchImpl)
+  }
 }
 
 async function usdaSearch(key: string, query: string, fetchImpl: typeof fetch): Promise<FoodHit[]> {
@@ -111,11 +141,25 @@ export async function searchFoods(env: FoodEnv, query: string, session: string, 
   if (!env.FATSECRET_CONSUMER_KEY || !env.FATSECRET_CONSUMER_SECRET) unavailable.push('fatsecret')
   else {
     try {
-      const payload = await signedFatSecret(env, { method: 'foods.search.v3', search_expression: query, max_results: '12', format: 'json' }, fetchImpl)
+      const payload = await fatSecretWithFallback(env, {
+        method: 'foods.search.v3',
+        search_expression: query,
+        max_results: '12',
+        format: 'json',
+      }, {
+        method: 'foods.search',
+        search_expression: query,
+        page_number: '0',
+        max_results: '12',
+        format: 'json',
+      }, fetchImpl)
       hits.push(...parseFatSecretSearch(payload))
-    } catch { unavailable.push('fatsecret') }
+    } catch (error) {
+      console.error('fatsecret_unavailable', fatSecretCode(error) ?? 'error')
+      unavailable.push('fatsecret')
+    }
   }
-  return { groups: groupFoods(dedupeFoods(hits)), unavailable }
+  return { groups: groupFoods(hits, query), unavailable }
 }
 
 export async function foodItem(env: FoodEnv, source: string, id: string, session: string, fetchImpl: typeof fetch = fetch): Promise<{ item: FoodHit | null; unavailable: FoodSource[] }> {
@@ -132,7 +176,15 @@ export async function foodItem(env: FoodEnv, source: string, id: string, session
   if (source === 'fatsecret') {
     if (!env.FATSECRET_CONSUMER_KEY || !env.FATSECRET_CONSUMER_SECRET) return { item: null, unavailable: ['fatsecret'] }
     try {
-      const payload = await signedFatSecret(env, { method: 'food.get.v4', food_id: id, format: 'json' }, fetchImpl)
+      const payload = await fatSecretWithFallback(env, {
+        method: 'food.get.v4',
+        food_id: id,
+        format: 'json',
+      }, {
+        method: 'food.get.v2',
+        food_id: id,
+        format: 'json',
+      }, fetchImpl)
       return { item: parseFatSecretFood(payload), unavailable: [] }
     } catch { return { item: null, unavailable: ['fatsecret'] } }
   }

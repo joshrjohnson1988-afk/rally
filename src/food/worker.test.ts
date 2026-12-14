@@ -112,4 +112,42 @@ describe('food search worker', () => {
     expect(takeFoodQuota('session-b', 'search', 1_000)).toBe(true)
     resetFoodQuota()
   })
+
+  it('falls back to foods.search when v3 returns a 200 permission error', async () => {
+    resetFoodQuota()
+    const token = await signToken(env.TOKEN_SECRET, Date.now() + 60_000, 0)
+    const original = globalThis.fetch
+    const methods: string[] = []
+    globalThis.fetch = async (input, init) => {
+      const url = String(input)
+      if (url.includes('nal.usda.gov')) return new Response(JSON.stringify({ foods: [] }))
+      const sent = new URLSearchParams(String(init?.body ?? ''))
+      methods.push(sent.get('method') ?? '')
+      if (sent.get('method') === 'foods.search.v3') {
+        return new Response(JSON.stringify({ error: { code: 12, message: 'Insufficient permission to access this method' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        foods: {
+          page_number: '0',
+          max_results: '12',
+          food: [{ food_id: '99', food_name: 'Honey Butter Chicken Biscuit', food_type: 'Brand', brand_name: 'Whataburger', food_description: 'Per 1 biscuit - Calories: 500kcal | Fat: 28.00g | Carbs: 48.00g | Protein: 16.00g' }],
+        },
+      }))
+    }
+    try {
+      const response = await worker.fetch(new Request('https://capture.test/v1/food/search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query: 'whataburger' }),
+      }), env)
+      const body = await response.json() as { groups: { name: string; items: { name: string; servings: { label: string }[] }[] }[]; unavailable: string[] }
+      expect(methods).toEqual(['foods.search.v3', 'foods.search'])
+      expect(body.unavailable).toEqual([])
+      expect(body.groups[0]?.name).toBe('Whataburger')
+      expect(body.groups[0]?.items[0]?.servings[0]?.label).toBe('1 biscuit')
+    } finally {
+      globalThis.fetch = original
+      resetFoodQuota()
+    }
+  })
 })

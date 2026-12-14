@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeFoods, groupFoods, parseFatSecretDescription, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, totalsForQuantity } from './model.ts'
+import { dedupeFoods, fatSecretErrorCode, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
 import type { FoodHit } from './model.ts'
 
 const egg = (source: FoodHit['source'], servings: number): FoodHit => ({
@@ -16,6 +16,9 @@ describe('food catalog math', () => {
     expect(totalsForQuantity(serving, 2).calories).toBe(440)
     expect(totalsForQuantity(serving, 2).calories).not.toBe(880)
     expect(totalsForQuantity(serving, 1).protein).toBe(12)
+    expect(rescaleLoggedQuantity({ calories: 220, protein: 12, carbs: 20, fat: 9, quantity: 1 }, 2)).toMatchObject({ calories: 440, protein: 24, carbs: 40, fat: 18, quantity: 2 })
+    expect(rescaleLoggedQuantity({ calories: 440, protein: 24, quantity: 2 }, 1).calories).toBe(220)
+    expect(rescaleLoggedQuantity({ calories: 440, quantity: 2 }, 3).calories).not.toBe(440 * 3)
   })
 
   it('dedupes the same food and groups brands', () => {
@@ -28,6 +31,19 @@ describe('food catalog math', () => {
     expect(groups[0]?.items).toHaveLength(1)
     expect(groups[0]?.items[0]?.source).toBe('fatsecret')
     expect(groups[1]?.name).toBe("McDonald's")
+    const ranked = groupFoods([
+      egg('usda', 1),
+      { source: 'fatsecret', externalId: 'm', name: 'Big Mac', brand: "McDonald's", servings: [{ id: 's', label: '1 sandwich', calories: 590 }] },
+    ], "mcdonald's")
+    expect(ranked.map((group) => group.name)).toEqual(["McDonald's", 'Foods'])
+    expect(groupFoods([
+      egg('usda', 1),
+      { source: 'fatsecret', externalId: 'w', name: 'Honey Butter Chicken Biscuit', brand: 'Whataburger', servings: [{ id: 's', label: '1 biscuit', calories: 500 }] },
+    ], 'whataburger honey')[0]?.name).toBe('Whataburger')
+    expect(preferRealServings([
+      { id: 'g', label: '100 g', calories: 200 },
+      { id: 's', label: '1 sandwich', calories: 590 },
+    ])[0]?.label).toBe('1 sandwich')
     expect(dedupeFoods([egg('usda', 2), egg('fatsecret', 2)])).toHaveLength(1)
   })
 
@@ -52,5 +68,35 @@ describe('food catalog math', () => {
     }, '12345678')
     expect(marked?.glutenFree).toBe(true)
     expect(marked?.servings[0]?.calories).toBe(150)
+  })
+
+  it('reads a Basic-tier foods.search body and a 200 permission error', () => {
+    expect(fatSecretErrorCode({ error: { code: 12, message: 'Insufficient permission to access this method' } })).toBe(12)
+    expect(fatSecretErrorCode({ foods: { food: [] } })).toBeNull()
+    const hits = parseFatSecretSearch({
+      foods: {
+        max_results: '20',
+        page_number: '0',
+        total_results: '1',
+        food: [{
+          food_id: '4384',
+          food_name: 'Big Mac',
+          food_type: 'Brand',
+          brand_name: "McDonald's",
+          food_description: 'Per 1 sandwich - Calories: 590kcal | Fat: 34.00g | Carbs: 46.00g | Protein: 25.00g',
+        }],
+      },
+    })
+    expect(hits[0]).toMatchObject({ source: 'fatsecret', externalId: '4384', brand: "McDonald's", servings: [{ label: '1 sandwich', calories: 590 }] })
+    const detail = parseFatSecretFood({
+      food: {
+        food_id: '4384',
+        food_name: 'Big Mac',
+        food_type: 'Brand',
+        brand_name: "McDonald's",
+        servings: { serving: [{ serving_id: '1', serving_description: '1 sandwich', calories: '590', protein: '25', carbohydrate: '46', fat: '34' }] },
+      },
+    })
+    expect(detail?.servings[0]).toMatchObject({ id: '1', label: '1 sandwich', calories: 590, protein: 25 })
   })
 })

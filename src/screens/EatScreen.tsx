@@ -7,6 +7,7 @@ import { defaultMealForHour } from '../domain/dates.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
 import type { FoodEntry, MealType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
+import { rescaleLoggedQuantity } from '../food/model.ts'
 import { FoodSearch } from './FoodSearch.tsx'
 
 export function EatScreen() {
@@ -17,6 +18,7 @@ export function EatScreen() {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
   const [undoFood, setUndoFood] = useState<FoodEntry | null>(null)
+  const [basis, setBasis] = useState<{ calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number } | null>(null)
   const foods = (data?.foods ?? []).filter((food) => food.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const drinks = (data?.drinks ?? []).filter((drink) => drink.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const favorites = [...(data?.favorites ?? [])].sort((a, b) => b.useCount - a.useCount || b.lastUsedAt.localeCompare(a.lastUsedAt))
@@ -25,11 +27,13 @@ export function EatScreen() {
   const water = drinks.filter((drink) => drink.kind === 'water').reduce((sum, drink) => sum + drink.amountMl, 0)
 
   function openNew() {
+    setBasis(null)
     setDraft({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
     setOpen(true)
   }
 
   function openEdit(food: FoodEntry) {
+    setBasis({ calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat, quantity: food.quantity ?? 1 })
     setDraft({
       id: food.id,
       name: food.name,
@@ -43,6 +47,31 @@ export function EatScreen() {
     })
     setMeal(food.meal)
     setOpen(true)
+  }
+
+  function changeQuantity(value: string) {
+    if (!basis) {
+      setDraft({ ...draft, quantity: value })
+      return
+    }
+    const scaled = rescaleLoggedQuantity(basis, Number(value) || 1)
+    setDraft({
+      ...draft,
+      quantity: value,
+      calories: String(scaled.calories),
+      protein: scaled.protein != null ? String(scaled.protein) : '',
+      carbs: scaled.carbs != null ? String(scaled.carbs) : '',
+      fat: scaled.fat != null ? String(scaled.fat) : '',
+    })
+  }
+
+  function changeAmount(field: 'calories' | 'protein' | 'carbs' | 'fat', value: string) {
+    setDraft({ ...draft, [field]: value })
+    if (!basis) return
+    const quantity = Number(draft.quantity) || 1
+    const numeric = value === '' ? undefined : Number(value)
+    if (field === 'calories') setBasis({ ...basis, calories: Number(value) || 0, quantity })
+    else setBasis({ ...basis, [field]: Number.isFinite(numeric) ? numeric : undefined, quantity })
   }
 
   async function saveFood() {
@@ -97,12 +126,12 @@ export function EatScreen() {
       <Sheet open={open} title={draft.id ? 'Edit food' : `Add ${MEAL_LABEL[meal].toLowerCase()}`} onClose={() => setOpen(false)}>
         <Field label="Name"><input data-testid="food-name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
         <Field label="Serving"><input data-testid="food-serving" value={draft.serving} onChange={(event) => setDraft({ ...draft, serving: event.target.value })} /></Field>
-        <Field label="Quantity"><input inputMode="decimal" data-testid="food-edit-quantity" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} /></Field>
-        <Field label="Calories"><input inputMode="numeric" data-testid="food-calories" value={draft.calories} onChange={(event) => setDraft({ ...draft, calories: event.target.value })} /></Field>
+        <Field label="Quantity"><input inputMode="decimal" data-testid="food-edit-quantity" value={draft.quantity} onChange={(event) => changeQuantity(event.target.value)} /></Field>
+        <Field label="Calories"><input inputMode="numeric" data-testid="food-calories" value={draft.calories} onChange={(event) => changeAmount('calories', event.target.value)} /></Field>
         <div className="split">
-          <Field label="Protein"><input inputMode="decimal" data-testid="food-protein" value={draft.protein} onChange={(event) => setDraft({ ...draft, protein: event.target.value })} /></Field>
-          <Field label="Carbs"><input inputMode="decimal" data-testid="food-carbs" value={draft.carbs} onChange={(event) => setDraft({ ...draft, carbs: event.target.value })} /></Field>
-          <Field label="Fat"><input inputMode="decimal" data-testid="food-fat" value={draft.fat} onChange={(event) => setDraft({ ...draft, fat: event.target.value })} /></Field>
+          <Field label="Protein"><input inputMode="decimal" data-testid="food-protein" value={draft.protein} onChange={(event) => changeAmount('protein', event.target.value)} /></Field>
+          <Field label="Carbs"><input inputMode="decimal" data-testid="food-carbs" value={draft.carbs} onChange={(event) => changeAmount('carbs', event.target.value)} /></Field>
+          <Field label="Fat"><input inputMode="decimal" data-testid="food-fat" value={draft.fat} onChange={(event) => changeAmount('fat', event.target.value)} /></Field>
         </div>
         {!draft.id ? (
           <label className="check">

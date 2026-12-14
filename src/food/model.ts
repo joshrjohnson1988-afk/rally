@@ -60,30 +60,82 @@ function dedupeKey(hit: FoodHit): string {
   return `${norm(hit.brand)}|${norm(hit.name)}`
 }
 
-/** Keep one row per brand and name. Prefer the hit that lists more real servings. */
+function hundredGrams(label: string): boolean {
+  return /^100\s*g(rams)?$/i.test(label.trim())
+}
+
+/** A named serving (1 sandwich, 1 bowl) stays ahead of a 100 g line. */
+export function preferRealServings(servings: FoodServing[]): FoodServing[] {
+  return [...servings].sort((a, b) => Number(hundredGrams(a.label)) - Number(hundredGrams(b.label)))
+}
+
+function servingScore(hit: FoodHit): number {
+  const real = hit.servings.some((serving) => !hundredGrams(serving.label))
+  return (real ? 100 : 0) + hit.servings.length
+}
+
+/** Keep one row per brand and name. Prefer a real serving over 100 g. */
 export function dedupeFoods(hits: FoodHit[]): FoodHit[] {
   const byKey = new Map<string, FoodHit>()
   for (const hit of hits) {
     const key = dedupeKey(hit)
     const current = byKey.get(key)
-    if (!current || hit.servings.length > current.servings.length) byKey.set(key, hit)
+    if (!current || servingScore(hit) > servingScore(current)) byKey.set(key, { ...hit, servings: preferRealServings(hit.servings) })
   }
   return [...byKey.values()]
 }
 
-export function groupFoods(hits: FoodHit[]): FoodGroup[] {
+function brandQueryMatch(brand: string, query: string): boolean {
+  const name = norm(brand).replace(/['’]/g, '')
+  const needle = norm(query).replace(/['’]/g, '')
+  if (!name || !needle || name === 'foods') return false
+  if (needle.includes(name) || name.includes(needle)) return true
+  return needle.split(' ').some((word) => word.length >= 4 && name.includes(word))
+}
+
+export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
   const groups = new Map<string, FoodGroup>()
   for (const hit of dedupeFoods(hits)) {
-    const name = hit.brand.trim() || 'Foods'
-    const kind = hit.brand.trim() ? 'brand' : 'generic'
+    const ordered = { ...hit, servings: preferRealServings(hit.servings) }
+    const name = ordered.brand.trim() || 'Foods'
+    const kind = ordered.brand.trim() ? 'brand' : 'generic'
     const group = groups.get(`${kind}|${norm(name)}`) ?? { name, kind, items: [] }
-    group.items.push(hit)
+    group.items.push(ordered)
     groups.set(`${kind}|${norm(name)}`, group)
   }
   return [...groups.values()].sort((a, b) => {
+    const aMatch = brandQueryMatch(a.name, query)
+    const bMatch = brandQueryMatch(b.name, query)
+    if (aMatch !== bMatch) return aMatch ? -1 : 1
     if (a.kind !== b.kind) return a.kind === 'generic' ? -1 : 1
     return a.name.localeCompare(b.name)
   })
+}
+
+/** The logged numbers are the total for quantity. A new quantity scales that per-serving base once. */
+export function rescaleLoggedQuantity(
+  food: { calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number },
+  nextQuantity: number,
+): { calories: number; protein?: number; carbs?: number; fat?: number; quantity: number } {
+  const current = food.quantity && food.quantity > 0 ? food.quantity : 1
+  const per = (value?: number) => value == null ? undefined : value / current
+  const scaled = totalsForQuantity({
+    id: 'logged',
+    label: '',
+    calories: food.calories / current,
+    protein: per(food.protein),
+    carbs: per(food.carbs),
+    fat: per(food.fat),
+  }, nextQuantity)
+  return { ...scaled, quantity: nextQuantity > 0 ? nextQuantity : 1 }
+}
+
+/** FatSecret answers HTTP 200 with `{ error: { code } }` when a method needs Premier. */
+export function fatSecretErrorCode(payload: unknown): number | null {
+  const error = (payload as { error?: { code?: unknown } } | null)?.error
+  if (!error) return null
+  const code = typeof error.code === 'number' ? error.code : typeof error.code === 'string' ? Number(error.code) : NaN
+  return Number.isFinite(code) ? code : 0
 }
 
 function num(value: unknown): number | undefined {
