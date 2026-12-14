@@ -7,7 +7,7 @@ describe('household budget durable object', () => {
     const root = new URL('../..', import.meta.url).pathname
     execSync('npx esbuild worker/src/budget-entry.ts --bundle --format=esm --outfile=/tmp/budget-worker.js', { cwd: root, stdio: 'ignore' })
     const contents = readFileSync('/tmp/budget-worker.js', 'utf8')
-    const loaded = await import('../../worker/node_modules/miniflare/dist/src/index.js') as unknown as {
+    const loaded = await import('miniflare') as unknown as {
       Miniflare: new (options: Record<string, unknown>) => {
         dispatchFetch(url: string, init?: RequestInit): Promise<Response>
         dispose(): Promise<void>
