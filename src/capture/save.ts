@@ -1,4 +1,5 @@
 import { daysBetween } from '../domain/dates.ts'
+import { editorServingCount } from '../food/model.ts'
 import type { Units } from '../domain/types.ts'
 import { displayWeightToKg } from '../domain/units.ts'
 import type { CaptureItem } from './protocol.ts'
@@ -72,14 +73,21 @@ function shownAmount(quantity: number): string {
 
 export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number; portionFor?: number; unit?: string }): string {
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const shownPortion = item.portion?.trim()
+  if (item.unit && shownPortion) {
+    const count = editorServingCount(quantity, shownPortion)
+    if (Math.abs(count - quantity) < 0.02 && count > 1.05) {
+      return `${count} × ${shownPortion}${item.calories != null ? ` · ${Math.round(item.calories)} kcal` : ''}`
+    }
+  }
   if (item.unit) {
     const plural = quantity > 1.05 && item.unit === 'cup'
     return `${shownAmount(quantity)} ${item.unit}${plural ? 's' : ''}${item.calories != null ? ` · ${Math.round(item.calories)} kcal` : ''}`
   }
   if (item.perCalories == null || item.calories == null) return scalePortion(item.portion, quantity, item.portionFor ?? quantity) ?? ''
   const noun = quantity === 1 ? 'serving' : 'servings'
-  const portion = scalePortion(item.portion, quantity, item.portionFor ?? 1)
-  return `${shownAmount(quantity)} ${noun} × ${Math.round(item.perCalories)} cal = ${Math.round(item.calories)} cal${portion ? ` (${portion})` : ''}`
+  const scaledPortion = scalePortion(item.portion, quantity, item.portionFor ?? 1)
+  return `${shownAmount(quantity)} ${noun} × ${Math.round(item.perCalories)} cal = ${Math.round(item.calories)} cal${scaledPortion ? ` (${scaledPortion})` : ''}`
 }
 
 /** A plate photo fills the frame. A screenshot must stay fully visible. */

@@ -6,7 +6,7 @@ import { backupSummary, validateBackup } from '../data/backup.ts'
 import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
-import { confirmFoodSnapshot, loggedAtForMeal, perServingFood, waterMl } from '../domain/food.ts'
+import { confirmFoodSnapshot, loggedAtForMeal, perServingFood, plannedMealSnapshot, waterMl } from '../domain/food.ts'
 import { householdMealPlans } from '../nutrition/householdPlan.ts'
 import { suggestedPlanIds } from '../nutrition/planActions.ts'
 import { activeTargets } from '../domain/goals.ts'
@@ -831,16 +831,21 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const found = plan?.days.flatMap((day) => day.meals.map((meal) => ({ date: day.date, meal }))).find((item) => item.meal.id === mealId)
           if (!found) return
           const iso = new Date().toISOString()
+          const snapshot = plannedMealSnapshot(found.meal)
           await repo.put('foods', {
             id: crypto.randomUUID(),
             profileId: data.profile.id,
             date: found.date,
             meal: found.meal.slot,
             name: found.meal.name,
-            calories: found.meal.calories,
-            protein: found.meal.protein,
-            carbs: found.meal.carbs,
-            fat: found.meal.fat,
+            calories: snapshot.calories,
+            protein: snapshot.protein,
+            carbs: snapshot.carbs,
+            fat: snapshot.fat,
+            quantity: snapshot.quantity,
+            servingLabel: snapshot.servingLabel,
+            source: 'manual',
+            nutritionSnapshot: snapshot,
             recipeId: found.meal.recipeId,
             loggedAt: loggedAtForMeal(found.date, found.meal.slot),
             updatedAt: iso,

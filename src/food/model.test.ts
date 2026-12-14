@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeFoods, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
+import { alignDetailServings, dedupeFoods, editorServingCount, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
 import type { FoodHit } from './model.ts'
 
 const egg = (source: FoodHit['source'], servings: number): FoodHit => ({
@@ -19,6 +19,11 @@ describe('food catalog math', () => {
     expect(rescaleLoggedQuantity({ calories: 220, protein: 12, carbs: 20, fat: 9, quantity: 1 }, 2)).toMatchObject({ calories: 440, protein: 24, carbs: 40, fat: 18, quantity: 2 })
     expect(rescaleLoggedQuantity({ calories: 440, protein: 24, quantity: 2 }, 1).calories).toBe(220)
     expect(rescaleLoggedQuantity({ calories: 440, quantity: 2 }, 3).calories).not.toBe(440 * 3)
+    expect(editorServingCount(0.125, '1/8 cup')).toBe(1)
+    const granola = rescaleLoggedQuantity({ calories: 72, protein: 2, carbs: 10, fat: 3, quantity: 0.125, servingLabel: '1/8 cup' }, 2)
+    expect(granola).toMatchObject({ calories: 144, protein: 4, carbs: 20, fat: 6, quantity: 2 })
+    expect(granola.calories).not.toBe(1152)
+    expect(rescaleLoggedQuantity(granola, 1)).toMatchObject({ calories: 72, quantity: 1 })
   })
 
   it('dedupes the same food and groups brands', () => {
@@ -58,6 +63,12 @@ describe('food catalog math', () => {
     ], 'roasted chicken breast')
     expect(closer[0]?.name).toBe('Foods')
     expect(closer[0]?.items[0]?.source).toBe('usda')
+    const eggs = groupFoods([
+      { source: 'fatsecret', externalId: 'gv', name: 'Large Eggs', brand: 'Great Value', servings: [{ id: '1', label: '1 egg', calories: 70 }] },
+      { source: 'fatsecret', externalId: 'ks', name: 'Eggs', brand: 'Kirkland', servings: [{ id: '2', label: '1 egg', calories: 70 }] },
+      { source: 'usda', externalId: '171477', name: 'Egg, whole, raw', brand: '', servings: [{ id: '100', label: '100 g', calories: 143 }] },
+    ], 'egg')
+    expect(eggs[0]?.name).toBe('Foods')
   })
 
   it('reads a FatSecret description and a USDA search row', () => {
@@ -111,5 +122,15 @@ describe('food catalog math', () => {
       },
     })
     expect(detail?.servings[0]).toMatchObject({ id: '1', label: '1 sandwich', calories: 590, protein: 25 })
+    const rounded = parseFatSecretDescription('Per 1 cup - Calories: 196.6kcal | Fat: 8.00g | Carbs: 22.00g | Protein: 6.00g', '7')
+    expect(rounded?.calories).toBe(197)
+    expect(alignDetailServings(
+      [{ id: 'search', label: '1 cup', calories: 196.6 }],
+      [{ id: 'detail', label: '1 cup', calories: 195 }],
+    )[0]?.calories).toBe(197)
+    expect(alignDetailServings(
+      [{ id: 'search', label: '1 cup', calories: 197 }],
+      [{ id: 'detail', label: '100 g', calories: 80 }],
+    )[0]?.calories).toBe(80)
   })
 })

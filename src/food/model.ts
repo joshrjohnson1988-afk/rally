@@ -127,8 +127,8 @@ export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
   }
   return [...groups.values()].sort((a, b) => {
     if (query) {
-      const aScore = Math.max(...a.items.map((item) => foodMatchScore(item, query)))
-      const bScore = Math.max(...b.items.map((item) => foodMatchScore(item, query)))
+      const aScore = Math.max(...a.items.map((item) => groupRank(item, query)))
+      const bScore = Math.max(...b.items.map((item) => groupRank(item, query)))
       if (aScore !== bScore) return bScore - aScore
     }
     if (a.kind !== b.kind) return a.kind === 'generic' ? -1 : 1
@@ -136,22 +136,61 @@ export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
   })
 }
 
-/** The logged numbers are the total for quantity. A new quantity scales that per-serving base once. */
+/** Group order ignores the +5 for a named serving, so "1 egg" does not outrank a generic egg. */
+function groupRank(hit: FoodHit, query: string): number {
+  const servingBonus = hit.servings.some((serving) => !hundredGrams(serving.label)) ? 5 : 0
+  return foodMatchScore(hit, query) - servingBonus
+}
+
+function labeledServingAmount(label: string): number | null {
+  const text = label.trim()
+  const mixed = text.match(/^(\d+)\s+(\d+)\/(\d+)\b/)
+  if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])
+  const fraction = text.match(/^(\d+)\/(\d+)\b/)
+  if (fraction) {
+    const den = Number(fraction[2])
+    return den ? Number(fraction[1]) / den : null
+  }
+  const whole = text.match(/^(\d+(?:\.\d+)?)\b/)
+  return whole ? Number(whole[1]) : null
+}
+
+/** The edit field counts the serving on the label. "1/8 cup" stored as 0.125 is one serving, not 0.125 of a cup. */
+export function editorServingCount(quantity: number | undefined, servingLabel?: string): number {
+  const count = quantity && quantity > 0 ? quantity : 1
+  const labeled = servingLabel ? labeledServingAmount(servingLabel) : null
+  if (labeled != null && Math.abs(labeled - count) < 0.02) return 1
+  return count
+}
+
+/** The logged numbers are the total for the shown serving count. A new count scales that total once. */
 export function rescaleLoggedQuantity(
-  food: { calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number },
+  food: { calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number; servingLabel?: string },
   nextQuantity: number,
 ): { calories: number; protein?: number; carbs?: number; fat?: number; quantity: number } {
-  const current = food.quantity && food.quantity > 0 ? food.quantity : 1
+  const current = editorServingCount(food.quantity, food.servingLabel)
+  const next = nextQuantity > 0 ? nextQuantity : 1
   const per = (value?: number) => value == null ? undefined : value / current
   const scaled = totalsForQuantity({
     id: 'logged',
-    label: '',
+    label: food.servingLabel ?? '',
     calories: food.calories / current,
     protein: per(food.protein),
     carbs: per(food.carbs),
     fat: per(food.fat),
-  }, nextQuantity)
-  return { ...scaled, quantity: nextQuantity > 0 ? nextQuantity : 1 }
+  }, next)
+  return { ...scaled, quantity: next }
+}
+
+/** Search and detail can round the same serving two different ways. Keep the number the list showed when they are within 2 kcal. */
+export function alignDetailServings(search: FoodServing[], detail: FoodServing[]): FoodServing[] {
+  const listed = new Map(search.map((serving) => [norm(serving.label), totalsForQuantity(serving, 1).calories]))
+  return detail.map((serving) => {
+    const shown = listed.get(norm(serving.label))
+    const detailCalories = totalsForQuantity(serving, 1).calories
+    const calories = shown != null && Math.abs(shown - detailCalories) <= 2 ? shown : detailCalories
+    return { ...serving, calories }
+  })
 }
 
 /** FatSecret answers HTTP 200 with `{ error: { code } }` when a method needs Premier. */
@@ -180,7 +219,7 @@ export function parseFatSecretDescription(description: string, foodId: string): 
   return {
     id: foodId,
     label: match[1].trim(),
-    calories,
+    calories: Math.round(calories),
     fat: num(match[3]),
     carbs: num(match[4]),
     protein: num(match[5]),
@@ -213,7 +252,7 @@ export function parseFatSecretFood(payload: unknown): FoodHit | null {
     return [{
       id: servingId,
       label: String(serving.serving_description ?? '1 serving'),
-      calories,
+      calories: Math.round(calories),
       protein: num(serving.protein),
       carbs: num(serving.carbohydrate),
       fat: num(serving.fat),
@@ -343,7 +382,7 @@ export function parseOpenFoodFacts(payload: unknown, code: string): FoodHit | nu
     servings: [{
       id: code,
       label: perServing ? (product.serving_size || '1 serving') : '100 g',
-      calories,
+      calories: Math.round(calories),
       protein: pick('proteins_serving', 'proteins_100g'),
       carbs: pick('carbohydrates_serving', 'carbohydrates_100g'),
       fat: pick('fat_serving', 'fat_100g'),

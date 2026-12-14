@@ -11,7 +11,7 @@ for (const file of tracked) {
     console.error(`Refusing tracked private file: ${file}`)
     process.exit(1)
   }
-  if (/\.(jpe?g|heic|webp)$/i.test(file) && !file.startsWith('fixtures/capture/')) {
+  if (/\.(jpe?g|heic|webp)$/i.test(file) && !file.startsWith('fixtures/capture/') && !file.startsWith('tests/eval/')) {
     console.error(`Refusing photo outside fixtures/capture: ${file}`)
     process.exit(1)
   }

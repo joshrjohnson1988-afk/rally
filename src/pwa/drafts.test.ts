@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EMPTY_DB, profileBundle } from '../state/select.ts'
 import type { FoodEntry, Profile, ProfileSettings } from '../domain/types.ts'
-import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from './drafts.ts'
+import { captureReviewFromDraft, clearOpenDraft, readOpenDrafts, saveOpenDrafts } from './drafts.ts'
 
 function memoryStorage() {
   const data = new Map<string, string>()
@@ -25,6 +25,15 @@ describe('open drafts', () => {
     clearOpenDraft('foodEdit')
     expect(readOpenDrafts().foodEdit).toBeUndefined()
     vi.unstubAllGlobals()
+  })
+
+  it('restores a capture review with the same items and no model call', () => {
+    const item = { recordType: 'food' as const, name: 'Granola', basis: 'estimate' as const, confidence: 0.8, calories: 72, quantity: 0.125, unit: 'cup', portion: '1/8 cup' }
+    const result = { format: 'rally-capture' as const, kind: 'food' as const, confidence: 0.8, items: [item] }
+    const restored = captureReviewFromDraft({ phase: 'review', text: 'granola', items: [item], result })
+    expect(restored?.items[0]).toMatchObject({ name: 'Granola', calories: 72 })
+    expect(captureReviewFromDraft({ phase: 'review', text: '', items: [item] })?.kind).toBe('food')
+    expect(captureReviewFromDraft(undefined)).toBeNull()
   })
 
   it('keeps an in-progress import separate from another profile’s draft', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confirmFoodSnapshot, loggedNutrition, sumEaten } from './food.ts'
+import { confirmFoodSnapshot, loggedNutrition, plannedMealSnapshot, sumEaten } from './food.ts'
 import { buildToday } from './today.ts'
 import type { DrinkEntry, FoodEntry, ProfileData, WorkoutEntry } from './types.ts'
 import { lbToKg } from './units.ts'
@@ -76,6 +76,8 @@ describe('today dashboard', () => {
     expect(sumEaten([food], []).protein).toBe(31)
     expect(confirmFoodSnapshot({ calories: 200, source: 'ai-estimate' }).status).toBe('estimate')
     expect(snapshot.status).toBe('verified')
+    const planned = plannedMealSnapshot({ calories: 455, protein: 32, carbs: 40, fat: 16, portion: '1 bowl' })
+    expect(planned).toMatchObject({ calories: 455, protein: 32, servingLabel: '1 bowl', quantity: 1, source: 'manual', status: 'verified' })
   })
 
   it('covers a challenge that has not started, one weigh-in, and a completed day', () => {

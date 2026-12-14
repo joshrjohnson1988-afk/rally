@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { PASSPHRASE_PROMPT, analyzeCapture, exchangePassphrase } from '../capture/client.ts'
 import { foodBaseFromTotal } from '../capture/save.ts'
 import { lookupBarcode, loadFoodItem, searchFoods } from '../food/client.ts'
-import { foodSourceLabel, totalsForQuantity } from '../food/model.ts'
+import { alignDetailServings, foodSourceLabel, totalsForQuantity } from '../food/model.ts'
 import type { FoodHit, FoodSearchPayload, FoodServing, FoodSource } from '../food/model.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Chip } from '../components/system.tsx'
@@ -94,8 +94,9 @@ export function FoodSearch({
       const detail = await loadFoodItem(hit.source, hit.externalId)
       const item = detail.item
       if (item?.servings.length) {
+        const servings = alignDetailServings(hit.servings, item.servings)
         setDraft((current) => current && current.hit.externalId === hit.externalId
-          ? { ...current, hit: item, servings: item.servings, servingId: item.servings[0]?.id ?? current.servingId }
+          ? { ...current, hit: { ...item, servings }, servings, servingId: servings[0]?.id ?? current.servingId }
           : current)
       }
     } catch {
@@ -285,7 +286,7 @@ export function FoodSearch({
               <input inputMode="decimal" data-testid="food-quantity" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
             </Field>
             <Field label="Customizations"><input value={custom} placeholder="no sauce, extra rice" onChange={(event) => setCustom(event.target.value)} /></Field>
-            <p data-testid="food-total">{quantity} × {Math.round(serving.calories)} cal = {totals.calories} cal</p>
+            <p data-testid="food-total">{quantity} × {totalsForQuantity(serving, 1).calories} cal = {totals.calories} cal</p>
             <div className="chips">
               {MEAL_ORDER.map((item) => (
                 <Chip key={item} selected={draft.meal === item} onClick={() => setDraft({ ...draft, meal: item })}>{MEAL_LABEL[item]}</Chip>
@@ -325,7 +326,7 @@ function HitRow({ hit, onOpen, onStar }: { hit: FoodHit; onOpen: () => void; onS
     <div className="row">
       <button type="button" className="food-hit" onClick={onOpen}>
         <strong>{hit.name}</strong>
-        <p>{foodSourceLabel(hit.source)}{serving ? ` · ${serving.label} · ${Math.round(serving.calories)} cal` : ''}{hit.glutenFree ? ' · Gluten-free' : ''}</p>
+        <p>{foodSourceLabel(hit.source)}{serving ? ` · ${serving.label} · ${totalsForQuantity(serving, 1).calories} cal` : ''}{hit.glutenFree ? ' · Gluten-free' : ''}</p>
       </button>
       <button type="button" className="icon-btn" aria-label={`Save ${hit.name} to favorites`} onClick={onStar}><Icon name="star" size={18} /></button>
     </div>

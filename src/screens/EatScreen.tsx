@@ -10,7 +10,7 @@ import { formatWater } from '../domain/units.ts'
 import { MEAL_LABEL, MEAL_ORDER } from '../domain/types.ts'
 import type { FoodEntry, MealType, ProfileData } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
-import { rescaleLoggedQuantity } from '../food/model.ts'
+import { editorServingCount, rescaleLoggedQuantity } from '../food/model.ts'
 import { loggedFoodAmount } from '../nutrition/engine.ts'
 import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 import { readSavedMeals, recognizeSavedMeal, upsertSavedMeal } from '../nutrition/savedMeals.ts'
@@ -28,7 +28,7 @@ export function EatScreen() {
   const [undoMeal, setUndoMeal] = useState<FoodEntry[] | null>(null)
   const [copySlot, setCopySlot] = useState<MealType | null>(null)
   const [copyDate, setCopyDate] = useState(rally.viewDate)
-  const [basis, setBasis] = useState<{ calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number } | null>(null)
+  const [basis, setBasis] = useState<{ calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number; servingLabel?: string } | null>(null)
   const foods = (data?.foods ?? []).filter((food) => food.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const drinks = (data?.drinks ?? []).filter((drink) => drink.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const favorites = [...(data?.favorites ?? [])].sort((a, b) => b.useCount - a.useCount || b.lastUsedAt.localeCompare(a.lastUsedAt))
@@ -50,7 +50,7 @@ export function EatScreen() {
   }
 
   function openEdit(food: FoodEntry) {
-    setBasis({ calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat, quantity: food.quantity ?? 1 })
+    setBasis({ calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat, quantity: food.quantity ?? 1, servingLabel: food.servingLabel })
     setDraft({
       open: true,
       id: food.id,
@@ -59,7 +59,7 @@ export function EatScreen() {
       protein: food.protein != null ? String(food.protein) : '',
       carbs: food.carbs != null ? String(food.carbs) : '',
       fat: food.fat != null ? String(food.fat) : '',
-      quantity: String(food.quantity ?? 1),
+      quantity: String(editorServingCount(food.quantity, food.servingLabel)),
       serving: food.servingLabel ?? '',
       favorite: false,
     })

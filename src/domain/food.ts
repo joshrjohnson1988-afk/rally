@@ -29,6 +29,19 @@ export function confirmFoodSnapshot(input: {
   }
 }
 
+/** "Ate this" confirms the planned numbers. Later edits scale this snapshot instead of looking the meal up again. */
+export function plannedMealSnapshot(meal: { calories: number; protein?: number; carbs?: number; fat?: number; portion?: string }): NutritionSnapshot {
+  return confirmFoodSnapshot({
+    calories: meal.calories,
+    protein: meal.protein,
+    carbs: meal.carbs,
+    fat: meal.fat,
+    quantity: 1,
+    servingLabel: meal.portion,
+    source: 'manual',
+  })
+}
+
 /** Logged totals come from the snapshot on the row, never from a fresh database lookup. */
 export function loggedNutrition(entry: Pick<FoodEntry, 'calories' | 'protein' | 'carbs' | 'fat' | 'quantity' | 'servingLabel' | 'source' | 'externalId' | 'servingId' | 'nutritionSnapshot'>): NutritionSnapshot {
   if (entry.nutritionSnapshot) return entry.nutritionSnapshot

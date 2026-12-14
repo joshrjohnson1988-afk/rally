@@ -6,6 +6,7 @@ import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
 import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../domain/dates.ts'
 import { searchFoods } from '../food/client.ts'
+import { editorServingCount, rescaleLoggedQuantity } from '../food/model.ts'
 import { applyCorrection, applyDatabaseHit, applyPortion, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
 import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
 import { loggedCalories } from '../domain/food.ts'
@@ -14,7 +15,7 @@ import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
 import type { MealType, MeasurementEntry, SleepEntry, WeightEntry, WorkoutType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
-import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
+import { captureReviewFromDraft, clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 
 type Phase = 'landing' | 'consent' | 'analyzing' | 'review' | 'error'
 type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string; assumedToday?: boolean; needsDate?: boolean; fromScreenshot?: boolean; portionFor?: number; perCalories?: number; perProtein?: number; perCarbs?: number; perFat?: number; perLow?: number; perHigh?: number }
@@ -119,11 +120,12 @@ export function CaptureScreen() {
   const rally = useRally()
   const data = rally.bundle
   const savedCapture = readOpenDrafts().capture
-  const [phase, setPhase] = useState<Phase>(savedCapture && savedCapture.items.length ? 'review' : 'landing')
+  const restoredReview = captureReviewFromDraft(savedCapture)
+  const [phase, setPhase] = useState<Phase>(restoredReview ? 'review' : 'landing')
   const [error, setError] = useState('')
   const [phrase, setPhrase] = useState('')
-  const [result, setResult] = useState<CaptureResult | null>(null)
-  const [items, setItems] = useState<ReviewItem[]>(savedCapture && savedCapture.items.length ? savedCapture.items as ReviewItem[] : [])
+  const [result, setResult] = useState<CaptureResult | null>(restoredReview)
+  const [items, setItems] = useState<ReviewItem[]>(restoredReview ? restoredReview.items as ReviewItem[] : [])
   const [fixture, setFixture] = useState(false)
   const [fromText, setFromText] = useState(false)
   const [text, setText] = useState(savedCapture?.text ?? '')
@@ -143,16 +145,21 @@ export function CaptureScreen() {
   const lastAction = useRef<(() => Promise<void>) | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
+  const skipFoodLookup = useRef(restoredReview != null)
   useEffect(() => {
     document.documentElement.dataset.capture = phase === 'landing' ? '' : 'active'
     return () => { delete document.documentElement.dataset.capture }
   }, [phase])
   useEffect(() => {
-    if (phase === 'review' && items.length) saveOpenDrafts({ capture: { phase: 'review', text, items } })
+    if (phase === 'review' && result && items.length) saveOpenDrafts({ capture: { phase: 'review', text, items, result } })
     else if (phase === 'landing') clearOpenDraft('capture')
-  }, [phase, items, text])
+  }, [phase, items, text, result])
   useEffect(() => {
-    if (phase !== 'review') return
+    if (phase !== 'review' || !result) return
+    if (skipFoodLookup.current) {
+      skipFoodLookup.current = false
+      return
+    }
     let cancel = false
     const pending = itemsRef.current.filter((item) => item.recordType === 'food' && item.nutritionSource === 'usda')
     void (async () => {
@@ -236,17 +243,7 @@ export function CaptureScreen() {
   function updateItem(index: number, next: Partial<ReviewItem>) {
     setItems((current) => current.map((item, itemIndex) => {
       if (itemIndex !== index) return item
-      const merged = { ...item, ...next }
-      if (next.quantity != null && item.perCalories != null) {
-        const quantity = next.quantity
-        merged.calories = Math.round(item.perCalories * quantity * 10) / 10
-        merged.protein = item.perProtein != null ? Math.round(item.perProtein * quantity * 10) / 10 : item.protein
-        merged.carbs = item.perCarbs != null ? Math.round(item.perCarbs * quantity * 10) / 10 : item.carbs
-        merged.fat = item.perFat != null ? Math.round(item.perFat * quantity * 10) / 10 : item.fat
-        merged.caloriesLow = item.perLow != null ? Math.round(item.perLow * quantity * 10) / 10 : item.caloriesLow
-        merged.caloriesHigh = item.perHigh != null ? Math.round(item.perHigh * quantity * 10) / 10 : item.caloriesHigh
-      }
-      return merged
+      return { ...item, ...next }
     }))
   }
 
@@ -866,7 +863,22 @@ function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fro
       {item.recordType === 'food' ? (
         <>
           <label className="field">Portion<input value={item.portion ?? ''} onChange={(event) => patch({ portion: event.target.value })} /></label>
-          <label className="field">Quantity<input inputMode="decimal" data-testid="item-quantity" value={item.quantity ?? 1} onChange={(event) => onChange({ ...item, quantity: Number(event.target.value) || 1 })} /></label>
+          <label className="field">Quantity<input inputMode="decimal" data-testid="item-quantity" value={editorServingCount(item.quantity, item.portion)} onChange={(event) => {
+            const count = Number(event.target.value)
+            if (!Number.isFinite(count) || count <= 0) {
+              onChange({ ...item, quantity: undefined })
+              return
+            }
+            const scaled = rescaleLoggedQuantity({
+              calories: item.calories ?? 0,
+              protein: item.protein,
+              carbs: item.carbs,
+              fat: item.fat,
+              quantity: item.quantity,
+              servingLabel: item.portion,
+            }, count)
+            onChange({ ...item, ...scaled })
+          }} /></label>
           {item.perCalories != null ? <p className="muted">{servingSummary(item)}</p> : null}
           {item.basis === 'estimate' && item.caloriesLow != null && item.caloriesHigh != null ? <p className="muted">About {item.caloriesLow}–{item.caloriesHigh} cal. Not an exact count.</p> : null}
           <MacroFields item={item} onChange={patch} />

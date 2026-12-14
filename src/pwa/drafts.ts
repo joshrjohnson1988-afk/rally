@@ -1,3 +1,5 @@
+import { CAPTURE_FORMAT } from '../capture/protocol.ts'
+import type { CaptureResult } from '../capture/protocol.ts'
 import type { SetupFile } from '../import/setup.ts'
 
 const KEY = 'rally-open-drafts'
@@ -19,6 +21,8 @@ export interface CaptureDraft {
   phase: 'review'
   text: string
   items: unknown[]
+  /** The review the user was looking at. A reload uses this instead of calling the model again. */
+  result?: CaptureResult
 }
 
 export interface OpenDrafts {
@@ -29,6 +33,15 @@ export interface OpenDrafts {
 
 function empty(): OpenDrafts {
   return {}
+}
+
+/** Rebuild the review from the draft. Edited items win, and a draft saved before `result` still opens. */
+export function captureReviewFromDraft(draft: CaptureDraft | undefined): CaptureResult | null {
+  if (!draft || draft.phase !== 'review' || !Array.isArray(draft.items) || draft.items.length === 0) return null
+  const items = draft.items as CaptureResult['items']
+  const saved = draft.result
+  if (saved && saved.format === CAPTURE_FORMAT && Array.isArray(saved.items)) return { ...saved, items }
+  return { format: CAPTURE_FORMAT, kind: 'food', confidence: 0.5, items }
 }
 
 export function readOpenDrafts(): OpenDrafts {

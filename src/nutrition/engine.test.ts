@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, DEFAULT_USUAL, formatQuantity, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal, writePortionMemory } from './engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, DEFAULT_USUAL, flagImplausible, formatQuantity, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal, writePortionMemory } from './engine.ts'
 import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
 import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
@@ -68,6 +68,20 @@ describe('nutrition engine', () => {
     const label = resolveCaptureItem({ recordType: 'food', name: 'Greek yogurt', basis: 'extracted', confidence: 0.95, calories: 90, protein: 15, carbs: 4, fat: 0, quantity: 1 })
     expect(label.nutritionSource).toBe('label')
     expect(applyDatabaseHit(label, hit).calories).toBe(90)
+    const mac = resolveCaptureItem(food({ name: 'baked mac and cheese', quantity: 1, unit: 'cup' }))
+    expect(mac.calories).toBeGreaterThan(250)
+    expect(mac.calories).toBeLessThan(450)
+    expect(mac.fat ?? 0).toBeLessThan(20)
+    expect(mac.nutritionSource).toBe('usda')
+    const dryCup = applyDatabaseHit(food({ name: 'baked mac and cheese', quantity: 1, unit: 'cup', confidence: 0.9 }), {
+      source: 'usda', externalId: 'dry', name: 'Macaroni and cheese, dry mix', brand: '',
+      servings: [{ id: '1', label: '1 cup', calories: 967, protein: 20, carbs: 40, fat: 79 }],
+    })
+    expect(dryCup.calories).toBe(967)
+    expect(dryCup.confidence).toBeLessThan(0.55)
+    expect(dryCup.nutritionSource).toBe('estimate')
+    expect(materialQuestions([dryCup]).some((question) => /kcal per cup/i.test(question))).toBe(true)
+    expect(flagImplausible({ ...food({ name: 'Olive oil', quantity: 1, unit: 'tbsp', calories: 119, nutritionSource: 'usda' }) }).nutritionSource).toBe('usda')
   })
 
   it('rescales a serving in code and flags a bad estimate without rewriting a label', () => {
@@ -146,6 +160,11 @@ describe('nutrition engine', () => {
     expect(breakfast).toBeTruthy()
     const suggestion = suggestPlanMeal(photo, breakfast ? [breakfast] : [], 'breakfast')
     expect(suggestion?.name).toMatch(/Yogurt/)
+    expect(suggestPlanMeal(
+      [food({ name: 'baked mac and cheese' })],
+      [{ slot: 'snack', name: 'Cottage Cheese and Pineapple', ingredients: ['cottage cheese', 'pineapple'] }],
+      'snack',
+    )).toBeNull()
     const confirmed = ingredientsAsCapture(breakfast!)
     expect(confirmed.some((item) => /peanut/i.test(item.name))).toBe(true)
     expect(mealKcal(confirmed)).toBeGreaterThanOrEqual(440)

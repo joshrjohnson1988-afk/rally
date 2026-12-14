@@ -76,6 +76,8 @@ describe('capture save', () => {
     expect(servingSummary({ portion: '3 eggs', quantity: 3, perCalories: 73.333, calories: 220, portionFor: 3 })).toBe('3 servings × 73 cal = 220 cal (3 eggs)')
     expect(servingSummary({ portion: 'about 3 eggs', quantity: 2, perCalories: 210, calories: 420, portionFor: 1 })).toBe('2 servings × 210 cal = 420 cal (about 6 eggs)')
     expect(servingSummary({ portion: 'a bowl', quantity: 2, perCalories: 200, calories: 400, portionFor: 1 })).toBe('2 servings × 200 cal = 400 cal')
+    expect(servingSummary({ portion: '1/8 cup', quantity: 2, unit: 'cup', calories: 144 })).toBe('2 × 1/8 cup · 144 kcal')
+    expect(servingSummary({ portion: '1/8 cup', quantity: 0.125, unit: 'cup', calories: 72 })).toBe('1/8 cup · 72 kcal')
     expect(previewFit([{ recordType: 'food' }])).toBe('cover')
     expect(previewFit([{ recordType: 'steps' }])).toBe('contain')
     expect(showMealSelector([{ recordType: 'weight' }, { recordType: 'measurement' }])).toBe(false)

@@ -103,6 +103,8 @@ const RAW: Raw[] = [
   ['ham', 'ham', 145, 21, 1.5, 6, { oz: 28 }],
   ['hot-dog', 'hot dog', 290, 10, 2, 26, { each: 45 }],
   ['pasta', 'pasta', 131, 5, 25, 1.1, { cup: 140 }],
+  // USDA SR Legacy FDC 169770, "Macaroni and cheese, box mix with cheese sauce, prepared": 164 kcal, 6.68 g protein, 23.1 g carbohydrate, 4.99 g fat per 100 g. 1 cup prepared is 189 g.
+  ['mac-cheese', 'mac and cheese;macaroni and cheese;mac cheese;macaroni cheese;baked mac and cheese;baked macaroni and cheese', 164, 6.68, 23.1, 4.99, { cup: 189 }],
   ['gf-pasta', 'gf pasta;gluten free pasta', 150, 4, 32, 1, { cup: 140 }],
   ['english-muffin', 'english muffin', 227, 8, 44, 2, { each: 57 }],
   ['pretzel', 'pretzel;pretzels', 380, 10, 80, 3, { oz: 28 }],

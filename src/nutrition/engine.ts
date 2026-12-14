@@ -222,7 +222,7 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
   if (/^yogurt$/i.test(item.name.trim()) && !/greek/i.test(cleared.name)) {
     resolved.notes = [resolved.notes, "Yogurt couldn't be matched; pick a type"].filter(Boolean).join(' ')
   }
-  return resolved.calories && resolved.calories > 0 ? resolved : estimateFallback(withUnit)
+  return flagImplausible(resolved.calories && resolved.calories > 0 ? resolved : estimateFallback(withUnit))
 }
 
 function estimateFallback(item: CaptureItem): CaptureItem {
@@ -281,7 +281,7 @@ export function applyDatabaseHit(item: CaptureItem, hit: FoodHit): CaptureItem {
   if (!perOne) return item
   const source: NutritionSource = hit.brand ? 'brand' : 'usda'
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
-  return applyNumbers({ ...item, brand: hit.brand || item.brand, externalId: hit.externalId, unit, portion: formatQuantity(quantity, unit) }, perOne, quantity, source)
+  return flagImplausible(applyNumbers({ ...item, brand: hit.brand || item.brand, externalId: hit.externalId, unit, portion: formatQuantity(quantity, unit) }, perOne, quantity, source))
 }
 
 export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
@@ -358,16 +358,51 @@ export function planOverlap(names: string[], plannedName: string): number {
   return matched.length / tokens.length
 }
 
+const PREPARED_DISH = /mac|pasta|casserole|lasagna|rice|potato|stew|soup|chili|oatmeal|yogurt|bean|vegetable|salad/
+const DENSE_FOOD = /oil|butter|nut|sugar|honey|mayo|mayonnaise|chocolate|shortening/
+
+/** kcal per cup or per gram that cannot be a confident match for this kind of food. */
+export function portionPlausibility(item: CaptureItem): string | null {
+  if (item.recordType !== 'food' || item.calories == null || item.calories <= 0) return null
+  if (item.confirmedLabel || item.nutritionSource === 'label') return null
+  const name = item.name.toLowerCase()
+  const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const unit = (item.unit || '').toLowerCase()
+  const portion = (item.portion || '').toLowerCase()
+  const cup = unit === 'cup' || /\bcups?\b/.test(portion)
+  if (cup && !DENSE_FOOD.test(name)) {
+    const perCup = item.calories / quantity
+    const prepared = PREPARED_DISH.test(name)
+    const limit = prepared ? 650 : 900
+    if (perCup > limit) return `${item.name} is ${Math.round(perCup)} kcal per cup, far above a typical ${prepared ? 'prepared ' : ''}cup. Confirm the serving before treating this as exact.`
+  }
+  if ((unit === 'g' || unit === 'gram') && quantity >= 1) {
+    const perGram = item.calories / quantity
+    if (perGram > 9) return `${item.name} is ${Math.round(perGram * 10) / 10} kcal per gram, above pure fat. Confirm the serving before treating this as exact.`
+  }
+  return null
+}
+
+/** A bad database match stays visible, but it is a question rather than a confident USDA row. */
+export function flagImplausible(item: CaptureItem): CaptureItem {
+  const note = portionPlausibility(item)
+  if (!note) return item
+  const questions = [item.questions, note].filter(Boolean).join('; ')
+  const confident = item.nutritionSource === 'usda' || item.nutritionSource === 'brand'
+  return { ...item, confidence: Math.min(item.confidence, 0.4), questions, nutritionSource: confident ? 'estimate' : item.nutritionSource }
+}
+
 export function suggestPlanMeal(photo: CaptureItem[], meals: { slot: MealType; name: string; ingredients: string[] }[], slot: MealType): { slot: MealType; name: string; ingredients: string[] } | null {
   let best: { meal: { slot: MealType; name: string; ingredients: string[] }; score: number } | null = null
   for (const meal of meals) {
     const ingredients = meal.ingredients.length ? meal.ingredients : meal.name.split(/\s+/)
     const hits = ingredients.filter((ingredient) => photo.some((item) => namesShare(item.name, ingredient))).length
     const overlap = hits / Math.max(1, ingredients.length)
-    const score = overlap + (meal.slot === slot ? 0.5 : 0)
-    if (!best || score > best.score) best = { meal, score }
+    if (overlap < 0.75) continue
+    const score = overlap + (meal.slot === slot ? 0.01 : 0)
+    if (!best || score > best.score) best = { meal, score: overlap }
   }
-  if (!best || best.score < 0.85) return null
+  if (!best || best.score < 0.75) return null
   return best.meal
 }
 
@@ -375,6 +410,8 @@ export function itemFlags(item: CaptureItem): string[] {
   const flags: string[] = []
   if (item.needsInfo || (item.notes ?? '').includes("couldn't be matched")) flags.push(`${item.name} couldn't be matched; pick a type`)
   if (item.form === 'base' && item.unit === 'cup' && (item.quantity ?? 1) < 0.75) flags.push('Portion looks unusually small for a bowl base')
+  const odd = portionPlausibility(item)
+  if (odd) flags.push(odd)
   if (item.calories != null && item.calories > 40 && !item.confirmedLabel && item.nutritionSource !== 'label') {
     const atwater = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
     const gap = Math.abs(item.calories - atwater)
