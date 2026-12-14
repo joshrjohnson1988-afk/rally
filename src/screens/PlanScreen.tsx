@@ -69,10 +69,11 @@ export function PlanScreen() {
                   <span>{MEAL_LABEL[meal.slot]}</span>
                   <strong>{meal.name}</strong>
                   {meal.portion ? <p>{meal.portion}</p> : null}
-                  <p className="muted">{meal.skipped ? 'Skipped · not eaten. ' : ''}{meal.calories} cal · {meal.protein}g protein{meal.ingredients.length ? ` · ${meal.ingredients.join(', ')}` : ''}</p>
+                  <p className="muted">{meal.skipped ? 'Skipped · not eaten. ' : meal.substituted ? `Substituted${meal.originalName ? ` for ${meal.originalName}` : ''}. ` : 'Planned. '}{meal.calories} cal · {meal.protein}g protein{meal.ingredients.length ? ` · ${meal.ingredients.join(', ')}` : ''}</p>
                 </div>
                 <div className="pair">
-                  {libraryPlan ? <button type="button" onClick={() => setSwap({ planId: plan.id, mealId: meal.id, slot: meal.slot })}>Swap</button> : null}
+                  <button type="button" onClick={() => setSwap({ planId: plan.id, mealId: meal.id, slot: meal.slot })}>Swap</button>
+                  <button type="button" data-testid="plan-half" onClick={() => void rally.scalePlannedPortion(plan.id, meal.id, (meal.scale ?? 1) === 0.5 ? 1 : 0.5)}>{(meal.scale ?? 1) === 0.5 ? 'Full portion' : 'Half portion'}</button>
                   <button type="button" className="text-btn" onClick={() => void rally.skipPlannedMeal(plan.id, meal.id)}>{meal.skipped ? 'Unskip' : 'Skip'}</button>
                   <button type="button" data-testid="ate-this" disabled={eaten || meal.skipped} onClick={() => void rally.logPlannedMeal(plan.id, meal.id)}>{eaten ? 'Ate' : 'Ate this'}</button>
                 </div>

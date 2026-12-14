@@ -28,13 +28,14 @@ export function plannedTotals(data: ProfileData, date: string): PlannedDayTotals
   const imported = data.mealPlans.find((plan) => plan.generatorId === 'import' && plan.days.some((day) => day.date === date))
   const plan = imported ?? data.mealPlans.find((item) => item.days.some((day) => day.date === date))
   const meals = plan?.days.find((day) => day.date === date)?.meals ?? []
-  if (!meals.length) return null
+  const active = meals.filter((meal) => !meal.skipped)
+  if (!active.length) return null
   return {
-    calories: meals.reduce((sum, meal) => sum + meal.calories, 0),
-    protein: meals.reduce((sum, meal) => sum + meal.protein, 0),
-    carbs: meals.reduce((sum, meal) => sum + (meal.carbs ?? 0), 0),
-    fat: meals.reduce((sum, meal) => sum + (meal.fat ?? 0), 0),
-    meals: meals.length,
+    calories: active.reduce((sum, meal) => sum + meal.calories, 0),
+    protein: active.reduce((sum, meal) => sum + meal.protein, 0),
+    carbs: active.reduce((sum, meal) => sum + (meal.carbs ?? 0), 0),
+    fat: active.reduce((sum, meal) => sum + (meal.fat ?? 0), 0),
+    meals: active.length,
   }
 }
 
@@ -81,6 +82,61 @@ export function afterUnconsumedPlan(
   return {
     calories: Math.round(targetCalories - eatenCalories - ahead.reduce((sum, meal) => sum + meal.calories, 0)),
     protein: Math.round((targetProtein - eatenProtein - ahead.reduce((sum, meal) => sum + meal.protein, 0)) * 10) / 10,
+  }
+}
+
+export interface DayNutritionStates {
+  planned: { calories: number; protein: number }
+  consumed: { calories: number; protein: number }
+  remaining: { calories: number; protein: number; meals: { name: string; calories: number; protein: number }[] }
+  projected: { calories: number; protein: number }
+}
+
+/** Planned, eaten, still-to-come, and the day after those remaining meals. They are not the same number. */
+export function dayNutritionStates(
+  targetCalories: number,
+  targetProtein: number,
+  eatenCalories: number,
+  eatenProtein: number,
+  meals: { name: string; calories: number; protein: number; skipped?: boolean }[],
+  eatenNames: string[],
+): DayNutritionStates {
+  const eaten = new Set(eatenNames.map((name) => name.toLowerCase()))
+  const active = meals.filter((meal) => !meal.skipped)
+  const remainingMeals = active.filter((meal) => !eaten.has(meal.name.toLowerCase()))
+  const planned = {
+    calories: active.reduce((sum, meal) => sum + meal.calories, 0),
+    protein: active.reduce((sum, meal) => sum + meal.protein, 0),
+  }
+  const remaining = {
+    calories: remainingMeals.reduce((sum, meal) => sum + meal.calories, 0),
+    protein: remainingMeals.reduce((sum, meal) => sum + meal.protein, 0),
+    meals: remainingMeals.map((meal) => ({ name: meal.name, calories: meal.calories, protein: meal.protein })),
+  }
+  const projected = afterUnconsumedPlan(targetCalories, targetProtein, eatenCalories, eatenProtein, meals, eatenNames)
+  return {
+    planned,
+    consumed: { calories: eatenCalories, protein: eatenProtein },
+    remaining,
+    projected,
+  }
+}
+
+/** This profile's portion. The input meal is not changed. */
+export function scalePlannedMeal<T extends { calories: number; protein: number; carbs?: number; fat?: number; portion: string; scale?: number }>(meal: T, factor: number): T {
+  const next = factor > 0 ? factor : 1
+  const current = meal.scale && meal.scale > 0 ? meal.scale : 1
+  const ratio = next / current
+  const round = (value: number) => Math.round(value * ratio * 10) / 10
+  const portion = meal.portion.replace(/^\d+(?:\.\d+)?× /, '')
+  return {
+    ...meal,
+    scale: next,
+    calories: Math.round(meal.calories * ratio),
+    protein: round(meal.protein),
+    carbs: meal.carbs != null ? round(meal.carbs) : undefined,
+    fat: meal.fat != null ? round(meal.fat) : undefined,
+    portion: next === 1 ? portion : `${next}× ${portion}`,
   }
 }
 

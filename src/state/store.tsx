@@ -8,6 +8,7 @@ import type { LoadedDatabase, Repository, StoreName } from '../data/repository.t
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
 import { confirmFoodSnapshot, loggedAtForMeal, perServingFood, plannedMealSnapshot, waterMl } from '../domain/food.ts'
 import { householdMealPlans } from '../nutrition/householdPlan.ts'
+import { scalePlannedMeal } from '../domain/nutritionDay.ts'
 import { suggestedPlanIds } from '../nutrition/planActions.ts'
 import { activeTargets } from '../domain/goals.ts'
 import type {
@@ -112,6 +113,7 @@ export interface RallyApi extends RallyState {
   removeSleep: (id: string) => Promise<void>
   generateMeals: (weekStart: string) => Promise<void>
   swapMeal: (planId: string, mealId: string, recipeId: string) => Promise<void>
+  scalePlannedPortion: (planId: string, mealId: string, factor: number) => Promise<void>
   skipPlannedMeal: (planId: string, mealId: string) => Promise<void>
   logPlannedMeal: (planId: string, mealId: string) => Promise<void>
   saveHouseholdPlan: () => Promise<void>
@@ -793,11 +795,23 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ...day,
             meals: day.meals.map((meal) =>
               meal.id === mealId
-                ? { ...meal, recipeId: recipe.id, name: recipe.name, portion: recipe.ingredients.join(', '), calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat, tags: recipe.tags, ingredients: recipe.ingredients, note: recipe.note }
+                ? { ...meal, recipeId: recipe.id, name: recipe.name, portion: recipe.ingredients.join(', '), calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat, tags: recipe.tags, ingredients: recipe.ingredients, note: recipe.note, substituted: true, originalName: meal.originalName ?? meal.name, scale: 1 }
                 : meal,
             ),
           }))
           await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+        }),
+      scalePlannedPortion: (planId, mealId, factor) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const plan = data.mealPlans.find((item) => item.id === planId && item.profileId === data.profile.id)
+          if (!plan) return
+          const days = plan.days.map((day) => ({
+            ...day,
+            meals: day.meals.map((meal) => meal.id === mealId ? scalePlannedMeal(meal, factor) : meal),
+          }))
+          await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+          return 'Portion updated on this profile'
         }),
       skipPlannedMeal: (planId, mealId) =>
         run(async (repo, db) => {
@@ -829,7 +843,8 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const data = requireBundle(db)
           const plan = data.mealPlans.find((item) => item.id === planId)
           const found = plan?.days.flatMap((day) => day.meals.map((meal) => ({ date: day.date, meal }))).find((item) => item.meal.id === mealId)
-          if (!found) return
+          if (!found || found.meal.skipped) return
+          if (data.foods.some((food) => food.date === found.date && food.name === found.meal.name && !food.deletedAt)) return `${found.meal.name} is already logged`
           const iso = new Date().toISOString()
           const snapshot = plannedMealSnapshot(found.meal)
           await repo.put('foods', {

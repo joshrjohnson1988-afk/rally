@@ -5,7 +5,7 @@ import { ProgressRing, SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
 import { defaultMealForHour, formatTimeLabel } from '../domain/dates.ts'
-import { afterUnconsumedPlan, aheadText, buildNutritionDay, copyFoods, foodsByMeal } from '../domain/nutritionDay.ts'
+import { afterUnconsumedPlan, aheadText, buildNutritionDay, copyFoods, dayNutritionStates, foodsByMeal } from '../domain/nutritionDay.ts'
 import { formatWater } from '../domain/units.ts'
 import { MEAL_LABEL, MEAL_ORDER } from '../domain/types.ts'
 import type { FoodEntry, MealType, ProfileData } from '../domain/types.ts'
@@ -354,6 +354,8 @@ function proteinRemain(day: ReturnType<typeof buildNutritionDay>): string {
 
 function NutritionSummary({ data, date }: { data: ProfileData; date: string }) {
   const day = buildNutritionDay(data, date)
+  const meals = data.mealPlans.flatMap((plan) => plan.days.filter((item) => item.date === date).flatMap((item) => item.meals))
+  const states = dayNutritionStates(day.targetCalories, day.targetProtein, day.eaten.calories, day.eaten.protein, meals, data.foods.filter((food) => food.date === date).map((food) => food.name))
   const eaten = day.consumption === 'none' ? 'Not logged' : `${day.eaten.calories.toLocaleString()} cal eaten`
   const remain = day.consumption === 'none' ? 'Not logged' : day.over ? `${Math.abs(day.remainingCalories).toLocaleString()} over` : `${day.remainingCalories.toLocaleString()} left`
   return (
@@ -369,7 +371,8 @@ function NutritionSummary({ data, date }: { data: ProfileData; date: string }) {
       <p data-testid="nutrition-eaten">{eaten} · target {day.targetCalories.toLocaleString()} cal</p>
       <p data-testid="nutrition-protein">{day.consumption === 'none' ? 'Protein not logged' : `${Math.round(day.eaten.protein)} g protein of ${Math.round(day.targetProtein)} g`}{day.consumption === 'logged' ? ` · ${Math.round(day.eaten.carbs)} g carbs · ${Math.round(day.eaten.fat)} g fat` : ''}</p>
       {day.consumption === 'logged' ? null : <p className="muted">No food or caloric drink logged. This is not a zero-calorie day.</p>}
-      <p className="muted" data-testid="nutrition-planned">{day.planned ? `Planned ${day.planned.calories.toLocaleString()} cal · ${day.planned.meals} meals. Not counted as eaten.` : 'No planned meals.'}</p>
+      <p className="muted" data-testid="nutrition-planned">{states.planned.calories ? `Planned ${Math.round(states.planned.calories).toLocaleString()} cal · ${Math.round(states.planned.protein)} g protein. Not counted as eaten.` : 'No planned meals.'}</p>
+      <p className="muted" data-testid="nutrition-remaining">{states.remaining.meals.length ? `Still to eat: ${states.remaining.meals.map((meal) => meal.name).join(', ')} (${Math.round(states.remaining.calories).toLocaleString()} cal).` : 'No planned meals left today.'}</p>
       <p className="muted" data-testid="nutrition-ahead">{aheadLabel(data, date, day)}</p>
       <p className="muted">Water {formatWater(day.waterMl, data.profile.units)} · Soda {day.soda}. Search, barcode, and manual add are on this page.</p>
     </section>

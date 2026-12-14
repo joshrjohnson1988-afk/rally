@@ -331,6 +331,11 @@ export interface PlannedMeal {
   note?: string
   /** Set when this planned meal was skipped. It is not eaten. */
   skipped?: boolean
+  /** Portion multiplier for this profile only. 1 is the saved plan. */
+  scale?: number
+  /** Set when this meal replaced the one originally on the plan. */
+  substituted?: boolean
+  originalName?: string
 }
 
 export interface ProgressPhoto {

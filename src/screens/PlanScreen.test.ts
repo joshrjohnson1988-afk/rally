@@ -28,6 +28,7 @@ vi.mock('../state/store.tsx', () => ({
     logPlannedMeal: vi.fn(),
     skipPlannedMeal: vi.fn(),
     swapMeal: vi.fn(),
+    scalePlannedPortion: vi.fn(),
   }),
 }))
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterUnconsumedPlan, aheadText, buildNutritionDay, copyFoods, foodsByMeal, moveFoodMeal, plannedTotals } from './nutritionDay.ts'
+import { afterUnconsumedPlan, aheadText, buildNutritionDay, copyFoods, dayNutritionStates, foodsByMeal, moveFoodMeal, plannedTotals, scalePlannedMeal } from './nutritionDay.ts'
 import { sumEaten } from './food.ts'
 import type { DrinkEntry, FoodEntry, MealPlan, ProfileData } from './types.ts'
 
@@ -103,5 +103,29 @@ describe('nutrition day', () => {
     expect(left).toEqual({ calories: 1600, protein: 120 })
     expect(aheadText(-401, -33.5)).toBe('After planned meals still ahead: 401 cal over, 34 g protein short.')
     expect(aheadText(120, 15.2)).toBe('After planned meals still ahead: 120 cal left, 15 g protein left.')
+  })
+
+  it('keeps planned, eaten, remaining, and projected as separate totals', () => {
+    const states = dayNutritionStates(2000, 150, 400, 30, [
+      { name: 'Lunch', calories: 600, protein: 40 },
+      { name: 'Dinner', calories: 700, protein: 45 },
+      { name: 'Snack', calories: 200, protein: 10, skipped: true },
+    ], ['Lunch'])
+    expect(states.planned).toEqual({ calories: 1300, protein: 85 })
+    expect(states.consumed).toEqual({ calories: 400, protein: 30 })
+    expect(states.remaining.calories).toBe(700)
+    expect(states.remaining.meals.map((meal) => meal.name)).toEqual(['Dinner'])
+    expect(states.projected.calories).toBe(900)
+    expect(states.consumed.calories).not.toBe(states.planned.calories)
+  })
+
+  it('scales one profile portion without changing the original meal', () => {
+    const meal = { calories: 600, protein: 40, carbs: 50, fat: 20, portion: '6 oz chicken', scale: 1 }
+    const half = scalePlannedMeal(meal, 0.5)
+    expect(meal.calories).toBe(600)
+    expect(half.calories).toBe(300)
+    expect(half.protein).toBe(20)
+    expect(half.portion).toBe('0.5× 6 oz chicken')
+    expect(scalePlannedMeal(half, 1).calories).toBe(600)
   })
 })
