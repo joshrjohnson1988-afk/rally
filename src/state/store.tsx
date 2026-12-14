@@ -19,6 +19,7 @@ import type {
   Goal,
   MealPlan,
   MealType,
+  ProfileData,
   MeasurementEntry,
   ProgressPhoto,
   Profile,
@@ -758,30 +759,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         }),
       generateMeals: (weekStart) =>
         run(async (repo, db) => {
-          const data = requireBundle(db)
-          const generated = await ruleBasedGenerator.generate({
-            weekStart,
-            calorieTarget: data.settings.calorieTarget,
-            proteinTarget: data.settings.proteinTargetG,
-            dietaryNeeds: data.profile.dietaryNeeds,
-            allergies: data.profile.allergies,
-            preferences: data.profile.foodPreferences,
-          })
-          const iso = new Date().toISOString()
-          const existing = data.mealPlans.find((plan) => plan.weekStart === weekStart)
-          const plan: MealPlan = {
-            id: existing?.id ?? crypto.randomUUID(),
-            profileId: data.profile.id,
-            weekStart,
-            generatorId: ruleBasedGenerator.id,
-            calorieTarget: data.settings.calorieTarget,
-            proteinTarget: data.settings.proteinTargetG,
-            notes: generated.notes,
-            days: generated.days,
-            createdAt: existing?.createdAt ?? iso,
-            updatedAt: iso,
-          }
-          await repo.put('mealPlans', plan)
+          await writeSuggestedWeek(repo, requireBundle(db), weekStart)
           return 'Meal plan ready'
         }),
       swapMeal: (planId, mealId, recipeId) =>
@@ -802,16 +780,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         }),
       saveHouseholdPlan: () =>
         run(async (repo, db) => {
-          const data = requireBundle(db)
-          const iso = new Date().toISOString()
-          const plans = householdMealPlans(data.profile.id, data.settings.weekStartsOn, iso)
-          for (const plan of plans) {
-            const existing = data.mealPlans.find((item) => item.generatorId === 'household-dec-2026' && item.weekStart === plan.weekStart && item.profileId === data.profile.id)
-            for (const id of suggestedPlanIds(data.mealPlans, plan.weekStart, data.profile.id)) {
-              if (id !== existing?.id) await repo.softDelete('mealPlans', id)
-            }
-            await repo.put('mealPlans', { ...plan, id: existing?.id ?? plan.id, createdAt: existing?.createdAt ?? iso })
-          }
+          await writeHouseholdPlan(repo, requireBundle(db))
           return 'Household plan saved on this profile'
         }),
       clearWeekPlan: (weekStart) =>
@@ -929,9 +898,64 @@ function alignGoals(goals: Goal[], settings: ProfileSettings, iso: string): Goal
   })
 }
 
-async function upsertMealPlans(repo: Repository, existing: MealPlan[], incoming: MealPlan[]) {
+type MealPlanWriter = {
+  put(store: 'mealPlans', value: MealPlan): Promise<void>
+  softDelete(store: 'mealPlans', id: string): Promise<void>
+}
+
+/** A suggestion gets its own id. Household and imported plans for that week stay, marked superseded. */
+export async function writeSuggestedWeek(repo: MealPlanWriter, data: ProfileData, weekStart: string): Promise<void> {
+  const generated = await ruleBasedGenerator.generate({
+    weekStart,
+    calorieTarget: data.settings.calorieTarget,
+    proteinTarget: data.settings.proteinTargetG,
+    dietaryNeeds: data.profile.dietaryNeeds,
+    allergies: data.profile.allergies,
+    preferences: data.profile.foodPreferences,
+  })
+  const iso = new Date().toISOString()
+  const suggestionIds = suggestedPlanIds(data.mealPlans, weekStart, data.profile.id)
+  const previous = data.mealPlans.find((plan) => plan.id === suggestionIds[0])
+  const plan: MealPlan = {
+    id: previous?.id ?? crypto.randomUUID(),
+    profileId: data.profile.id,
+    weekStart,
+    generatorId: ruleBasedGenerator.id,
+    calorieTarget: data.settings.calorieTarget,
+    proteinTarget: data.settings.proteinTargetG,
+    notes: generated.notes,
+    days: generated.days,
+    createdAt: previous?.createdAt ?? iso,
+    updatedAt: iso,
+  }
+  await repo.put('mealPlans', plan)
+  for (const id of suggestionIds) {
+    if (id !== plan.id) await repo.softDelete('mealPlans', id)
+  }
+  for (const kept of data.mealPlans) {
+    if (kept.profileId !== data.profile.id || kept.weekStart !== weekStart) continue
+    if (kept.generatorId !== 'household-dec-2026' && kept.generatorId !== 'import') continue
+    await repo.put('mealPlans', { ...kept, supersededAt: iso, updatedAt: iso })
+  }
+}
+
+/** Writes the Dec 14–24 plan for this profile and drops library suggestions for those weeks. */
+export async function writeHouseholdPlan(repo: MealPlanWriter, data: ProfileData): Promise<void> {
+  const iso = new Date().toISOString()
+  const plans = householdMealPlans(data.profile.id, data.settings.weekStartsOn, iso)
+  for (const plan of plans) {
+    const existing = data.mealPlans.find((item) => item.generatorId === 'household-dec-2026' && item.weekStart === plan.weekStart && item.profileId === data.profile.id)
+    for (const id of suggestedPlanIds(data.mealPlans, plan.weekStart, data.profile.id)) {
+      if (id !== existing?.id) await repo.softDelete('mealPlans', id)
+    }
+    await repo.put('mealPlans', { ...plan, id: existing?.id ?? plan.id, createdAt: existing?.createdAt ?? iso })
+  }
+}
+
+/** An imported week replaces imported plans for that profile and week. Household and other profiles stay. */
+export async function upsertMealPlans(repo: MealPlanWriter, existing: MealPlan[], incoming: MealPlan[]) {
   for (const plan of incoming) {
-    const previous = existing.filter((item) => item.weekStart === plan.weekStart)
+    const previous = existing.filter((item) => item.profileId === plan.profileId && item.weekStart === plan.weekStart && item.generatorId === 'import' && item.id !== plan.id)
     for (const old of previous) await repo.softDelete('mealPlans', old.id)
     await repo.put('mealPlans', plan)
   }

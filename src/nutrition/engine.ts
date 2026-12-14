@@ -439,6 +439,14 @@ export function writePortionMemory(memory: PortionMemory): void {
   localStorage.setItem(PORTION_KEY(memory.profileId), JSON.stringify(memory))
 }
 
+/** Keep portions this profile already saved. Defaults fill only the gaps. */
+export function mergePortionMemory(profileId: string, defaults: UsualPortion[]): PortionMemory {
+  const current = readPortionMemory(profileId)
+  const key = (row: UsualPortion) => `${row.match.trim().toLowerCase()}|${row.slot ?? ''}`
+  const saved = new Set(current.usual.map(key))
+  return { profileId, usual: [...current.usual, ...defaults.filter((row) => !saved.has(key(row)))] }
+}
+
 export const DEFAULT_USUAL: UsualPortion[] = [
   { match: 'greek yogurt', quantity: 1.5, unit: 'cup', slot: 'breakfast' },
   { match: 'greek yogurt', quantity: 1, unit: 'cup', slot: 'snack' },

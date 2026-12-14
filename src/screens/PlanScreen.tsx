@@ -4,7 +4,7 @@ import { addDays, formatShortDate, todayIso, weekStart } from '../domain/dates.t
 import { MEAL_LABEL } from '../domain/types.ts'
 import { mealAlternatives } from '../meals/generate.ts'
 import type { Recipe } from '../meals/types.ts'
-import { DEFAULT_USUAL, writePortionMemory } from '../nutrition/engine.ts'
+import { DEFAULT_USUAL, mergePortionMemory, writePortionMemory } from '../nutrition/engine.ts'
 import { householdPlanAvailable, shouldReplaceWithSuggestions, SUGGEST_PROMPT } from '../nutrition/planActions.ts'
 import { useRally } from '../state/store.tsx'
 
@@ -43,7 +43,7 @@ export function PlanScreen() {
       </header>
       <p className="lede">The family plan lives here. Import a week from a link. Suggest meals only if you want a fallback from the built-in library.</p>
       <div className="stack" data-testid="plan-actions">
-        {householdPlanAvailable(todayIso()) ? <Button testId="household-plan" onClick={() => { writePortionMemory({ profileId: data.profile.id, usual: DEFAULT_USUAL }); void rally.saveHouseholdPlan() }}>Add the Dec 14–24 plan</Button> : null}
+        {householdPlanAvailable(todayIso()) ? <Button testId="household-plan" onClick={() => { writePortionMemory(mergePortionMemory(data.profile.id, DEFAULT_USUAL)); void rally.saveHouseholdPlan() }}>Add the Dec 14–24 plan</Button> : null}
         <Button tone="ghost" testId="generate-plan" onClick={() => {
           if (!shouldReplaceWithSuggestions(window.confirm(SUGGEST_PROMPT))) return
           setSuggesting(true)

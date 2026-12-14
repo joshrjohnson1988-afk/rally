@@ -343,6 +343,8 @@ export interface MealPlan {
   createdAt: string
   updatedAt: string
   deletedAt?: string
+  /** Set when a suggestion replaced this week. The meals stay so the plan can be restored. */
+  supersededAt?: string
 }
 
 /** Progress photo as stored in a backup file. Blobs cannot live in JSON. */

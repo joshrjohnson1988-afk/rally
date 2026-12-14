@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, formatQuantity, macroEnergyShares, materialQuestions, mealKcal, mealProtein, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal } from './engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, DEFAULT_USUAL, formatQuantity, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal, writePortionMemory } from './engine.ts'
 import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
 import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
@@ -168,6 +168,24 @@ describe('nutrition engine', () => {
     }
     expect(applyPortion(berry, 0.5).calories).toBeCloseTo((berry.perCalories ?? 0) * 0.5, 0)
     expect(applyPortion(berry, 1).calories).toBeCloseTo(berry.perCalories ?? 0, 0)
+  })
+
+  it('keeps a saved portion and fills only the missing defaults', () => {
+    const memory = {
+      getItem: (key: string) => memory.rows.get(key) ?? null,
+      setItem: (key: string, value: string) => { memory.rows.set(key, value) },
+      removeItem: (key: string) => { memory.rows.delete(key) },
+      rows: new Map<string, string>(),
+    }
+    vi.stubGlobal('localStorage', memory)
+    writePortionMemory({ profileId: 'p', usual: [{ match: 'Greek yogurt', quantity: 2, unit: 'cup', slot: 'breakfast' }, { match: 'chia', quantity: 1, unit: 'tbsp' }] })
+    const merged = mergePortionMemory('p', DEFAULT_USUAL)
+    const yogurt = merged.usual.find((row) => row.match === 'Greek yogurt' && row.slot === 'breakfast')
+    expect(yogurt).toEqual({ match: 'Greek yogurt', quantity: 2, unit: 'cup', slot: 'breakfast' })
+    expect(merged.usual.filter((row) => row.match.toLowerCase() === 'greek yogurt')).toHaveLength(2)
+    expect(merged.usual.some((row) => row.match === 'oats' && row.quantity === 0.5)).toBe(true)
+    expect(merged.usual.some((row) => row.match === 'chia')).toBe(true)
+    vi.unstubAllGlobals()
   })
 
   it('picks the meal from the clock', () => {
