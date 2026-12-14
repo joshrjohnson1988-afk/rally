@@ -137,12 +137,12 @@ export function EatScreen() {
         <DrinksTab waterMl={water} drinks={drinks} units={data.profile.units} />
       )}
       <Sheet open={open} title={draft.id ? 'Edit food' : `Add ${MEAL_LABEL[meal].toLowerCase()}`} onClose={() => setOpen(false)}>
-        <Field label="Name"><input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
+        <Field label="Name"><input data-testid="food-name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
         <Field label="Calories"><input inputMode="numeric" data-testid="food-calories" value={draft.calories} onChange={(event) => setDraft({ ...draft, calories: event.target.value })} /></Field>
         <div className="split">
-          <Field label="Protein"><input inputMode="decimal" value={draft.protein} onChange={(event) => setDraft({ ...draft, protein: event.target.value })} /></Field>
-          <Field label="Carbs"><input inputMode="decimal" value={draft.carbs} onChange={(event) => setDraft({ ...draft, carbs: event.target.value })} /></Field>
-          <Field label="Fat"><input inputMode="decimal" value={draft.fat} onChange={(event) => setDraft({ ...draft, fat: event.target.value })} /></Field>
+          <Field label="Protein"><input inputMode="decimal" data-testid="food-protein" value={draft.protein} onChange={(event) => setDraft({ ...draft, protein: event.target.value })} /></Field>
+          <Field label="Carbs"><input inputMode="decimal" data-testid="food-carbs" value={draft.carbs} onChange={(event) => setDraft({ ...draft, carbs: event.target.value })} /></Field>
+          <Field label="Fat"><input inputMode="decimal" data-testid="food-fat" value={draft.fat} onChange={(event) => setDraft({ ...draft, fat: event.target.value })} /></Field>
         </div>
         {!draft.id ? (
           <label className="check">

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { Icon, Wordmark } from '../components/Icon.tsx'
 import { Sparkline } from '../components/Sparkline.tsx'
 import { ProgressBar, ProgressRing } from '../components/system.tsx'
-import { DateStepper, Sheet } from '../components/ui.tsx'
+import { Sheet } from '../components/ui.tsx'
+import { todayIso } from '../domain/dates.ts'
+import { formatShortDate } from '../domain/dates.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
 import type { ProfileData } from '../domain/types.ts'
 import { buildToday } from '../domain/today.ts'
@@ -13,80 +15,99 @@ import { useRally } from '../state/store.tsx'
 export function TodayScreen() {
   const rally = useRally()
   const data = rally.bundle
-  const [quick, setQuick] = useState<'steps' | null>(null)
+  const [quick, setQuick] = useState(false)
   const [steps, setSteps] = useState('')
   const model = useMemo(() => (data ? buildToday(data, rally.viewDate) : null), [data, rally.viewDate])
   if (!data || !model) return null
   const units = data.profile.units
+  const waterAdd = units === 'us' ? 8 * 29.5735295625 : 250
+  const today = todayIso()
 
   return (
     <main className="page today">
-      <header className="topbar">
+      <header className="topbar today-head">
         <Wordmark />
+        <div className="date-pill" aria-label="Date">
+          <button type="button" aria-label="Previous day" onClick={() => rally.shiftDate(-1)}>‹</button>
+          <span>{rally.viewDate === today ? 'Today' : formatShortDate(rally.viewDate)}</span>
+          <button type="button" aria-label="Next day" onClick={() => rally.shiftDate(1)} disabled={rally.viewDate >= today}>›</button>
+        </div>
       </header>
       <h1 className="greeting">{model.greeting}, <em>{data.profile.name}</em></h1>
-      <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
       <ChallengeCard model={model} />
-      <Link to="/eat" className="hero-card hero-split" aria-label="Open nutrition">
+      <Link to="/eat" className="hero-card nutrition-hero" aria-label="Open nutrition">
         <ProgressRing
+          hero
           tone="cal"
           label="Calories"
           display={Math.round(model.eaten.calories).toLocaleString()}
-          sub={`${model.remainingCalories >= 0 ? model.remainingCalories.toLocaleString() : Math.abs(model.remainingCalories).toLocaleString()} ${model.remainingCalories >= 0 ? 'left' : 'over'}`}
+          sub={`of ${Math.round(model.calories.max).toLocaleString()}`}
           value={model.eaten.calories}
           max={model.calories.max}
         />
         <div className="macro-row">
-          <Macro label="Protein" grams={model.eaten.protein} max={model.protein.max} tone="protein" />
-          <Macro label="Carbs" grams={model.eaten.carbs} max={Math.max(1, model.calories.max / 4)} tone="water" />
-          <Macro label="Fat" grams={model.eaten.fat} max={Math.max(1, model.calories.max / 9)} tone="activity" />
+          <Macro label="Protein" grams={model.eaten.protein} target={data.settings.proteinTargetG} tone="protein" icon="drop" />
+          <Macro label="Carbs" grams={model.eaten.carbs} target={data.settings.carbsTargetG} tone="carbs" icon="flame" />
+          <Macro label="Fat" grams={model.eaten.fat} target={data.settings.fatTargetG} tone="fat" icon="moon" />
         </div>
       </Link>
       <section className="metric-grid" aria-label="Activity">
-        <article className="metric-card tone-water">
-          <header><span><Icon name="drop" size={18} /> Water</span><strong>{formatWater(model.water.value, units)}</strong></header>
-          <p className="muted">of {formatWater(model.water.max, units)}</p>
-          <ProgressBar value={model.water.value / Math.max(1, model.water.max)} tone="water" label="Water" />
-          <div className="pair">
-            <button type="button" className="quick-add" data-testid="water-add" onClick={() => void rally.addDrink('water', { amountMl: units === 'us' ? 8 * 29.5735295625 : 250 })}>+{units === 'us' ? '8 oz' : '250 ml'}</button>
-          </div>
-        </article>
-        <article className="metric-card">
-          <header><span><Icon name="steps" size={18} /> Steps</span><strong>{model.steps.toLocaleString()}</strong></header>
-          <p className="muted">of {model.stepsTarget.toLocaleString()}</p>
-          <ProgressBar value={model.steps / Math.max(1, model.stepsTarget)} tone="activity" label="Steps" />
-          <button type="button" className="quick-add" onClick={() => { setSteps(model.steps ? String(model.steps) : ''); setQuick('steps') }}>Update</button>
-        </article>
-        <article className="metric-card tone-activity">
-          <header><span><Icon name="move" size={18} /> Move</span><strong>{model.workout?.minutes ?? 0}m</strong></header>
-          <p className="muted">{model.workout?.done ? model.workout.label : 'Not logged'}</p>
-          <ProgressBar value={model.workout?.done ? 1 : 0} tone="activity" label="Movement" />
-          <button type="button" className="quick-add" data-testid="quick-walk" onClick={() => void rally.addWorkout({ type: 'walk', minutes: 30 })}>+ 30 min walk</button>
-        </article>
-        <article className="metric-card">
-          <header><span><Icon name="flame" size={18} /> Soda</span><strong>{model.sodaRegular}</strong></header>
-          <p className="muted">{model.sodaRegular === 0 ? 'None today' : 'Counts against the goal'}</p>
-          <div className="pair">
-            <button type="button" className="quick-add" data-testid="soda-regular" onClick={() => void rally.addDrink('soda')}>+1</button>
-            <button type="button" className="quick-add" data-testid="soda-zero" onClick={() => void rally.addDrink('soda-zero')}>Zero</button>
-          </div>
-        </article>
+        <Metric
+          tone="water"
+          icon="drop"
+          label="Water"
+          value={formatWater(model.water.value, units)}
+          target={formatWater(model.water.max, units)}
+          progress={model.water.value / Math.max(1, model.water.max)}
+          done={model.water.value >= model.water.max}
+          onAdd={() => void rally.addDrink('water', { amountMl: waterAdd })}
+          addLabel="Add water"
+          testId="water-add"
+        />
+        <Metric
+          tone="activity"
+          icon="steps"
+          label="Steps"
+          value={model.steps.toLocaleString()}
+          target={model.stepsTarget.toLocaleString()}
+          progress={model.steps / Math.max(1, model.stepsTarget)}
+          done={model.steps >= model.stepsTarget && model.stepsTarget > 0}
+          onAdd={() => { setSteps(model.steps ? String(model.steps) : ''); setQuick(true) }}
+          addLabel="Update steps"
+          testId="steps-add"
+        />
+        <Metric
+          tone="activity"
+          icon="move"
+          label="Move"
+          value={`${model.workout?.minutes ?? 0}m`}
+          target={model.workout?.done ? model.workout.label : 'Not logged'}
+          progress={model.workout?.done ? 1 : 0}
+          done={Boolean(model.workout?.done)}
+          onAdd={() => void rally.addWorkout({ type: 'walk', minutes: 30 })}
+          addLabel="Log a 30 minute walk"
+          testId="quick-walk"
+        />
       </section>
+      <div className="soda-row">
+        <span><Icon name="flame" size={16} /> Soda <strong>{model.sodaRegular}</strong> <span className="muted">{model.sodaRegular === 0 ? 'none today' : 'logged'}</span></span>
+        <span>
+          <button type="button" className="icon-plus" data-testid="soda-regular" aria-label="Log regular soda" onClick={() => void rally.addDrink('soda')}>+</button>
+          <button type="button" className="icon-plus" data-testid="soda-zero" aria-label="Log zero soda" onClick={() => void rally.addDrink('soda-zero')}>0</button>
+        </span>
+      </div>
       <Link to="/progress" className="hero-card">
-        <header className="row-head"><h2>Weight</h2><span className="muted">Progress</span></header>
+        <header className="row-head"><h2>Weight</h2><Icon name="chevron" size={18} /></header>
         {model.weight.points.length < 2 ? (
           <p className="muted">Log at least two weigh-ins. A single number is not a trend.</p>
         ) : (
           <>
-            <p>
-              <strong>{model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : '—'}</strong>
-              <span className="muted"> {model.weight.changeKg != null ? `${model.weight.changeKg > 0 ? '+' : ''}${formatWeight(model.weight.changeKg, units)} from start` : ''}</span>
-            </p>
-            <p className="muted">
-              Start {model.weight.startKg != null ? formatWeight(model.weight.startKg, units) : '—'}
-              {model.weight.goalKg != null ? ` · Goal ${formatWeight(model.weight.goalKg, units)}` : ''}
-            </p>
             <Sparkline points={model.weight.points} units={units} />
+            <div className="stat-chips">
+              <span>Start {model.weight.startKg != null ? formatWeight(model.weight.startKg, units) : '—'}</span>
+              <span>Now {model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : '—'}</span>
+              <span>Goal {model.weight.goalKg != null ? formatWeight(model.weight.goalKg, units) : '—'}</span>
+            </div>
           </>
         )}
       </Link>
@@ -102,14 +123,18 @@ export function TodayScreen() {
           </div>
         ))}
       </section>
-      <section className="hero-card">
-        <header className="row-head">
-          <h2>Today's focus</h2>
-          <span className="pill">Rule-based</span>
-        </header>
-        {model.focus.map((item) => (
-          <p key={item.title}><strong>{item.title}.</strong> <span className="muted">{item.detail}</span></p>
-        ))}
+      <section className="hero-card focus-card">
+        <span className="icon-chip protein" aria-hidden><Icon name="check" size={16} /></span>
+        <div style={{ flex: 1 }}>
+          <header className="row-head">
+            <h2>Today's focus</h2>
+            <span className="pill">Rule-based</span>
+          </header>
+          {model.focus.map((item) => (
+            <p key={item.title}><strong>{item.title}.</strong> <span className="muted">{item.detail}</span></p>
+          ))}
+        </div>
+        <Icon name="chevron" size={18} />
       </section>
       <section className="hero-card">
         <h2>Recent</h2>
@@ -120,19 +145,19 @@ export function TodayScreen() {
         ))}
       </section>
       <PlannedToday data={data} date={rally.viewDate} onEat={(planId, mealId) => void rally.logPlannedMeal(planId, mealId)} />
-      <Sheet open={quick === 'steps'} title="Steps" onClose={() => setQuick(null)}>
+      <Sheet open={quick} title="Steps" onClose={() => setQuick(false)}>
         <form
           onSubmit={(event) => {
             event.preventDefault()
             void rally.setSteps(Number(steps) || 0)
-            setQuick(null)
+            setQuick(false)
           }}
         >
           <label className="field">
             <span>Steps today</span>
-            <input inputMode="numeric" value={steps} onChange={(event) => setSteps(event.target.value)} />
+            <input inputMode="numeric" data-testid="steps-input" value={steps} onChange={(event) => setSteps(event.target.value)} />
           </label>
-          <button type="submit" className="btn">Save steps</button>
+          <button type="submit" className="btn" data-testid="save-steps">Save steps</button>
         </form>
       </Sheet>
     </main>
@@ -142,31 +167,80 @@ export function TodayScreen() {
 function ChallengeCard({ model }: { model: NonNullable<ReturnType<typeof buildToday>> }) {
   const challenge = model.challenge
   if (!challenge) return <p className="muted">No challenge yet. Add one from Goals.</p>
+  const pct = Math.round(challenge.progress * 100)
   return (
-    <section className="hero-card">
+    <section className="hero-card challenge-card">
       <header className="row-head">
-        <h2>{challenge.name}</h2>
-        <span className="muted">{challenge.ended ? 'Complete' : challenge.started ? `Week ${challenge.weekIndex} of ${challenge.lengthWeeks}` : 'Not started'}</span>
+        <span className="chip-flame"><Icon name="flame" size={14} /> {model.streaks.soda}</span>
+        <strong>{challenge.ended ? 'Complete' : challenge.started ? `Week ${challenge.weekIndex} of ${challenge.lengthWeeks}` : 'Not started'}</strong>
+        <span>{challenge.started || challenge.ended ? `${pct}%` : ''}</span>
       </header>
-      {challenge.started || challenge.ended ? (
-        <p className="muted">Day {challenge.dayIndex} of {challenge.totalDays}</p>
-      ) : (
-        <p className="muted">{model.weekLabel}</p>
-      )}
       <ProgressBar value={challenge.progress} label="Challenge progress" />
-      <div className="milestone-row" aria-label="Weeks">
-        {challenge.milestones.map((mark) => <i key={mark.week} className={mark.reached ? 'on' : ''} title={`Week ${mark.week}`} />)}
+      <div className="milestone-row" aria-hidden="true">
+        {challenge.milestones.map((mark) => <i key={mark.week} className={mark.reached ? 'on' : ''} />)}
       </div>
     </section>
   )
 }
 
-function Macro({ label, grams, max, tone }: { label: string; grams: number; max: number; tone: 'protein' | 'water' | 'activity' }) {
+function Macro({
+  label,
+  grams,
+  target,
+  tone,
+  icon,
+}: {
+  label: string
+  grams: number
+  target?: number
+  tone: 'protein' | 'carbs' | 'fat'
+  icon: 'drop' | 'flame' | 'moon'
+}) {
+  const max = target && target > 0 ? target : Math.max(grams, 1)
   return (
-    <div>
-      <p><span>{label}</span><span>{Math.round(grams)} g</span></p>
-      <ProgressBar value={grams / Math.max(1, max)} tone={tone} label={label} />
+    <div className="macro-line">
+      <span className={`icon-chip ${tone}`}><Icon name={icon} size={14} /></span>
+      <div>
+        <p><span>{label}</span><span>{Math.round(grams)}g{target ? ` / ${Math.round(target)}g` : ''}</span></p>
+        <ProgressBar value={grams / max} tone={tone === 'carbs' ? 'activity' : tone} label={label} />
+      </div>
     </div>
+  )
+}
+
+function Metric({
+  tone,
+  icon,
+  label,
+  value,
+  target,
+  progress,
+  done,
+  onAdd,
+  addLabel,
+  testId,
+}: {
+  tone: 'water' | 'activity'
+  icon: 'drop' | 'steps' | 'move'
+  label: string
+  value: string
+  target: string
+  progress: number
+  done: boolean
+  onAdd: () => void
+  addLabel: string
+  testId?: string
+}) {
+  return (
+    <article className={`metric-card tone-${tone}`}>
+      {done ? <span className="check-badge" aria-label="Complete"><Icon name="check" size={12} /></span> : null}
+      <Icon name={icon} size={16} />
+      <span className="muted">{label}</span>
+      <strong>{value}</strong>
+      <span className="muted">/ {target}</span>
+      <ProgressBar value={progress} tone={tone === 'water' ? 'water' : 'activity'} label={label} />
+      <button type="button" className="icon-plus" data-testid={testId} aria-label={addLabel} onClick={onAdd}>+</button>
+    </article>
   )
 }
 
@@ -186,7 +260,7 @@ function PlannedToday({ data, date, onEat }: { data: ProfileData; date: string; 
               <strong>{meal.name}</strong>
               <p className="muted">{MEAL_LABEL[meal.slot]} · {meal.calories} cal</p>
             </div>
-            <button type="button" className="quick-add" data-testid="ate-this" disabled={eaten} onClick={() => onEat(plan!.id, meal.id)}>{eaten ? 'Ate' : 'Ate this'}</button>
+            <button type="button" className="icon-plus" data-testid="ate-this" disabled={eaten} onClick={() => onEat(plan!.id, meal.id)}>{eaten ? '✓' : '+'}</button>
           </div>
         )
       })}

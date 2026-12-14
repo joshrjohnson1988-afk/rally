@@ -29,7 +29,7 @@ describe('pasted setup codes', () => {
     expect(parsed.ok).toBe(true)
     if (parsed.ok) {
       expect(parsed.value.profile.name).toBe('Demo')
-      expect(parsed.value.bodyCheckIn?.date).toBe('2026-06-01')
+      expect(parsed.value.bodyCheckIn?.date).toBe('2026-12-05')
     }
   })
 

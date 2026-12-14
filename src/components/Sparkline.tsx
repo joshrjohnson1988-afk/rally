@@ -14,10 +14,18 @@ export function Sparkline({ points, units }: { points: { date: string; kg: numbe
     const y = 8 + (1 - (point.kg - min) / span) * (height - 16)
     return { ...point, x, y }
   })
-  const path = coords.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+  const line = coords.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+  const area = `${line} L ${width} ${height} L 0 ${height} Z`
   return (
     <svg className="spark" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Weight trend from logged weigh-ins">
-      <path d={path} fill="none" stroke="var(--lime)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lime)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--lime)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#spark-fill)" stroke="none" />
+      <path d={line} fill="none" stroke="var(--lime)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
       {coords.map((point) => (
         <circle key={point.date} cx={point.x} cy={point.y} r="3.5" fill="var(--lime)">
           <title>{formatShortDate(point.date)} {formatWeight(point.kg, units)}</title>

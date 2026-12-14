@@ -15,6 +15,8 @@
   "settings": {
     "calorieTarget": 1900,
     "proteinTargetG": 120,
+    "carbsTargetG": 190,
+    "fatTargetG": 55,
     "waterTargetOz": 64,
     "nightSnackHour": 20,
     "weekStartsOn": 1,
@@ -26,7 +28,7 @@
   "program": {
     "name": "Sample 8-week challenge",
     "lengthWeeks": 8,
-    "startDate": "2026-06-01"
+    "startDate": "2026-12-05"
   },
   "goals": [
     {
@@ -121,7 +123,7 @@
     }
   ],
   "bodyCheckIn": {
-    "date": "2026-06-01",
+    "date": "2026-12-05",
     "weightLb": 160,
     "waistIn": 30,
     "chestIn": 36,

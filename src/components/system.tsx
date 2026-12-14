@@ -48,7 +48,7 @@ export function ProgressBar({
   label,
 }: {
   value: number
-  tone?: 'lime' | 'water' | 'activity' | 'protein'
+  tone?: 'lime' | 'water' | 'activity' | 'protein' | 'fat'
   label?: string
 }) {
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100)
@@ -73,6 +73,7 @@ export function ProgressRing({
   value,
   max,
   tone = 'lime',
+  hero = false,
 }: {
   label: string
   display: string
@@ -80,29 +81,42 @@ export function ProgressRing({
   value: number
   max: number
   tone?: 'lime' | 'protein' | 'water' | 'activity' | 'cal' | 'pro'
+  hero?: boolean
 }) {
   const mapped = tone === 'cal' ? 'lime' : tone === 'pro' ? 'protein' : tone
   const pct = max <= 0 ? 0 : Math.max(0, Math.min(1, value / max))
-  const radius = 36
+  const radius = hero ? 58 : 36
+  const box = hero ? 150 : 96
   const circ = 2 * Math.PI * radius
+  const stroke = hero ? 'url(#ring-lime)' : mapped === 'activity' ? 'var(--activity)' : undefined
   return (
-    <div className={cx('ring', `ring-${mapped === 'lime' ? 'cal' : mapped === 'protein' ? 'pro' : 'water'}`)}>
-      <svg viewBox="0 0 96 96" role="img" aria-label={`${label} ${display} of ${sub}`}>
-        <circle className="ring-track" cx="48" cy="48" r={radius} />
+    <div className={cx('ring', hero && 'ring-hero', `ring-${mapped === 'lime' ? 'cal' : mapped === 'protein' ? 'pro' : 'water'}`)}>
+      <svg viewBox={`0 0 ${box} ${box}`} role="img" aria-label={`${label} ${display} of ${sub}`}>
+        {hero ? (
+          <defs>
+            <linearGradient id="ring-lime" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#eaff8a" />
+              <stop offset="100%" stopColor="#8fd10a" />
+            </linearGradient>
+          </defs>
+        ) : null}
+        <circle className="ring-track" cx={box / 2} cy={box / 2} r={radius} strokeWidth={hero ? 12 : 8} />
         <circle
           className="ring-value"
-          cx="48"
-          cy="48"
+          cx={box / 2}
+          cy={box / 2}
           r={radius}
+          strokeWidth={hero ? 12 : 8}
+          stroke={stroke}
           strokeDasharray={`${circ * pct} ${circ}`}
-          style={mapped === 'activity' ? { stroke: 'var(--activity)' } : undefined}
         />
       </svg>
       <div className="ring-copy">
+        {hero ? <span className="ring-flame"><Icon name="flame" size={16} /></span> : null}
         <strong>{display}</strong>
         <span>{sub}</span>
       </div>
-      <em>{label}</em>
+      {hero ? null : <em>{label}</em>}
     </div>
   )
 }

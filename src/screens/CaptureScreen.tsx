@@ -12,17 +12,17 @@ const AI_OPTIONS: { icon: IconName; label: string; detail: string }[] = [
   { icon: 'text', label: 'Text', detail: 'Describe it in a sentence' },
 ]
 
-const MANUAL: { to: string; label: string; detail: string }[] = [
-  { to: '/eat', label: 'Log food or a drink', detail: 'Search, favorites, and manual entry' },
-  { to: '/move', label: 'Log a workout', detail: 'Walk, gym, and the other types' },
-  { to: '/body', label: 'Log weight', detail: 'Body check-in' },
-  { to: '/plan', label: 'Meal plan', detail: 'Imported meals and suggestions' },
-  { to: '/settings', label: 'Paste a setup code', detail: 'Import goals without a link' },
+const MANUAL: { to: string; icon: IconName; label: string; detail: string }[] = [
+  { to: '/eat', icon: 'eat', label: 'Log food or a drink', detail: 'Search, favorites, and manual entry' },
+  { to: '/move', icon: 'move', label: 'Log a workout', detail: 'Walk, gym, and the other types' },
+  { to: '/body', icon: 'scale', label: 'Log weight', detail: 'Body check-in' },
+  { to: '/plan', icon: 'week', label: 'Meal plan', detail: 'Imported meals and suggestions' },
+  { to: '/settings', icon: 'download', label: 'Paste a setup code', detail: 'Import goals without a link' },
 ]
 
 export function CaptureScreen() {
   return (
-    <main className="page">
+    <main className="page capture-page">
       <header className="topbar">
         <div>
           <h1>Capture</h1>
@@ -34,10 +34,10 @@ export function CaptureScreen() {
         <p className="muted">These inputs will classify a photo, label, barcode, or note once a server exists. Nothing here sends data or invents a result.</p>
         <div>
           {AI_OPTIONS.map((option) => (
-            <div key={option.label} className="capture-option" aria-disabled="true">
-              <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div key={option.label} className="capture-option is-off" aria-disabled="true">
+              <span className="action-copy">
                 <Icon name={option.icon} />
-                <span><strong>{option.label}</strong><small className="muted" style={{ display: 'block' }}>{option.detail}</small></span>
+                <span><strong>{option.label}</strong><small className="muted">{option.detail}</small></span>
               </span>
               <em className="pill">Unavailable</em>
             </div>
@@ -46,10 +46,14 @@ export function CaptureScreen() {
       </section>
       <section className="hero-card">
         <h2>Log it yourself</h2>
-        <nav className="menu-list">
+        <nav>
           {MANUAL.map((item) => (
-            <Link key={item.to} to={item.to}>
-              <span><strong>{item.label}</strong><small className="muted" style={{ display: 'block', fontWeight: 450 }}>{item.detail}</small></span>
+            <Link key={item.to} to={item.to} className="action-row">
+              <span className="action-copy">
+                <Icon name={item.icon} />
+                <span><strong>{item.label}</strong><small className="muted">{item.detail}</small></span>
+              </span>
+              <Icon name="chevron" size={18} />
             </Link>
           ))}
         </nav>
