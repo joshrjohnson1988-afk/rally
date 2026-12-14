@@ -4,10 +4,10 @@ import { Icon } from '../components/Icon.tsx'
 import { ProgressRing, SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
-import { defaultMealForHour } from '../domain/dates.ts'
-import { buildNutritionDay } from '../domain/nutritionDay.ts'
+import { defaultMealForHour, formatTimeLabel } from '../domain/dates.ts'
+import { buildNutritionDay, copyFoods, foodsByMeal } from '../domain/nutritionDay.ts'
 import { formatWater } from '../domain/units.ts'
-import { MEAL_LABEL } from '../domain/types.ts'
+import { MEAL_LABEL, MEAL_ORDER } from '../domain/types.ts'
 import type { FoodEntry, MealType, ProfileData } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 import { rescaleLoggedQuantity } from '../food/model.ts'
@@ -24,6 +24,9 @@ export function EatScreen() {
   const [open, setOpen] = useState(Boolean(savedFood?.open))
   const [draft, setDraft] = useState(savedFood ?? { open: false, id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
   const [undoFood, setUndoFood] = useState<FoodEntry | null>(null)
+  const [undoMeal, setUndoMeal] = useState<FoodEntry[] | null>(null)
+  const [copySlot, setCopySlot] = useState<MealType | null>(null)
+  const [copyDate, setCopyDate] = useState(rally.viewDate)
   const [basis, setBasis] = useState<{ calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number } | null>(null)
   const foods = (data?.foods ?? []).filter((food) => food.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const drinks = (data?.drinks ?? []).filter((drink) => drink.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
@@ -120,20 +123,74 @@ export function EatScreen() {
         <>
           <FoodSearch meal={meal} onMeal={setMeal} favorites={favorites} recent={recent} onCustom={openNew} />
           <Button testId="add-food" onClick={openNew}>Add {MEAL_LABEL[meal].toLowerCase()}</Button>
-          <section className="stack">
-            {foods.length ? foods.map((food) => {
-              const late = isNightSnack(food, data.settings.nightSnackHour)
-              const amount = loggedFoodAmount(food.quantity, food.servingLabel)
-              return (
-                <article key={food.id} className="row">
-                  <button type="button" className="food-hit" onClick={() => openEdit(food)}>
-                    <strong>{food.name}</strong>
-                    <p>{MEAL_LABEL[food.meal]}{amount ? ` · ${amount}` : ''} · {food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{late ? ' · night snack' : ''}</p>
-                  </button>
-                  <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => { setUndoFood(food); void rally.removeFood(food.id) }}><Icon name="trash" /></button>
-                </article>
-              )
-            }) : <Empty title="Nothing logged" body="Tap a favorite or add something from the list." />}
+          <section className="stack" data-testid="meal-timeline">
+            {foodsByMeal(foods).length ? foodsByMeal(foods).map((group) => (
+              <section key={group.slot}>
+                <header className="row-head">
+                  <h2>{group.label}</h2>
+                  <button type="button" className="text-btn" onClick={() => { setCopySlot(group.slot); setCopyDate(rally.viewDate) }}>Copy</button>
+                  <button type="button" className="text-btn" onClick={() => { setUndoMeal(group.items); setUndoFood(null); for (const item of group.items) void rally.removeFood(item.id) }}>Remove meal</button>
+                </header>
+                {copySlot === group.slot ? (
+                  <form className="pair" onSubmit={(event) => {
+                    event.preventDefault()
+                    const copies = copyFoods(group.items, group.items.map((item) => item.id), copyDate, () => crypto.randomUUID(), new Date().toISOString())
+                    for (const item of copies) {
+                      void rally.addFood({
+                        id: item.id,
+                        name: item.name,
+                        calories: item.nutritionSnapshot?.calories ?? item.calories,
+                        protein: item.nutritionSnapshot?.protein ?? item.protein,
+                        carbs: item.nutritionSnapshot?.carbs ?? item.carbs,
+                        fat: item.nutritionSnapshot?.fat ?? item.fat,
+                        quantity: item.nutritionSnapshot?.quantity ?? item.quantity,
+                        servingLabel: item.nutritionSnapshot?.servingLabel ?? item.servingLabel,
+                        meal: item.meal,
+                        date: item.date,
+                        source: item.nutritionSnapshot?.source ?? item.source,
+                        externalId: item.nutritionSnapshot?.externalId ?? item.externalId,
+                        servingId: item.nutritionSnapshot?.servingId ?? item.servingId,
+                      })
+                    }
+                    setCopySlot(null)
+                  }}>
+                    <Field label="Copy to"><input type="date" value={copyDate} onChange={(event) => setCopyDate(event.target.value)} /></Field>
+                    <Button type="submit">Confirm copy</Button>
+                  </form>
+                ) : null}
+                {group.items.map((food) => {
+                  const late = isNightSnack(food, data.settings.nightSnackHour)
+                  const amount = loggedFoodAmount(food.quantity, food.servingLabel)
+                  const saved = food.nutritionSnapshot
+                  return (
+                    <article key={food.id} className="row">
+                      <button type="button" className="food-hit" onClick={() => openEdit(food)}>
+                        <strong>{food.name}</strong>
+                        <p>{loggedClock(food.loggedAt)}{amount ? ` · ${amount}` : ''} · {saved?.calories ?? food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{food.source ? ` · ${food.source}` : ''}{late ? ' · night snack' : ''}</p>
+                      </button>
+                      <select className="meal-move" aria-label={`Move ${food.name}`} value={food.meal} onChange={(event) => void rally.addFood({
+                        id: food.id,
+                        name: food.name,
+                        calories: saved?.calories ?? food.calories,
+                        protein: saved?.protein ?? food.protein,
+                        carbs: saved?.carbs ?? food.carbs,
+                        fat: saved?.fat ?? food.fat,
+                        quantity: saved?.quantity ?? food.quantity,
+                        servingLabel: saved?.servingLabel ?? food.servingLabel,
+                        meal: event.target.value as MealType,
+                        date: food.date,
+                        source: saved?.source ?? food.source,
+                        externalId: saved?.externalId ?? food.externalId,
+                        servingId: saved?.servingId ?? food.servingId,
+                      })}>
+                        {MEAL_ORDER.map((slot) => <option key={slot} value={slot}>{MEAL_LABEL[slot]}</option>)}
+                      </select>
+                      <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => { setUndoFood(food); setUndoMeal(null); void rally.removeFood(food.id) }}><Icon name="trash" /></button>
+                    </article>
+                  )
+                })}
+              </section>
+            )) : <Empty title="Nothing logged" body="Tap a favorite or add something from the list." />}
           </section>
         </>
       ) : (
@@ -157,6 +214,12 @@ export function EatScreen() {
         ) : null}
         <Button testId="save-food" onClick={() => void saveFood()}>{draft.id ? 'Save' : 'Log it'}</Button>
       </Sheet>
+      {undoMeal ? (
+        <div className="toast" data-testid="meal-undo" role="status">
+          <span>Meal removed</span>
+          <button type="button" onClick={() => { for (const item of undoMeal) void rally.addFood({ id: item.id, name: item.name, calories: item.nutritionSnapshot?.calories ?? item.calories, protein: item.nutritionSnapshot?.protein ?? item.protein, carbs: item.nutritionSnapshot?.carbs ?? item.carbs, fat: item.nutritionSnapshot?.fat ?? item.fat, quantity: item.quantity, servingLabel: item.servingLabel, meal: item.meal, source: item.source, externalId: item.externalId, servingId: item.servingId, date: item.date }); setUndoMeal(null) }}>Undo</button>
+        </div>
+      ) : null}
       {undoFood ? (
         <div className="toast" data-testid="food-undo" role="status">
           <span>Removed</span>
@@ -225,6 +288,12 @@ function DrinksTab({
       ))}
     </section>
   )
+}
+
+function loggedClock(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return formatTimeLabel(`${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`)
 }
 
 function NutritionSummary({ data, date }: { data: ProfileData; date: string }) {

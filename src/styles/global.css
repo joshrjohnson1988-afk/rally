@@ -626,6 +626,7 @@ details { display: flex; flex-direction: column; gap: 10px; }
   display: grid;
   place-items: center;
 }
+.meal-move { min-height: 44px; min-width: 44px; }
 .icon-plus {
   width: 44px;
   height: 44px;
