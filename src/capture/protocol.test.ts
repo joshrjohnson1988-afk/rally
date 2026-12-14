@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billedOutputTokens, DEFAULT_GEMINI_MODEL, estimateCostUsd, itemFingerprint, nextStepTotal, scaleItem, signToken, spendAllows, validateCapture, verifyToken } from './protocol.ts'
+import { billedOutputTokens, calorieGaps, DEFAULT_GEMINI_MODEL, estimateCostUsd, itemFingerprint, nextStepTotal, scaleItem, signToken, spendAllows, validateCapture, verifyToken } from './protocol.ts'
 import type { CaptureItem } from './protocol.ts'
 
 const food: CaptureItem = {
@@ -52,6 +52,16 @@ describe('capture protocol', () => {
     expect(estimateCostUsd(0, 1_000_000, 'gemini-3.5-flash')).toBeCloseTo(9)
     expect(estimateCostUsd(1_000_000, 1_000_000, 'gemini-9-unknown')).toBeCloseTo(1.5 + 9)
     expect(billedOutputTokens(400, 50)).toBe(450)
+    const thin = validateCapture({
+      format: 'rally-capture', kind: 'multiple', confidence: 0.6,
+      items: [{ recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.6, quantity: 3 }],
+    })
+    expect(thin.ok && calorieGaps(thin.value).length).toBe(1)
+    const full = validateCapture({
+      format: 'rally-capture', kind: 'food', confidence: 0.8,
+      items: [{ ...food, protein: 12, carbs: 1, fat: 10 }],
+    })
+    expect(full.ok && calorieGaps(full.value)).toEqual([])
     expect(nextStepTotal(7200, 8420, true)).toBe(8420)
     expect(nextStepTotal(1000, 500, false)).toBe(1500)
   })

@@ -1,3 +1,4 @@
+import { todayIso } from '../domain/dates.ts'
 import { bytesSha256, validateCapture } from './protocol.ts'
 import type { CaptureResult } from './protocol.ts'
 
@@ -44,7 +45,7 @@ export async function analyzeCapture(input: { text?: string; imageBase64?: strin
     response = await fetch(`${base}/v1/analyze`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, today: todayIso() }),
     })
   } catch {
     throw new Error('AI Capture needs internet. Manual logging still works.')

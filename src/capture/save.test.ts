@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, resolvedWeightKg, settleFutureDate } from './save.ts'
+import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, resolvedWeightKg, settleCaptureDate, settleFutureDate } from './save.ts'
 import type { CaptureItem } from './protocol.ts'
 
 const weight: CaptureItem = {
@@ -54,5 +54,9 @@ describe('capture save', () => {
     expect(settled.item.date).toBe('2026-12-14')
     expect(settled.futureDate).toBe('2026-12-20')
     expect(settleFutureDate(weight, '2026-12-14').futureDate).toBeUndefined()
+    const stale = settleCaptureDate({ ...weight, date: '2024-12-14' }, '2026-12-14')
+    expect(stale.item.date).toBe('2026-12-14')
+    expect(stale.staleDate).toBe('2024-12-14')
+    expect(settleCaptureDate({ ...weight, date: '2026-12-01' }, '2026-12-14').staleDate).toBeUndefined()
   })
 })

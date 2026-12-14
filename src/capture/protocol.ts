@@ -67,6 +67,23 @@ export function validateCapture(input: unknown): { ok: true; value: CaptureResul
   return { ok: true, value: { format: CAPTURE_FORMAT, kind: raw.kind as CaptureResult['kind'], confidence: raw.confidence, question: raw.question as string | undefined, items } }
 }
 
+/** Food, and any drink that is not water, must carry a numeric calorie count. */
+export function calorieGaps(result: CaptureResult): string[] {
+  const gaps: string[] = []
+  result.items.forEach((item, index) => {
+    const needsCalories = item.recordType === 'food' || (item.recordType === 'drink' && item.drinkKind !== 'water')
+    if (!needsCalories || (typeof item.calories === 'number' && Number.isFinite(item.calories))) return
+    const fields = ['calories']
+    if (item.recordType === 'food') {
+      for (const key of ['protein', 'carbs', 'fat'] as const) {
+        if (typeof item[key] !== 'number') fields.push(key)
+      }
+    }
+    gaps.push(`Item ${index + 1} "${item.name}" is missing ${fields.join(', ')}. Every food needs numeric calories, protein, carbs, and fat.`)
+  })
+  return gaps
+}
+
 function validateItem(input: unknown): CaptureItem | string {
   if (!input || typeof input !== 'object') return 'Each item must be an object.'
   const item = input as Record<string, unknown>

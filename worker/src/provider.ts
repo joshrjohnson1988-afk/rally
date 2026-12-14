@@ -4,6 +4,8 @@ export interface ProviderInput {
   text?: string
   imageBase64?: string
   mime?: string
+  today?: string
+  extra?: string
 }
 
 export interface ProviderOutput {
@@ -27,7 +29,7 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
     throw new ProviderError('The AI provider key is not configured on the worker.', 503)
   }
   const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
-  const parts: Record<string, unknown>[] = [{ text: PROMPT }]
+  const parts: Record<string, unknown>[] = [{ text: buildPrompt(input.today, input.extra) }]
   if (input.text) parts.push({ text: input.text })
   if (input.imageBase64) {
     parts.push({ inlineData: { mimeType: input.mime || 'image/jpeg', data: input.imageBase64 } })
@@ -46,7 +48,14 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
       },
     }),
   })
-  if (!response.ok) throw new ProviderError('The model request failed. Nothing was saved.', 502)
+  if (!response.ok) {
+    await response.arrayBuffer().catch(() => undefined)
+    if (response.status === 429) {
+      throw new ProviderError('AI is busy, try again in a minute.', 429, response.headers.get('retry-after') ?? undefined)
+    }
+    if (response.status >= 500) throw new ProviderError('AI service unavailable.', 503)
+    throw new ProviderError('The model request failed. Nothing was saved.', 502)
+  }
   const payload = await response.json() as {
     usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
     candidates?: { content?: { parts?: { text?: string }[] } }[]
@@ -63,10 +72,21 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
 
 export class ProviderError extends Error {
   status: number
-  constructor(message: string, status: number) {
+  retryAfter?: string
+  constructor(message: string, status: number, retryAfter?: string) {
     super(message)
     this.status = status
+    this.retryAfter = retryAfter
   }
+}
+
+function buildPrompt(today: string | undefined, extra: string | undefined): string {
+  const day = today && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : 'unknown'
+  return `${PROMPT}
+Today is ${day}. If a date shows no year, use the most recent such month and day on or before today. A date up to two days after today still belongs to this year.
+Copy the date shown on any screenshot, including the year when it is printed. Leave date empty only when no date is visible.
+Every food item in a multiple result must carry numeric calories, protein, carbs, and fat. Do not leave a named food with only quantity and notes.
+${extra ?? ''}`
 }
 
 const PROMPT = `You classify one health note or image for a private tracker. Return only JSON.
@@ -75,7 +95,7 @@ kind is one of: food, drink, label, workout, steps, sleep, body, multiple, unkno
 Each item needs recordType (food, drink, workout, steps, sleep, weight, measurement), name, basis, confidence.
 basis is "estimate" for a photo of food or a guessed portion. basis is "extracted" when the number is printed on a label or screenshot.
 Every food item must include numeric calories (best single estimate), protein, carbs and fat in grams, a portion text (for example "about 1 cup, 3 eggs"), and quantity (a number of servings or pieces). Photo food also includes caloriesLow and caloriesHigh around calories. Never present a photo guess as exact.
-A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout).
+A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout). Each of those food items still needs calories, protein, carbs, and fat.
 A nutrition label's printed calories are extracted, not estimated.
 If several records are visible, kind is "multiple" and items lists each one.
 A daily step total sets stepsAreDailyTotal true. A single walk or run with a duration is a workout, not steps added onto a day.
@@ -108,14 +128,14 @@ const RESPONSE_SCHEMA = {
           name: { type: 'STRING' },
           basis: { type: 'STRING', enum: ['estimate', 'extracted'] },
           confidence: { type: 'NUMBER' },
-          date: { type: 'STRING' },
+          date: { type: 'STRING', description: 'YYYY-MM-DD shown on the screenshot or stated in the note. If the year is missing, use the most recent such date on or before today, allowing up to two days after today. Omit only when no date is visible.' },
           meal: { type: 'STRING', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
-          calories: { type: 'NUMBER' },
+          calories: { type: 'NUMBER', description: 'Required numeric kilocalories on every food item and every non-water drink, including each food inside a multiple result.' },
           caloriesLow: { type: 'NUMBER' },
           caloriesHigh: { type: 'NUMBER' },
-          protein: { type: 'NUMBER' },
-          carbs: { type: 'NUMBER' },
-          fat: { type: 'NUMBER' },
+          protein: { type: 'NUMBER', description: 'Grams. Required on every food item, including each food inside a multiple result.' },
+          carbs: { type: 'NUMBER', description: 'Grams. Required on every food item, including each food inside a multiple result.' },
+          fat: { type: 'NUMBER', description: 'Grams. Required on every food item, including each food inside a multiple result.' },
           portion: { type: 'STRING' },
           quantity: { type: 'NUMBER' },
           drinkKind: { type: 'STRING', enum: ['soda', 'soda-zero', 'water', 'other'] },

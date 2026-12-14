@@ -1,3 +1,4 @@
+import { daysBetween } from '../domain/dates.ts'
 import type { Units } from '../domain/types.ts'
 import { displayWeightToKg } from '../domain/units.ts'
 import type { CaptureItem } from './protocol.ts'
@@ -18,7 +19,15 @@ export function basisFromText(item: CaptureItem, text: string): CaptureItem['bas
 }
 
 export function settleFutureDate(item: CaptureItem, today: string): { item: CaptureItem; futureDate?: string } {
-  if (item.date && item.date > today) return { item: { ...item, date: today }, futureDate: item.date }
+  const settled = settleCaptureDate(item, today)
+  return { item: settled.item, futureDate: settled.futureDate }
+}
+
+/** Future dates save as today unless kept. Dates more than 30 days old are flagged the same way. */
+export function settleCaptureDate(item: CaptureItem, today: string): { item: CaptureItem; futureDate?: string; staleDate?: string } {
+  if (!item.date || !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || item.date === today) return { item }
+  if (item.date > today) return { item: { ...item, date: today }, futureDate: item.date }
+  if (daysBetween(item.date, today) > 30) return { item: { ...item, date: today }, staleDate: item.date }
   return { item }
 }
 

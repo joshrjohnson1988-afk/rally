@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
 import { itemFingerprint, scaleItem } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
-import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, settleFutureDate } from '../capture/save.ts'
+import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, settleCaptureDate } from '../capture/save.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Button } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
@@ -11,7 +11,7 @@ import type { MealType, MeasurementEntry, SleepEntry, WeightEntry, WorkoutType }
 import { useRally } from '../state/store.tsx'
 
 type Phase = 'landing' | 'consent' | 'analyzing' | 'review' | 'error'
-type ReviewItem = CaptureItem & { futureDate?: string }
+type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string }
 
 interface UndoPayload {
   foods: string[]
@@ -48,6 +48,10 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   'workout-missing': {
     format: 'rally-capture', kind: 'workout', confidence: 0.9,
     items: [{ recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.9, workoutType: 'walk', date: '2026-12-14' }],
+  },
+  'old-date': {
+    format: 'rally-capture', kind: 'steps', confidence: 0.9,
+    items: [{ recordType: 'steps', name: 'Daily steps', basis: 'extracted', confidence: 0.9, steps: 8420, stepsAreDailyTotal: true, date: '2024-12-14' }],
   },
 } : {}
 
@@ -118,8 +122,8 @@ export function CaptureScreen() {
     const today = todayIso()
     setResult(next)
     setItems(next.items.map((item) => {
-      const settled = settleFutureDate(item, today)
-      return { ...settled.item, futureDate: settled.futureDate }
+      const settled = settleCaptureDate(item, today)
+      return { ...settled.item, futureDate: settled.futureDate, staleDate: settled.staleDate }
     }))
     setFixture(fromFixture)
     setFromText(textSource)
@@ -303,6 +307,7 @@ export function CaptureScreen() {
           <Button tone="ghost" testId="stub-steps" onClick={() => openResult(STUBS.steps, true, '', false)}>Stub: steps</Button>
           <Button tone="ghost" testId="stub-workout" onClick={() => openResult(STUBS.workout, true, '', false)}>Stub: workout</Button>
           <Button tone="ghost" testId="stub-workout-missing" onClick={() => openResult(STUBS['workout-missing'], true, '', false)}>Stub: missing minutes</Button>
+          <Button tone="ghost" testId="stub-old-date" onClick={() => openResult(STUBS['old-date'], true, '', false)}>Stub: old date</Button>
         </div>
       ) : null}
     </main>
@@ -378,8 +383,11 @@ function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fro
           <button type="button" className="text-btn" onClick={() => patch({ date: item.futureDate, futureDate: undefined })}>Keep {item.futureDate}</button>
         </p>
       ) : null}
+      {item.staleDate ? (
+        <p className="error" data-testid="stale-date">This is from {item.staleDate}. <button type="button" className="text-btn" onClick={() => patch({ date: item.staleDate, staleDate: undefined })}>Keep it?</button></p>
+      ) : null}
       <label className="field">Name<input value={item.name} onChange={(event) => patch({ name: event.target.value })} /></label>
-      <label className="field">Date<input type="date" value={item.date ?? ''} onChange={(event) => patch({ date: event.target.value, futureDate: undefined })} /></label>
+      <label className="field">Date<input type="date" value={item.date ?? ''} onChange={(event) => patch({ date: event.target.value, futureDate: undefined, staleDate: undefined })} /></label>
       {item.recordType === 'food' || item.recordType === 'drink' ? (
         <label className="field">Meal
           <select value={item.meal ?? 'snack'} onChange={(event) => patch({ meal: event.target.value as MealType })}>
@@ -393,7 +401,7 @@ function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fro
       {item.recordType === 'food' ? (
         <>
           <label className="field">Portion<input value={item.portion ?? ''} onChange={(event) => patch({ portion: event.target.value })} /></label>
-          <label className="field">Quantity<input inputMode="decimal" value={item.quantity ?? 1} onChange={(event) => onChange({ ...scaleItem(item, Number(event.target.value) || 1), futureDate: item.futureDate })} /></label>
+          <label className="field">Quantity<input inputMode="decimal" value={item.quantity ?? 1} onChange={(event) => onChange({ ...scaleItem(item, Number(event.target.value) || 1), futureDate: item.futureDate, staleDate: item.staleDate })} /></label>
           {item.basis === 'estimate' && item.caloriesLow != null && item.caloriesHigh != null ? <p className="muted">About {item.caloriesLow}–{item.caloriesHigh} cal. Not an exact count.</p> : null}
           <MacroFields item={item} onChange={patch} />
         </>

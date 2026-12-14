@@ -1,5 +1,6 @@
 import {
   billedOutputTokens,
+  calorieGaps,
   DEFAULT_GEMINI_MODEL,
   estimateCostUsd,
   MONTHLY_CAP_USD,
@@ -8,6 +9,7 @@ import {
   validateCapture,
   verifyToken,
 } from '../../src/capture/protocol.ts'
+import type { CaptureResult } from '../../src/capture/protocol.ts'
 import { generateCapture, ProviderError } from './provider.ts'
 
 export interface Env {
@@ -58,34 +60,76 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
-  const gate = await takeSlot(env, device)
-  if (!gate.ok) return json({ error: gate.error }, 429, env, origin)
-  const body = await request.json().catch(() => null) as { text?: string; imageBase64?: string; mime?: string } | null
+  const body = await request.json().catch(() => null) as { text?: string; imageBase64?: string; mime?: string; today?: string } | null
   if (!body || (!body.text && !body.imageBase64)) return json({ error: 'Send a photo or some text.' }, 400, env, origin)
   if (body.imageBase64 && body.imageBase64.length > 2_200_000) return json({ error: 'That image is too large. It should be compressed first.' }, 413, env, origin)
   if (body.mime && body.mime !== 'image/jpeg' && body.mime !== 'image/png' && body.mime !== 'image/webp') {
     return json({ error: 'Images must be jpeg, png, or webp.' }, 400, env, origin)
   }
+  const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10)
+  const first = await modelCall(env, device, origin, { ...body, today })
+  if (!first.ok) return first.response
+  const gaps = calorieGaps(first.value)
+  if (!gaps.length) return json({ result: first.value, usage: first.usage }, 200, env, origin)
+  const second = await modelCall(env, device, origin, { ...body, today, extra: gaps.join(' ') })
+  if (!second.ok) return json({ result: first.value, usage: first.usage }, 200, env, origin)
+  const better = completeness(second.value) >= completeness(first.value) ? second : first
+  const usage = {
+    inputTokens: first.usage.inputTokens + second.usage.inputTokens,
+    outputTokens: first.usage.outputTokens + second.usage.outputTokens,
+    estimatedUsd: round(first.usage.estimatedUsd + second.usage.estimatedUsd),
+  }
+  return json({ result: better.value, usage }, 200, env, origin)
+}
+
+async function modelCall(
+  env: Env,
+  device: string,
+  origin: string,
+  input: { text?: string; imageBase64?: string; mime?: string; today?: string; extra?: string },
+): Promise<{ ok: true; value: CaptureResult; usage: Usage } | { ok: false; response: Response }> {
+  const gate = await takeSlot(env, device)
+  if (!gate.ok) return { ok: false, response: json({ error: gate.error }, 429, env, origin) }
   let generated
   try {
-    generated = await generateCapture(env, body)
+    generated = await generateCapture(env, input)
   } catch (error) {
-    if (error instanceof ProviderError) return json({ error: error.message }, error.status, env, origin)
+    if (error instanceof ProviderError) return { ok: false, response: providerResponse(error, env, origin) }
     throw error
   }
-  let parsed: unknown
-  try { parsed = JSON.parse(generated.text) } catch { return json({ error: 'The model returned invalid JSON. Try again.' }, 502, env, origin) }
-  const validated = validateCapture(parsed)
-  if (!validated.ok) return json({ error: validated.error }, 502, env, origin)
   const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
   const inputTokens = generated.inputTokens > 0 ? generated.inputTokens : 1200
   const outputTokens = billedOutputTokens(generated.outputTokens, generated.thoughtTokens) || 400
   const estimatedUsd = estimateCostUsd(inputTokens, outputTokens, model)
   await addSpend(env, device, estimatedUsd)
-  return json({
-    result: validated.value,
-    usage: { inputTokens, outputTokens, estimatedUsd },
-  }, 200, env, origin)
+  const usage = { inputTokens, outputTokens, estimatedUsd }
+  let parsed: unknown
+  try { parsed = JSON.parse(generated.text) } catch {
+    return { ok: false, response: json({ error: 'The model returned invalid JSON. Try again.' }, 502, env, origin) }
+  }
+  const validated = validateCapture(parsed)
+  if (!validated.ok) return { ok: false, response: json({ error: validated.error }, 502, env, origin) }
+  return { ok: true, value: validated.value, usage }
+}
+
+function completeness(result: CaptureResult): number {
+  let score = result.items.length * 5
+  for (const item of result.items) {
+    if (item.recordType === 'food' || item.recordType === 'drink') {
+      if (typeof item.calories === 'number') score += 20
+      if (typeof item.protein === 'number') score += 3
+      if (typeof item.carbs === 'number') score += 3
+      if (typeof item.fat === 'number') score += 3
+    }
+    if (item.recordType === 'workout' && typeof item.minutes === 'number') score += 10
+    if (item.date) score += 2
+  }
+  return score
+}
+
+function providerResponse(error: ProviderError, env: Env, origin: string): Response {
+  const extra = error.retryAfter ? { 'retry-after': error.retryAfter } : undefined
+  return json({ error: error.message }, error.status, env, origin, extra)
 }
 
 async function seedSpend(request: Request, env: Env, origin: string): Promise<Response> {
@@ -173,8 +217,14 @@ function cors(env: Env, origin: string): HeadersInit {
   }
 }
 
-function json(body: unknown, status: number, env: Env, origin: string): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...cors(env, origin) } })
+interface Usage {
+  inputTokens: number
+  outputTokens: number
+  estimatedUsd: number
+}
+
+function json(body: unknown, status: number, env: Env, origin: string, extra?: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...cors(env, origin), ...extra } })
 }
 
 function round(value: number): number {

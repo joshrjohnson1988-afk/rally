@@ -84,4 +84,88 @@ describe('capture worker', () => {
     const body = await blocked.json() as { error: string }
     expect(body.error).toMatch(/cap of \$10/)
   })
+
+  it('retries once when a food item has no calories and keeps both calls on the bill', async () => {
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+    const token = (await session.json() as { token: string }).token
+    const original = globalThis.fetch
+    let calls = 0
+    globalThis.fetch = async (_url, init) => {
+      calls += 1
+      const sent = JSON.parse(String(init?.body)) as { contents: { parts: { text?: string }[] }[] }
+      const prompt = sent.contents[0]?.parts.map((part) => part.text ?? '').join('\n')
+      const food = prompt.includes('missing calories')
+        ? { recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.7, calories: 280, protein: 18, carbs: 2, fat: 14, quantity: 3 }
+        : { recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.7, quantity: 3, notes: 'three eggs' }
+      const payload = {
+        format: 'rally-capture', kind: 'multiple', confidence: 0.7,
+        items: [food, { recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.7, minutes: 30 }],
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }],
+        usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 40 },
+      }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    try {
+      const response = await worker.fetch(new Request('https://capture.test/v1/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text: 'I ate three scrambled eggs and then walked for 30 minutes', today: '2026-12-14' }),
+      }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+      expect(response.status).toBe(200)
+      expect(calls).toBe(2)
+      const body = await response.json() as { result: { items: { calories?: number; minutes?: number }[] }; usage: { inputTokens: number } }
+      expect(body.result.items[0]?.calories).toBe(280)
+      expect(body.result.items[1]?.minutes).toBe(30)
+      expect(body.usage.inputTokens).toBe(200)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it('maps a busy model to 429 and an outage to 503 without the upstream body', async () => {
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+    const token = (await session.json() as { token: string }).token
+    const original = globalThis.fetch
+    globalThis.fetch = async () => new Response('upstream secret GEMINI_API_KEY=should-not-leak', {
+      status: 429,
+      headers: { 'retry-after': '45' },
+    })
+    try {
+      const busy = await worker.fetch(new Request('https://capture.test/v1/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text: 'I walked for 30 minutes' }),
+      }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+      expect(busy.status).toBe(429)
+      expect(busy.headers.get('retry-after')).toBe('45')
+      const busyBody = await busy.json() as { error: string }
+      expect(busyBody.error).toBe('AI is busy, try again in a minute.')
+      expect(JSON.stringify(busyBody)).not.toMatch(/should-not-leak/)
+    } finally {
+      globalThis.fetch = original
+    }
+    globalThis.fetch = async () => new Response('upstream secret outage body', { status: 503 })
+    try {
+      const down = await worker.fetch(new Request('https://capture.test/v1/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text: 'I walked for 30 minutes' }),
+      }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+      expect(down.status).toBe(503)
+      const downBody = await down.json() as { error: string }
+      expect(downBody.error).toBe('AI service unavailable.')
+      expect(JSON.stringify(downBody)).not.toMatch(/outage body/)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
 })
