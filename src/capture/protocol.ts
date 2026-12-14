@@ -80,7 +80,33 @@ function validateItem(input: unknown): CaptureItem | string {
     }
   }
   if (item.stepsAreDailyTotal != null && typeof item.stepsAreDailyTotal !== 'boolean') return 'stepsAreDailyTotal must be true or false.'
-  return item as unknown as CaptureItem
+  return cleanItem(item as unknown as CaptureItem)
+}
+
+const NUMERIC_KEYS = ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'waistIn'] as const
+
+const USED_NUMBERS: Record<string, readonly string[]> = {
+  food: ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity'],
+  drink: ['calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'quantity', 'amountMl'],
+  workout: ['minutes'],
+  steps: ['steps'],
+  sleep: [],
+  weight: ['weightLb', 'weightKg', 'bodyFatPct'],
+  measurement: ['bodyFatPct', 'waistIn'],
+}
+
+/** Drop a zero weight, and a zero on a field this record type does not use (such as weightLb on food). */
+function cleanItem(item: CaptureItem): CaptureItem {
+  const next: CaptureItem = { ...item }
+  const used = new Set(USED_NUMBERS[item.recordType] ?? [])
+  for (const key of NUMERIC_KEYS) {
+    const value = next[key]
+    if (typeof value !== 'number') continue
+    const weightField = key === 'weightLb' || key === 'weightKg'
+    if (weightField && (value <= 0 || !used.has(key))) delete next[key]
+    else if (!used.has(key) && value <= 0) delete next[key]
+  }
+  return next
 }
 
 /** Scale macros when the person edits quantity. Estimates stay estimates. */

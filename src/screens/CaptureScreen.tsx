@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
 import { itemFingerprint, scaleItem } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
-import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, settleFutureDate } from '../capture/save.ts'
+import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, settleFutureDate } from '../capture/save.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Button } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
@@ -44,6 +44,10 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   workout: {
     format: 'rally-capture', kind: 'workout', confidence: 0.9,
     items: [{ recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.9, workoutType: 'walk', minutes: 30, date: '2026-12-14' }],
+  },
+  'workout-missing': {
+    format: 'rally-capture', kind: 'workout', confidence: 0.9,
+    items: [{ recordType: 'workout', name: 'Outdoor walk', basis: 'extracted', confidence: 0.9, workoutType: 'walk', date: '2026-12-14' }],
   },
 } : {}
 
@@ -125,6 +129,7 @@ export function CaptureScreen() {
 
   async function confirm() {
     if (!result || !data || result.kind === 'unknown') return
+    if (items.some((item) => missingCaptureFields(item).length > 0)) return
     const undo: UndoPayload = { foods: [], drinks: [], workouts: [], sleeps: [], steps: [], weights: [], measurements: [] }
     const sourceOf = (basis: CaptureItem['basis']) => basis === 'extracted' ? 'ai-extracted' as const : 'ai-estimate' as const
     const { scales, others } = mergeScaleItems(items, data.profile.units)
@@ -157,8 +162,8 @@ export function CaptureScreen() {
       } else if (item.recordType === 'drink') {
         await rally.addDrink(item.drinkKind ?? 'other', { id, name: item.name, calories: item.calories, amountMl: item.amountMl, protein: item.protein, carbs: item.carbs, fat: item.fat, date, source })
         undo.drinks.push(id)
-      } else if (item.recordType === 'workout' && item.minutes) {
-        await rally.addWorkout({ id, type: (item.workoutType ?? 'other') as WorkoutType, minutes: item.minutes, note: item.notes, date, source })
+      } else if (item.recordType === 'workout') {
+        await rally.addWorkout({ id, type: (item.workoutType ?? 'other') as WorkoutType, minutes: item.minutes ?? 0, note: item.notes, date, source })
         undo.workouts.push(id)
       } else if (item.recordType === 'steps' && item.steps != null) {
         const stepDate = date ?? rally.viewDate
@@ -253,7 +258,7 @@ export function CaptureScreen() {
             setItems(copy)
           }} />
         ))}
-        {unknown ? null : <Button testId="confirm-capture" onClick={() => void confirm()}>Save confirmed records</Button>}
+        {unknown ? null : <Button testId="confirm-capture" disabled={items.some((item) => missingCaptureFields(item).length > 0)} onClick={() => void confirm()}>Save confirmed records</Button>}
         <Button tone="ghost" onClick={() => { setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
       </main>
     )
@@ -297,6 +302,7 @@ export function CaptureScreen() {
           <Button tone="ghost" testId="stub-scale" onClick={() => openResult(STUBS.scale, true, '', false)}>Stub: scale</Button>
           <Button tone="ghost" testId="stub-steps" onClick={() => openResult(STUBS.steps, true, '', false)}>Stub: steps</Button>
           <Button tone="ghost" testId="stub-workout" onClick={() => openResult(STUBS.workout, true, '', false)}>Stub: workout</Button>
+          <Button tone="ghost" testId="stub-workout-missing" onClick={() => openResult(STUBS['workout-missing'], true, '', false)}>Stub: missing minutes</Button>
         </div>
       ) : null}
     </main>
@@ -360,11 +366,13 @@ interface SpeechRec {
 
 function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fromText: boolean; units: 'us' | 'metric'; onChange: (item: ReviewItem) => void }) {
   const label = item.basis === 'extracted' ? 'Extracted' : fromText ? 'From your text' : 'Estimate'
+  const missing = missingCaptureFields(item)
   const patch = (next: Partial<ReviewItem>) => onChange({ ...item, ...next })
   const number = (value: string) => value.trim() === '' ? undefined : Number(value)
   return (
     <article className="hero-card" data-testid={`capture-item-${item.recordType}`}>
       <header className="row-head"><strong>{item.name}</strong><span className="pill">{label}</span></header>
+      {missing.length ? <p className="error" data-testid="capture-missing">Add {missing.join(', ')} before this can be saved.</p> : null}
       {item.futureDate ? (
         <p className="error">That date is in the future, so this will save as today.
           <button type="button" className="text-btn" onClick={() => patch({ date: item.futureDate, futureDate: undefined })}>Keep {item.futureDate}</button>

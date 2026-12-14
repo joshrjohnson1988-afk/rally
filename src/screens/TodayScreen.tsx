@@ -101,7 +101,10 @@ export function TodayScreen() {
       </div>
       <Link to="/progress" className="hero-card">
         <header className="row-head"><h2>Weight</h2><Icon name="chevron" size={18} /></header>
-        <p className="hero-number"><strong>{model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : 'No weigh-in'}</strong> <small className="muted">{model.weight.changeKg == null ? '' : `${model.weight.changeKg > 0 ? '+' : ''}${formatWeight(model.weight.changeKg, units)}`}</small></p>
+        <div className="weight-readout" data-testid="today-weight">
+          <p className="hero-number"><strong>{model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : 'No weigh-in'}</strong></p>
+          {model.weight.changeKg != null ? <p className="weight-change">{weightChangeLabel(model.weight.changeKg, units)}</p> : null}
+        </div>
         {model.weight.points.length < 2 ? (
           <p className="muted">{model.weight.points.length === 0 ? 'No weigh-in yet.' : 'One weigh-in so far. A trend needs a second.'}</p>
         ) : (
@@ -164,6 +167,12 @@ export function TodayScreen() {
       </Sheet>
     </main>
   )
+}
+
+function weightChangeLabel(changeKg: number, units: 'us' | 'metric'): string {
+  if (Math.abs(changeKg) < 0.05) return 'No change since start'
+  const sign = changeKg > 0 ? '+' : '−'
+  return `${sign}${formatWeight(Math.abs(changeKg), units)} since start`
 }
 
 function ChallengeCard({ model, units }: { model: NonNullable<ReturnType<typeof buildToday>>; units: 'us' | 'metric' }) {

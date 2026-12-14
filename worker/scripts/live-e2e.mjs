@@ -39,8 +39,20 @@ function restoreVars() {
   else if (existsSync(devVars)) unlinkSync(devVars)
 }
 
-process.on('exit', restoreVars)
-process.on('SIGINT', () => { restoreVars(); process.exit(1) })
+function stopWorker() {
+  if (!child?.pid) return
+  try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill('SIGTERM') }
+  child = null
+}
+
+function shutdown() {
+  stopWorker()
+  restoreVars()
+}
+
+process.on('exit', shutdown)
+process.on('SIGINT', () => { shutdown(); process.exit(1) })
+process.on('SIGTERM', () => { shutdown(); process.exit(1) })
 
 function writeDevVars() {
   if (existsSync(devVars)) renameSync(devVars, backup)
@@ -88,6 +100,7 @@ async function startWorker() {
   }
   child = spawn('npx', ['wrangler', 'dev', '--port', '8787', '--ip', '127.0.0.1'], {
     cwd: workerDir,
+    detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let log = ''
@@ -143,6 +156,20 @@ function failDetail(body) {
   return body.error || 'no error message'
 }
 
+function requireNumber(item, key, low, high) {
+  const value = item?.[key]
+  if (typeof value !== 'number' || !Number.isFinite(value)) return `${key} missing`
+  if (value < low || value > high) return `${key} ${value} is outside ${low}–${high}`
+  return null
+}
+
+function requireMacros(item) {
+  for (const key of ['protein', 'carbs', 'fat']) {
+    if (typeof item?.[key] !== 'number' || !Number.isFinite(item[key])) return `${key} missing`
+  }
+  return null
+}
+
 try {
   await startWorker()
   const token = await session()
@@ -156,7 +183,7 @@ try {
       if (!item) return 'expected a food item'
       if (item.basis !== 'estimate') return 'photo food must be marked estimate'
       if (typeof item.calories !== 'number') return 'expected calories'
-      return null
+      return requireMacros(item)
     }],
     ['nutrition-label', imagePayload('nutrition-label.png').body, (body) => {
       const item = body.result?.items?.find((entry) => typeof entry.calories === 'number')
@@ -169,8 +196,7 @@ try {
       const item = body.result?.items?.find((entry) => entry.recordType === 'steps')
       if (!item) return 'expected a steps record'
       if (item.stepsAreDailyTotal !== true) return 'daily step total must set stepsAreDailyTotal'
-      if (item.steps < 8000 || item.steps > 9000) return `steps ${item.steps} are not 8420`
-      return null
+      return requireNumber(item, 'steps', 8000, 9000)
     }],
     ['smart-scale', imagePayload('smart-scale.png').body, (body) => {
       const item = body.result?.items?.find((entry) => entry.weightLb != null || entry.weightKg != null)
@@ -183,14 +209,13 @@ try {
     ['workout-screenshot', imagePayload('workout.png').body, (body) => {
       const item = body.result?.items?.find((entry) => entry.recordType === 'workout')
       if (!item) return 'expected a workout'
-      if (item.minutes < 25 || item.minutes > 35) return `minutes ${item.minutes} are not 30`
-      return null
+      return requireNumber(item, 'minutes', 25, 35)
     }],
     ['nl-eggs', { text: 'I ate three scrambled eggs and two pieces of bacon' }, (body) => {
       const item = body.result?.items?.find((entry) => entry.recordType === 'food')
       if (!item) return 'expected a food item'
       if (!/egg/i.test(item.name)) return `name was ${item.name}`
-      return null
+      return requireMacros(item)
     }],
     ['nl-coke-zero', { text: 'I drank a 16-ounce Coke Zero' }, (body) => {
       const item = body.result?.items?.find((entry) => entry.drinkKind === 'soda-zero' || /zero/i.test(entry.name))
@@ -201,18 +226,21 @@ try {
     ['nl-walk', { text: 'I walked for 30 minutes' }, (body) => {
       const item = body.result?.items?.find((entry) => entry.recordType === 'workout')
       if (!item) return 'expected a workout'
-      if (item.minutes < 20 || item.minutes > 40) return `minutes ${item.minutes}`
-      return null
+      return requireNumber(item, 'minutes', 20, 40)
     }],
     ['nl-weight', { text: 'My weight this morning was 211.4 pounds' }, (body) => {
       const item = body.result?.items?.find((entry) => entry.recordType === 'weight')
       if (!item) return 'expected a weight'
-      if (item.weightLb < 210 || item.weightLb > 213) return `weightLb ${item.weightLb}`
-      return null
+      return requireNumber(item, 'weightLb', 210, 213)
     }],
     ['multi-record', { text: 'I ate three scrambled eggs and then walked for 30 minutes' }, (body) => {
-      if ((body.result?.items?.length ?? 0) < 2) return 'expected at least two records'
-      return null
+      const items = body.result?.items ?? []
+      if (items.length < 2) return 'expected at least two records'
+      const meal = items.find((entry) => entry.recordType === 'food')
+      const walk = items.find((entry) => entry.recordType === 'workout')
+      if (!meal) return 'expected a food item'
+      if (!walk) return 'expected a workout'
+      return requireMacros(meal) || requireNumber(walk, 'minutes', 20, 40)
     }],
     ['unsupported-image', plant.body, (body) => {
       const kind = body.result?.kind
@@ -252,8 +280,7 @@ try {
   console.error(scrub(error instanceof Error ? error.message : error))
   process.exitCode = 1
 } finally {
-  if (child) child.kill('SIGTERM')
-  restoreVars()
+  shutdown()
 }
 
 const spent = results.reduce((sum, item) => sum + (item.usage?.estimatedUsd ?? 0), 0)

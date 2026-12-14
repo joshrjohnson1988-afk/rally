@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, resolvedWeightKg, settleFutureDate } from './save.ts'
+import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, resolvedWeightKg, settleFutureDate } from './save.ts'
 import type { CaptureItem } from './protocol.ts'
 
 const weight: CaptureItem = {
@@ -38,6 +38,15 @@ describe('capture save', () => {
     expect(basisFromText(eggs, 'I ate three scrambled eggs')).toBe('estimate')
     const typed: CaptureItem = { recordType: 'weight', name: 'Weight', basis: 'extracted', confidence: 0.9, weightLb: 211.4 }
     expect(basisFromText(typed, 'My weight this morning was 211.4 pounds')).toBe('extracted')
+  })
+
+  it('names the required field instead of treating it as optional', () => {
+    expect(missingCaptureFields({ recordType: 'workout', name: 'Walk', basis: 'extracted', confidence: 0.9 })).toEqual(['minutes'])
+    expect(missingCaptureFields({ recordType: 'workout', name: 'Walk', basis: 'extracted', confidence: 0.9, minutes: 30 })).toEqual([])
+    expect(missingCaptureFields({ recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.5 })).toEqual(['calories'])
+    expect(missingCaptureFields({ recordType: 'steps', name: 'Steps', basis: 'extracted', confidence: 0.9 })).toEqual(['steps'])
+    expect(missingCaptureFields({ recordType: 'weight', name: 'Scale', basis: 'extracted', confidence: 0.9, weightLb: 0 })).toEqual(['weight'])
+    expect(missingCaptureFields({ recordType: 'weight', name: 'Scale', basis: 'extracted', confidence: 0.9, weightLb: 160 })).toEqual([])
   })
 
   it('defaults a future date to today and remembers the original', () => {

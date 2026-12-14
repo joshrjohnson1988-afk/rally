@@ -86,9 +86,12 @@ Use ONLY these item field names (omit what you cannot see): recordType, name, ba
 Workout length is minutes, never duration. A step count goes in steps, never count. Body fat percent is recordType measurement with bodyFatPct. Put distance, active calories and any other extra detail in notes as text.
 Do not include image bytes.`
 
+const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'waistIn', 'bedtime', 'notes']
+
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   required: ['format', 'kind', 'confidence', 'items'],
+  propertyOrdering: ['format', 'kind', 'confidence', 'question', 'items'],
   properties: {
     format: { type: 'STRING' },
     kind: { type: 'STRING', enum: ['food', 'drink', 'label', 'workout', 'steps', 'sleep', 'body', 'multiple', 'unknown'] },
@@ -99,6 +102,7 @@ const RESPONSE_SCHEMA = {
       items: {
         type: 'OBJECT',
         required: ['recordType', 'name', 'basis', 'confidence'],
+        propertyOrdering: ITEM_FIELDS,
         properties: {
           recordType: { type: 'STRING', enum: ['food', 'drink', 'workout', 'steps', 'sleep', 'weight', 'measurement'] },
           name: { type: 'STRING' },

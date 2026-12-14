@@ -78,6 +78,17 @@ export function mergeScaleItems(items: CaptureItem[], units: Units): { scales: S
   return { scales, others }
 }
 
+/** Names of required fields that are still empty. Save must wait instead of skipping the item. */
+export function missingCaptureFields(item: CaptureItem): string[] {
+  const missing: string[] = []
+  if (item.recordType === 'food' && !(typeof item.calories === 'number' && Number.isFinite(item.calories) && item.calories >= 0)) missing.push('calories')
+  if (item.recordType === 'workout' && !(typeof item.minutes === 'number' && Number.isFinite(item.minutes) && item.minutes > 0)) missing.push('minutes')
+  if (item.recordType === 'steps' && !(typeof item.steps === 'number' && Number.isFinite(item.steps) && item.steps >= 0)) missing.push('steps')
+  if (item.recordType === 'weight' && positiveDisplayWeight(item.weightLb) == null && positiveDisplayWeight(item.weightKg) == null) missing.push('weight')
+  if (item.recordType === 'sleep' && !item.bedtime) missing.push('bedtime')
+  return missing
+}
+
 export function hasScaleExtras(entry: { bodyFatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; visceralFat?: number; bmi?: number }): boolean {
   return entry.bodyFatPct != null || entry.muscleKg != null || entry.waterPct != null || entry.boneKg != null || entry.visceralFat != null || entry.bmi != null
 }

@@ -20,6 +20,15 @@ describe('capture protocol', () => {
     expect(bad.ok).toBe(false)
     const broken = validateCapture({ hello: true })
     expect(broken.ok).toBe(false)
+    const zeroed = validateCapture({
+      format: 'rally-capture', kind: 'food', confidence: 0.8,
+      items: [{ ...food, weightLb: 0, minutes: 0 }],
+    })
+    expect(zeroed.ok).toBe(true)
+    if (zeroed.ok) {
+      expect(zeroed.value.items[0]?.weightLb).toBeUndefined()
+      expect(zeroed.value.items[0]?.minutes).toBeUndefined()
+    }
   })
 
   it('rescales an estimate when the portion changes and keeps a fingerprint', () => {
