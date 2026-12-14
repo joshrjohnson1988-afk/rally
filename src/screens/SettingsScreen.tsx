@@ -176,7 +176,7 @@ export function SettingsScreen() {
           <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setSpent(report ? '' : 'No usage yet.') }).catch(() => setSpent('Could not read usage.'))}>Usage</Button>
           <Button tone="ghost" onClick={() => void revokeSessions().then(() => setCaptureNote('Signed out on every device. Connect again on this phone.'))}>Sign out all devices</Button>
         </div>
-        {captureNote ? <p className="muted">{captureNote}</p> : null}
+        {captureNote ? <p className={captureNote.includes("isn't set up") ? 'error' : 'muted'} data-testid="capture-note">{captureNote}</p> : null}
         {spent ? <p className="muted">{spent}</p> : null}
         {usage ? (
           <div data-testid="ai-usage">
@@ -184,7 +184,10 @@ export function SettingsScreen() {
             <p>This month ${usage.spentUsd.toFixed(2)} of ${usage.capUsd.toFixed(0)}</p>
             <p>Remaining ${ (usage.remainingUsd ?? Math.max(0, usage.capUsd - usage.spentUsd)).toFixed(2) }</p>
             <p>{usage.captures ?? 0} captures</p>
-            {(usage.recent ?? []).map((row) => <p key={row.at} className="muted">{row.note}: ${row.usd.toFixed(4)}</p>)}
+            {(usage.recent ?? []).map((row) => {
+              const category = row.category ?? (row.note === 'photo' || row.note === 'text' || row.note === 'voice' || row.note === 'barcode' ? row.note : 'text')
+              return <p key={`${row.at}-${category}`} className="muted">{category}{row.tokens ? ` · ${row.tokens} tokens` : ''}: ${row.usd.toFixed(4)}</p>
+            })}
           </div>
         ) : null}
       </section>

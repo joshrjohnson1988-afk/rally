@@ -19,7 +19,7 @@ export { HouseholdBudget }
 export interface Env {
   GEMINI_API_KEY?: string
   TOKEN_SECRET: string
-  ACCESS_PASSPHRASE: string
+  ACCESS_PASSPHRASE?: string
   ALLOWED_ORIGIN?: string
   GEMINI_MODEL?: string
   /** Set to "1" only in local wrangler dev. Production must leave this unset. */
@@ -55,11 +55,13 @@ export default {
 
 async function session(request: Request, env: Env, origin: string): Promise<Response> {
   if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  if (!env.ACCESS_PASSPHRASE) return json({ error: "AI capture isn't set up yet (passphrase not configured)" }, 503, env, origin)
   const body = await request.json().catch(() => null) as { passphrase?: string } | null
   const ip = request.headers.get('cf-connecting-ip') ?? 'local'
   const gate = await budget(env, { op: 'authCheck', ip }) as { ok?: boolean; error?: string }
   if (gate.ok === false) return json({ error: gate.error ?? 'Too many passphrase attempts. Wait a minute and try again.' }, 429, env, origin)
-  if (!body?.passphrase || body.passphrase !== env.ACCESS_PASSPHRASE) {
+  const given = body?.passphrase ?? ''
+  if (!given || !(await passphrasesMatch(env.TOKEN_SECRET, given, env.ACCESS_PASSPHRASE))) {
     await budget(env, { op: 'authFail', ip })
     return json({ error: 'Passphrase was not accepted.' }, 401, env, origin)
   }
@@ -73,7 +75,7 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
-  const body = await request.json().catch(() => null) as { text?: string; imageBase64?: string; mime?: string; today?: string } | null
+  const body = await request.json().catch(() => null) as { text?: string; imageBase64?: string; mime?: string; today?: string; channel?: string } | null
   if (!body || (!body.text && !body.imageBase64)) return json({ error: 'Send a photo or some text.' }, 400, env, origin)
   if (body.imageBase64 && body.imageBase64.length > 2_200_000) return json({ error: 'That image is too large. It should be compressed first.' }, 413, env, origin)
   if (body.mime && body.mime !== 'image/jpeg' && body.mime !== 'image/png' && body.mime !== 'image/webp') {
@@ -99,7 +101,7 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
 async function modelCall(
   env: Env,
   origin: string,
-  input: { text?: string; imageBase64?: string; mime?: string; today?: string; extra?: string },
+  input: { text?: string; imageBase64?: string; mime?: string; today?: string; extra?: string; channel?: string },
 ): Promise<{ ok: true; value: CaptureResult; usage: Usage } | { ok: false; response: Response }> {
   const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
   const chars = (input.text?.length ?? 0) + (input.imageBase64?.length ?? 0) + (input.extra?.length ?? 0)
@@ -116,7 +118,7 @@ async function modelCall(
   const inputTokens = generated.inputTokens > 0 ? generated.inputTokens : 1200
   const outputTokens = billedOutputTokens(generated.outputTokens, generated.thoughtTokens) || 400
   const estimatedUsd = estimateCostUsd(inputTokens, outputTokens, model)
-  await budget(env, { op: 'reconcile', id: hold.id, actualUsd: estimatedUsd, note: input.text?.slice(0, 60) || 'photo' })
+  await budget(env, { op: 'reconcile', id: hold.id, actualUsd: estimatedUsd, category: captureCategory(input), tokens: inputTokens + outputTokens })
   const usage = { inputTokens, outputTokens, estimatedUsd }
   let parsed: unknown
   try { parsed = JSON.parse(generated.text) } catch {
@@ -125,6 +127,28 @@ async function modelCall(
   const validated = validateCapture(parsed)
   if (!validated.ok) return { ok: false, response: json({ error: validated.error }, 502, env, origin) }
   return { ok: true, value: validated.value, usage }
+}
+
+export async function passphrasesMatch(secret: string, given: string, expected: string): Promise<boolean> {
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret || 'rally-passphrase'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const left = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(given)))
+  const right = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(expected)))
+  return timingSafeEqual(left, right)
+}
+
+function timingSafeEqual(left: Uint8Array, right: Uint8Array): boolean {
+  const subtle = crypto.subtle as SubtleCrypto & { timingSafeEqual?: (a: BufferSource, b: BufferSource) => boolean }
+  if (typeof subtle.timingSafeEqual === 'function' && left.byteLength === right.byteLength) return subtle.timingSafeEqual(left, right)
+  if (left.byteLength !== right.byteLength) return false
+  let diff = 0
+  for (let index = 0; index < left.byteLength; index += 1) diff |= (left[index] ?? 0) ^ (right[index] ?? 0)
+  return diff === 0
+}
+
+function captureCategory(input: { channel?: string; imageBase64?: string }): 'photo' | 'text' | 'voice' | 'barcode' {
+  if (input.channel === 'photo' || input.channel === 'text' || input.channel === 'voice' || input.channel === 'barcode') return input.channel
+  return input.imageBase64 ? 'photo' : 'text'
 }
 
 function completeness(result: CaptureResult): number {

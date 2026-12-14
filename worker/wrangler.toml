@@ -14,7 +14,8 @@ class_name = "HouseholdBudget"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["HouseholdBudget"]
+# Free plan rejects new_classes (error 10097). SQLite-backed classes are the supported migration.
+new_sqlite_classes = ["HouseholdBudget"]
 
 # Staging is a separate worker. It does not replace production.
 # Deploy with: npm run deploy:staging
@@ -32,4 +33,4 @@ class_name = "HouseholdBudget"
 
 [[env.staging.migrations]]
 tag = "v1"
-new_classes = ["HouseholdBudget"]
+new_sqlite_classes = ["HouseholdBudget"]

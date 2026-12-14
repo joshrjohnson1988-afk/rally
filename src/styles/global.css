@@ -750,8 +750,24 @@ details { display: flex; flex-direction: column; gap: 10px; }
   background: var(--bg);
   padding: 8px 0;
 }
-.summary-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; width: 100%; }
+.summary-row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; width: 100%; text-align: left; }
+.summary-copy { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; min-width: 0; }
+.date-flags { display: flex; gap: 8px; flex-wrap: wrap; }
 .scale-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scale-input { display: flex; align-items: center; gap: 6px; }
+.scale-input input { flex: 1; min-width: 0; }
+.scale-unit { font-weight: 700; min-width: 1.4rem; }
+.scanline {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  height: 2px;
+  background: #c6f531;
+  box-shadow: 0 0 16px #c6f531;
+  animation: scanline 1.4s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
 .scale-current { outline: 2px solid var(--lime); border-radius: 12px; padding: 6px; }
 .capture-page details { margin-top: 8px; }
 .viewfinder {
@@ -778,8 +794,9 @@ details { display: flex; flex-direction: column; gap: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast, .ring-value, .meter span, .progress-bar > span, .finder.is-reading .finder-frame::before {
+  .toast, .ring-value, .meter span, .progress-bar > span, .finder.is-reading .finder-frame::before, .scanline {
     animation: none;
     transition: none;
   }
+  .scanline { top: 46%; }
 }

@@ -178,4 +178,58 @@ describe('capture worker', () => {
       globalThis.fetch = original
     }
   })
+
+  it('returns 503 when the passphrase is not configured and does not lock the household', async () => {
+    const missing = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'anything' }),
+    }), { TOKEN_SECRET: 'secret' })
+    expect(missing.status).toBe(503)
+    expect((await missing.json() as { error: string }).error).toBe("AI capture isn't set up yet (passphrase not configured)")
+
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), env)
+    expect(session.status).toBe(200)
+  })
+
+  it('records a category and removes typed text from usage history', async () => {
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
+    const token = (await session.json() as { token: string }).token
+    const seeded = await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ spentUsd: 0, recent: [{ at: '2026-12-01T00:00:00.000Z', usd: 0.01, note: 'I ate three eggs for breakfast' }] }),
+    }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
+    expect(seeded.status).toBe(200)
+    const original = globalThis.fetch
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ format: 'rally-capture', kind: 'workout', confidence: 0.8, items: [{ recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.8, minutes: 30 }] }) }] } }],
+      usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 10 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+    try {
+      const analyzed = await worker.fetch(new Request('https://capture.test/v1/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text: 'I walked for 30 minutes', channel: 'voice' }),
+      }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
+      expect(analyzed.status).toBe(200)
+      const usage = await worker.fetch(new Request('https://capture.test/v1/usage', {
+        headers: { authorization: `Bearer ${token}` },
+      }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
+      const body = await usage.json() as { recent: { category: string; note?: string; tokens: number }[] }
+      expect(JSON.stringify(body.recent)).not.toMatch(/eggs|walked/)
+      expect(body.recent.some((row) => row.category === 'text' && row.note == null)).toBe(true)
+      expect(body.recent.some((row) => row.category === 'voice' && row.tokens === 30)).toBe(true)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
 })

@@ -7,6 +7,7 @@ import { bodyMassIndex, navyBodyFatPercent, targetsDiffer, targetsFromMeasuremen
 import { coachSummary, mergeCheckIns } from '../domain/coachSummary.ts'
 import { todayIso } from '../domain/dates.ts'
 import type { CheckInRow } from '../domain/coachSummary.ts'
+import { checkInBlockReason } from '../domain/checkInSave.ts'
 import { formatLength, formatWeight, lengthUnit, weightUnit } from '../domain/units.ts'
 import { useRally } from '../state/store.tsx'
 
@@ -29,6 +30,7 @@ export function BodyScreen() {
   const [thigh, setThigh] = useState('')
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
+  const [checkInError, setCheckInError] = useState('')
   const [confirm, setConfirm] = useState<{ calorieTarget: number; proteinTarget: number; rationale: string } | null>(null)
   const [shareNote, setShareNote] = useState('')
   if (!data) return null
@@ -63,11 +65,18 @@ export function BodyScreen() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!Number(weight)) return
+    const details = [fat, muscle, water, bone, visceral, bmiField, waist, chest, hips, neck, arm, thigh, note]
+    const blocked = checkInBlockReason({ weight, photoCount: photos.length, details })
+    if (blocked) {
+      setCheckInError(blocked)
+      return
+    }
+    setCheckInError('')
+    const hasWeight = Number(weight) > 0
     const files = await Promise.all(photos.map(async (file) => ({ mime: file.type || 'image/jpeg', blob: file })))
     await rally.saveBodyCheckIn({
       date,
-      weight: Number(weight),
+      weight: hasWeight ? Number(weight) : undefined,
       bodyFatPct: num(fat),
       muscle: num(muscle),
       waterPct: num(water),
@@ -83,6 +92,10 @@ export function BodyScreen() {
       note: note || undefined,
       photos: files,
     })
+    if (!hasWeight) {
+      setPhotos([])
+      return
+    }
     const weightKg = units === 'us' ? Number(weight) * 0.45359237 : Number(weight)
     const next = targetsFromMeasurement({
       sex: data!.profile.sex,
@@ -170,6 +183,7 @@ export function BodyScreen() {
           <input type="file" accept="image/*" multiple onChange={(event) => setPhotos([...(event.target.files ?? [])])} />
         </Field>
         <Field label="Note"><input value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+        {checkInError ? <p className="error" data-testid="checkin-error">{checkInError}</p> : null}
         <Button testId="save-weight" type="submit">Save check-in</Button>
       </form>
       <PhotoStrip photos={data.photos} onRemove={(id) => void rally.removePhoto(id)} />

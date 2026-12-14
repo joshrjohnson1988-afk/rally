@@ -177,9 +177,10 @@ function requireMacros(item) {
   return null
 }
 
+let token = ''
 try {
   await startWorker()
-  const token = await session()
+  token = await session()
 
   const food = imagePayload('food-plate.jpg')
   const foodHash = createHash('sha256').update(food.bytes).digest('hex')
@@ -283,10 +284,22 @@ try {
   if (!seeded.ok) record('spend-cap', 'fail', `seed ${seeded.status}`, null)
   else if (capped.status !== 429) record('spend-cap', 'fail', `expected 429, got ${capped.status}`, usageOf(capped.body))
   else record('spend-cap', 'pass', capped.body.error || 'capped', null)
+  await fetch(`${base}/v1/test/seed-spend`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ spentUsd: 0 }),
+  })
 } catch (error) {
   console.error(scrub(error instanceof Error ? error.message : error))
   process.exitCode = 1
 } finally {
+  if (token) {
+    await fetch(`${base}/v1/test/seed-spend`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ spentUsd: 0 }),
+    }).catch(() => undefined)
+  }
   shutdown()
 }
 

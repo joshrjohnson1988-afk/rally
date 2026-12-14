@@ -29,7 +29,7 @@ export interface UsageReport {
   remainingUsd?: number
   capUsd: number
   captures?: number
-  recent?: { at: string; usd: number; note: string }[]
+  recent?: { at: string; usd: number; tokens?: number; category?: 'photo' | 'text' | 'voice' | 'barcode'; note?: string }[]
 }
 
 export async function readUsage(): Promise<UsageReport | null> {
@@ -49,7 +49,7 @@ export async function revokeSessions(): Promise<void> {
   sessionStorage.removeItem('rally-capture-token')
 }
 
-export async function analyzeCapture(input: { text?: string; imageBase64?: string; mime?: string }): Promise<CaptureResult> {
+export async function analyzeCapture(input: { text?: string; imageBase64?: string; mime?: string; channel?: 'photo' | 'text' | 'voice' | 'barcode' }): Promise<CaptureResult> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('AI Capture needs internet. Manual logging still works.')
   }

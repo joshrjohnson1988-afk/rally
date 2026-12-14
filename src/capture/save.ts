@@ -23,6 +23,45 @@ export function settleFutureDate(item: CaptureItem, today: string): { item: Capt
   return { item: settled.item, futureDate: settled.futureDate }
 }
 
+export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number }): string {
+  const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  if (item.perCalories == null || item.calories == null) return item.portion ?? ''
+  const count = Number.isInteger(quantity) ? String(quantity) : String(Math.round(quantity * 10) / 10)
+  const noun = quantity === 1 ? 'serving' : 'servings'
+  const portion = item.portion?.trim()
+  return `${count} ${noun} × ${Math.round(item.perCalories)} cal = ${Math.round(item.calories)} cal${portion ? ` (${portion})` : ''}`
+}
+
+export function showMealSelector(items: { recordType: string }[]): boolean {
+  return items.some((item) => item.recordType === 'food' || item.recordType === 'drink')
+}
+
+export interface DateReview {
+  date?: string
+  fromScreenshot: boolean
+  assumedToday: boolean
+  needsDate: boolean
+  futureDate?: string
+  staleDate?: string
+}
+
+/** Keep an extracted date in the selector. Future and old dates are flagged for an explicit confirm. */
+export function reviewCaptureDate(item: { date?: string; basis: CaptureItem['basis'] }, today: string, textSource: boolean): DateReview {
+  if (!item.date) {
+    if (textSource || item.basis === 'estimate') return { date: today, fromScreenshot: false, assumedToday: true, needsDate: false }
+    return { fromScreenshot: false, assumedToday: false, needsDate: true }
+  }
+  const settled = settleCaptureDate({ recordType: 'weight', name: 'Date', basis: item.basis, confidence: 1, date: item.date }, today)
+  return {
+    date: item.date,
+    fromScreenshot: true,
+    assumedToday: false,
+    needsDate: false,
+    futureDate: settled.futureDate,
+    staleDate: settled.staleDate,
+  }
+}
+
 /** Future dates save as today unless kept. Dates more than 30 days old are flagged the same way. */
 export function settleCaptureDate(item: CaptureItem, today: string): { item: CaptureItem; futureDate?: string; staleDate?: string } {
   if (!item.date || !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || item.date === today) return { item }

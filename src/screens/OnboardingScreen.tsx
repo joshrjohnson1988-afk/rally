@@ -7,6 +7,7 @@ import type { SetupFile, SetupGoal } from '../import/setup.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { todayIso } from '../domain/dates.ts'
 import { isStandaloneDisplay } from '../import/url.ts'
+import { backupSummary } from '../data/backup.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
 
@@ -180,6 +181,30 @@ export function OnboardingScreen() {
                 <Button tone="ghost" testId="paste-clipboard" onClick={() => void pasteFromClipboard()}>Paste from clipboard</Button>
               ) : null}
             </div>
+          </section>
+          <section className="card">
+            <h2>Restore from backup</h2>
+            <p className="muted">A new phone starts empty. Choose a version 3 backup from the old phone. You'll see the counts before anything is written.</p>
+            <label className="btn btn-ghost">
+              Choose backup
+              <input className="file" data-testid="restore-backup" type="file" accept="application/json" onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (!file) return
+                void file.text().then((text) => rally.stageBackupText(text))
+              }} />
+            </label>
+            {rally.backupError ? <p className="error">{rally.backupError}</p> : null}
+            {rally.backup ? (
+              <ul data-testid="backup-summary">
+                {Object.entries(rally.backup.summary ?? backupSummary(rally.backup)).map(([kind, count]) => <li key={kind}>{kind}: {count} in this file</li>)}
+              </ul>
+            ) : null}
+            {rally.restoreSummary ? (
+              <ul data-testid="backup-verified">
+                {Object.entries(rally.restoreSummary.before).map(([kind, count]) => <li key={kind}>{kind}: {count} in the file, {rally.restoreSummary?.after[kind] ?? 0} on this phone</li>)}
+              </ul>
+            ) : null}
+            {rally.backup ? <Button testId="restore-replace" onClick={() => void rally.applyBackup('replace')}>Restore</Button> : null}
           </section>
           <Field label="Name">
             <input data-testid="profile-name" value={name} placeholder="Alex" onChange={(event) => setName(event.target.value)} />

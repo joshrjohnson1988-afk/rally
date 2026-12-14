@@ -43,7 +43,7 @@ export async function runBudget(txn: Store, body: Record<string, unknown>): Prom
     if (Array.isArray(body.recent)) await txn.put('recent', body.recent)
     return { body: { spentUsd: round(Number(body.spentUsd) || 0), capUsd: CAP_USD }, status: 200 }
   }
-  if (op === 'reconcile') return { body: await reconcile(txn, String(body.id ?? ''), Number(body.actualUsd) || 0, String(body.note ?? 'capture')), status: 200 }
+  if (op === 'reconcile') return { body: await reconcile(txn, String(body.id ?? ''), Number(body.actualUsd) || 0, String(body.category ?? ''), Number(body.tokens) || 0), status: 200 }
   if (op === 'release') return { body: await release(txn, String(body.id ?? '')), status: 200 }
   if (op === 'usage') return { body: await usage(txn), status: 200 }
   if (op === 'authCheck') return { body: await authCheck(txn, String(body.ip ?? '')), status: 200 }
@@ -92,7 +92,29 @@ export async function reserve(txn: Store, maxUsd: number): Promise<ReserveResult
   return { ok: true, id, remainingUsd: round(CAP_USD - spent - reserved - amount) }
 }
 
-export async function reconcile(txn: Store, id: string, actualUsd: number, note: string): Promise<{ ok: boolean }> {
+const USAGE_CATEGORIES = new Set(['photo', 'text', 'voice', 'barcode'])
+
+export interface UsageEvent {
+  at: string
+  usd: number
+  tokens: number
+  category: 'photo' | 'text' | 'voice' | 'barcode'
+}
+
+/** Drop anything that is not a category. Old rows stored the first characters of what the person typed. */
+export function sanitizeUsageEvent(row: unknown): UsageEvent {
+  const record = row && typeof row === 'object' ? row as { at?: unknown; usd?: unknown; tokens?: unknown; category?: unknown; note?: unknown } : {}
+  const rawCategory = typeof record.category === 'string' ? record.category : typeof record.note === 'string' ? record.note : ''
+  const category = USAGE_CATEGORIES.has(rawCategory) ? rawCategory as UsageEvent['category'] : 'text'
+  return {
+    at: typeof record.at === 'string' ? record.at : '',
+    usd: typeof record.usd === 'number' ? round(record.usd) : 0,
+    tokens: typeof record.tokens === 'number' ? Math.max(0, Math.round(record.tokens)) : 0,
+    category,
+  }
+}
+
+export async function reconcile(txn: Store, id: string, actualUsd: number, category: string, tokens = 0): Promise<{ ok: boolean }> {
   await roll(txn)
   const held = await txn.get<number>(`hold:${id}`)
   if (held == null) return { ok: false }
@@ -102,8 +124,8 @@ export async function reconcile(txn: Store, id: string, actualUsd: number, note:
   await txn.put('reserved', round(Math.max(0, reserved - held)))
   await txn.put('spent', round(spent + actual))
   await txn.put('captures', (await txn.get<number>('captures') ?? 0) + 1)
-  const recent = await txn.get<{ at: string; usd: number; note: string }[]>('recent') ?? []
-  recent.unshift({ at: new Date().toISOString(), usd: actual, note: note.slice(0, 80) })
+  const recent = (await txn.get<unknown[]>('recent') ?? []).map(sanitizeUsageEvent)
+  recent.unshift(sanitizeUsageEvent({ at: new Date().toISOString(), usd: actual, tokens, category }))
   await txn.put('recent', recent.slice(0, 12))
   await txn.delete(`hold:${id}`)
   return { ok: true }
@@ -129,8 +151,16 @@ export async function usage(txn: Store): Promise<Record<string, unknown>> {
     capUsd: CAP_USD,
     remainingUsd: round(Math.max(0, CAP_USD - spent - reserved)),
     captures: await txn.get<number>('captures') ?? 0,
-    recent: await txn.get<{ at: string; usd: number; note: string }[]>('recent') ?? [],
+    recent: await sanitizedRecent(txn),
   }
+}
+
+async function sanitizedRecent(txn: Store): Promise<UsageEvent[]> {
+  const stored = await txn.get<unknown[]>('recent') ?? []
+  const recent = stored.map(sanitizeUsageEvent)
+  const changed = JSON.stringify(stored) !== JSON.stringify(recent)
+  if (changed) await txn.put('recent', recent)
+  return recent
 }
 
 async function authCheck(txn: Store, ip: string): Promise<{ ok: boolean; error?: string }> {
