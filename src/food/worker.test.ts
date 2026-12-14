@@ -150,4 +150,39 @@ describe('food search worker', () => {
       resetFoodQuota()
     }
   })
+
+  it('skips foods.search.v3 after error 10 until the tier decision expires', async () => {
+    resetFoodQuota()
+    const token = await signToken(env.TOKEN_SECRET, Date.now() + 60_000, 0)
+    const original = globalThis.fetch
+    const methods: string[] = []
+    globalThis.fetch = async (input, init) => {
+      const url = String(input)
+      if (url.includes('nal.usda.gov')) return new Response(JSON.stringify({ foods: [] }))
+      const sent = new URLSearchParams(String(init?.body ?? ''))
+      const method = sent.get('method') ?? ''
+      methods.push(method)
+      if (method === 'foods.search.v3') {
+        return new Response(JSON.stringify({ error: { code: 10, message: 'Invalid method' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        foods: { food: [{ food_id: '1', food_name: 'Big Mac', food_type: 'Brand', brand_name: "McDonald's", food_description: 'Per 1 sandwich - Calories: 590kcal | Fat: 34.00g | Carbs: 46.00g | Protein: 25.00g' }] },
+      }))
+    }
+    const search = () => worker.fetch(new Request('https://capture.test/v1/food/search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query: 'big mac' }),
+    }), env)
+    try {
+      await search()
+      expect(methods).toEqual(['foods.search.v3', 'foods.search'])
+      methods.length = 0
+      await search()
+      expect(methods).toEqual(['foods.search'])
+    } finally {
+      globalThis.fetch = original
+      resetFoodQuota()
+    }
+  })
 })

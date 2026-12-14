@@ -40,6 +40,10 @@ describe('food catalog math', () => {
       egg('usda', 1),
       { source: 'fatsecret', externalId: 'w', name: 'Honey Butter Chicken Biscuit', brand: 'Whataburger', servings: [{ id: 's', label: '1 biscuit', calories: 500 }] },
     ], 'whataburger honey')[0]?.name).toBe('Whataburger')
+    expect(groupFoods([
+      { source: 'fatsecret', externalId: 'b', name: 'Chicken Burrito Bowl', brand: 'Better Bowls', servings: [{ id: 'b', label: '1 bowl', calories: 640 }] },
+      { source: 'fatsecret', externalId: 'c', name: 'Chicken Burrito Bowl', brand: 'Chipotle Mexican Grill', servings: [{ id: 'c', label: '1 bowl', calories: 570 }] },
+    ], 'chipotle chicken burrito bowl').map((group) => group.name)).toEqual(['Chipotle Mexican Grill', 'Better Bowls'])
     expect(preferRealServings([
       { id: 'g', label: '100 g', calories: 200 },
       { id: 's', label: '1 sandwich', calories: 590 },

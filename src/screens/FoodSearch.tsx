@@ -67,13 +67,15 @@ export function FoodSearch({
   const localRecent = recent.filter((food) => !needle || food.name.toLowerCase().includes(needle))
   const selected = result?.groups.find((item) => item.name === group)
 
-  function logSaved(food: { name: string; calories: number; protein?: number; carbs?: number; fat?: number; source?: FoodEntry['source']; externalId?: string; servingId?: string }) {
+  function logSaved(food: { name: string; calories: number; protein?: number; carbs?: number; fat?: number; servingLabel?: string; source?: FoodEntry['source']; externalId?: string; servingId?: string }) {
     void rally.addFood({
       name: food.name,
       calories: food.calories,
       protein: food.protein,
       carbs: food.carbs,
       fat: food.fat,
+      quantity: 1,
+      servingLabel: food.servingLabel,
       meal,
       source: food.source,
       externalId: food.externalId,
@@ -281,6 +283,8 @@ export function FoodSearch({
                 carbs: totals.carbs,
                 fat: totals.fat,
                 meal: draft.meal,
+                quantity,
+                servingLabel: serving.label,
                 source: diarySource(draft.hit.source),
                 externalId: draft.hit.externalId || undefined,
                 servingId: serving.id,

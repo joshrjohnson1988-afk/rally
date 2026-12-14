@@ -139,7 +139,7 @@ export function EatScreen() {
             Save to favorites
           </label>
         ) : null}
-        <Button testId="save-food" onClick={() => void saveFood()}>Log it</Button>
+        <Button testId="save-food" onClick={() => void saveFood()}>{draft.id ? 'Save' : 'Log it'}</Button>
       </Sheet>
       {undoFood ? (
         <div className="toast" data-testid="food-undo" role="status">

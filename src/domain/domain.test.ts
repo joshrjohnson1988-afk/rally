@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bedtimeMinutes, formatFriendlyDate, formatLocalDateTime, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
-import { isNightSnack } from './food.ts'
+import { isNightSnack, recentFoods } from './food.ts'
 import { deriveWeekGoals, evaluateWeekGoal } from './goals.ts'
 import { suggestCalories, suggestProtein, suggestWaterMl } from './nutrition.ts'
 import { bedtimeStreak, sodaFreeStreak, workoutWeekStreak } from './streaks.ts'
@@ -307,6 +307,24 @@ function sleep(date: string, bedtime: string): SleepEntry {
     updatedAt: at(2026, 12, 14, 22),
   }
 }
+
+describe('recent foods', () => {
+  it('keeps the per-serving base after a quantity edit', () => {
+    const logged = food('2026-12-14', 'lunch', at(2026, 12, 14, 12))
+    logged.name = 'Chicken Burrito Bowl'
+    logged.calories = 1140
+    logged.protein = 62
+    logged.quantity = 2
+    logged.servingLabel = '1 serving'
+    const recent = recentFoods([logged])
+    expect(recent).toHaveLength(1)
+    expect(recent[0]?.calories).toBe(570)
+    expect(recent[0]?.protein).toBe(31)
+    expect(recent[0]?.quantity).toBe(1)
+    expect(recent[0]?.servingLabel).toBe('1 serving')
+    expect(recent[0]?.calories).not.toBe(1140)
+  })
+})
 
 function food(date: string, meal: FoodEntry['meal'], loggedAt: string): FoodEntry {
   return {

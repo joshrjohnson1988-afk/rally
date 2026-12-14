@@ -13,9 +13,20 @@ const HOUR_MS = 60 * 60 * 1000
 const LIMITS = { search: 40, barcode: 20, item: 60 } as const
 
 const quota = new Map<string, number[]>()
+const BASIC_TIER_MS = 60 * 60 * 1000
+let basicTierUntil = 0
 
 export function resetFoodQuota(): void {
   quota.clear()
+  basicTierUntil = 0
+}
+
+function basicTier(now = Date.now()): boolean {
+  return now < basicTierUntil
+}
+
+function rememberBasicTier(code: number, now = Date.now()): void {
+  if (code === 10 || code === 12 || code === 14) basicTierUntil = now + BASIC_TIER_MS
 }
 
 /** Per session, not the Gemini budget. */
@@ -97,11 +108,13 @@ async function fatSecretWithFallback(
   basic: Record<string, string>,
   fetchImpl: typeof fetch,
 ): Promise<unknown> {
+  if (basicTier()) return signedFatSecret(env, basic, fetchImpl)
   try {
     return await signedFatSecret(env, newer, fetchImpl)
   } catch (error) {
     const code = fatSecretCode(error)
     if (code == null) throw error
+    rememberBasicTier(code)
     console.error('fatsecret_fallback', newer.method, code)
     return signedFatSecret(env, basic, fetchImpl)
   }

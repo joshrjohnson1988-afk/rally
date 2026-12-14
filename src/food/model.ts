@@ -85,12 +85,17 @@ export function dedupeFoods(hits: FoodHit[]): FoodHit[] {
   return [...byKey.values()]
 }
 
-function brandQueryMatch(brand: string, query: string): boolean {
+/** 2 when a brand token equals a query token. 1 when the brand only contains a query word. */
+function brandMatchRank(brand: string, query: string): number {
   const name = norm(brand).replace(/['’]/g, '')
   const needle = norm(query).replace(/['’]/g, '')
-  if (!name || !needle || name === 'foods') return false
-  if (needle.includes(name) || name.includes(needle)) return true
-  return needle.split(' ').some((word) => word.length >= 4 && name.includes(word))
+  if (!name || !needle || name === 'foods') return 0
+  const queryWords = needle.split(' ').filter(Boolean)
+  const brandWords = name.split(' ').filter(Boolean)
+  if (queryWords.some((word) => word === name) || brandWords.some((word) => word.length >= 3 && queryWords.includes(word))) return 2
+  if (needle.includes(name) || name.includes(needle)) return 1
+  if (queryWords.some((word) => word.length >= 4 && name.includes(word))) return 1
+  return 0
 }
 
 export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
@@ -104,9 +109,9 @@ export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
     groups.set(`${kind}|${norm(name)}`, group)
   }
   return [...groups.values()].sort((a, b) => {
-    const aMatch = brandQueryMatch(a.name, query)
-    const bMatch = brandQueryMatch(b.name, query)
-    if (aMatch !== bMatch) return aMatch ? -1 : 1
+    const aMatch = brandMatchRank(a.name, query)
+    const bMatch = brandMatchRank(b.name, query)
+    if (aMatch !== bMatch) return bMatch - aMatch
     if (a.kind !== b.kind) return a.kind === 'generic' ? -1 : 1
     return a.name.localeCompare(b.name)
   })

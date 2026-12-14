@@ -6,7 +6,7 @@ import { backupSummary, validateBackup } from '../data/backup.ts'
 import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
-import { loggedAtForMeal, waterMl } from '../domain/food.ts'
+import { loggedAtForMeal, perServingFood, waterMl } from '../domain/food.ts'
 import { activeTargets } from '../domain/goals.ts'
 import type {
   BackupFile,
@@ -477,10 +477,11 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           }
           const writes: Write[] = [write('foods', entry)]
           const favorite = data.favorites.find((item) => item.name.toLowerCase() === entry.name.toLowerCase())
+          const base = perServingFood(entry)
           if (favorite) {
-            writes.push(write('favorites', { ...favorite, useCount: favorite.useCount + 1, lastUsedAt: iso, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat, source: entry.source ?? favorite.source, externalId: entry.externalId ?? favorite.externalId, servingId: entry.servingId ?? favorite.servingId, updatedAt: iso }))
+            writes.push(write('favorites', { ...favorite, useCount: favorite.useCount + 1, lastUsedAt: iso, calories: base.calories, protein: base.protein, carbs: base.carbs, fat: base.fat, source: entry.source ?? favorite.source, externalId: entry.externalId ?? favorite.externalId, servingId: entry.servingId ?? favorite.servingId, updatedAt: iso }))
           } else if (input.saveFavorite) {
-            writes.push(write('favorites', favoriteFrom(data.profile.id, entry, iso)))
+            writes.push(write('favorites', favoriteFrom(data.profile.id, base, iso)))
           }
           await repo.putMany(writes)
           const before = data.foods.filter((food) => food.date === date).reduce((sum, food) => sum + (food.protein ?? 0), 0)
@@ -493,16 +494,18 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const data = requireBundle(db)
           const iso = new Date().toISOString()
           const existing = data.favorites.find((item) => item.name.toLowerCase() === input.name.trim().toLowerCase())
+          const base = perServingFood({ calories: Math.round(input.calories), protein: input.protein, carbs: input.carbs, fat: input.fat, quantity: input.quantity })
           if (existing) {
-            await repo.put('favorites', { ...existing, calories: Math.round(input.calories), protein: input.protein, carbs: input.carbs, fat: input.fat, source: input.source ?? existing.source, externalId: input.externalId ?? existing.externalId, servingId: input.servingId ?? existing.servingId, updatedAt: iso })
+            await repo.put('favorites', { ...existing, calories: base.calories, protein: base.protein, carbs: base.carbs, fat: base.fat, source: input.source ?? existing.source, externalId: input.externalId ?? existing.externalId, servingId: input.servingId ?? existing.servingId, updatedAt: iso })
             return
           }
           await repo.put('favorites', favoriteFrom(data.profile.id, {
             name: input.name.trim(),
-            calories: Math.round(input.calories),
-            protein: input.protein,
-            carbs: input.carbs,
-            fat: input.fat,
+            calories: base.calories,
+            protein: base.protein,
+            carbs: base.carbs,
+            fat: base.fat,
+            quantity: 1,
             source: input.source,
             externalId: input.externalId,
             servingId: input.servingId,
@@ -868,15 +871,16 @@ function write<T extends StoreValue>(store: StoreName, value: T): Write {
   return { store, value }
 }
 
-function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fat' | 'source' | 'externalId' | 'servingId'>, iso: string): FavoriteFood {
+function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fat' | 'quantity' | 'source' | 'externalId' | 'servingId'>, iso: string): FavoriteFood {
+  const base = perServingFood(food)
   return {
     id: crypto.randomUUID(),
     profileId,
     name: food.name,
-    calories: food.calories,
-    protein: food.protein,
-    carbs: food.carbs,
-    fat: food.fat,
+    calories: base.calories,
+    protein: base.protein,
+    carbs: base.carbs,
+    fat: base.fat,
     source: food.source,
     externalId: food.externalId,
     servingId: food.servingId,

@@ -68,6 +68,21 @@ export function dayHasFoodLog(foods: FoodEntry[], drinks: DrinkEntry[], date: st
   return drinks.some((drink) => drink.date === date && drink.kind !== 'water')
 }
 
+/** Logged calories are the total for quantity. Recents and favorites keep one serving. */
+export function perServingFood<T extends { calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number }>(food: T): T {
+  const quantity = food.quantity && food.quantity > 0 ? food.quantity : 1
+  const scale = (value: number) => Math.round(value / quantity)
+  const maybe = (value?: number) => value == null ? undefined : scale(value)
+  return {
+    ...food,
+    calories: scale(food.calories),
+    protein: maybe(food.protein),
+    carbs: maybe(food.carbs),
+    fat: maybe(food.fat),
+    quantity: 1,
+  }
+}
+
 export function recentFoods(foods: FoodEntry[], limit = 8): FoodEntry[] {
   const sorted = [...foods].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const seen = new Set<string>()
@@ -76,7 +91,7 @@ export function recentFoods(foods: FoodEntry[], limit = 8): FoodEntry[] {
     const key = food.name.trim().toLowerCase()
     if (!key || seen.has(key)) continue
     seen.add(key)
-    out.push(food)
+    out.push(perServingFood(food))
     if (out.length >= limit) break
   }
   return out
