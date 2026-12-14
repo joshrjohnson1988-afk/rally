@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon.tsx'
+import { Card, SectionHeader } from '../components/system.tsx'
 import { useRally } from '../state/store.tsx'
 
 const LINKS = [
@@ -16,19 +17,15 @@ export function MoreScreen() {
   if (!data) return null
   return (
     <main className="page">
-      <header className="topbar">
-        <div>
-          <p className="brand">Rally</p>
-          <h1>{data.profile.name}</h1>
-          <p className="kicker">{data.program?.name ?? 'No challenge yet'}</p>
-        </div>
-      </header>
+      <SectionHeader title={data.profile.name} kicker={data.program?.name ?? 'No challenge yet'} />
       <nav className="stack">
         {LINKS.map((link) => (
-          <Link key={link.to} to={link.to} className="row link-row">
-            <Icon name={link.icon} />
-            <div><strong>{link.label}</strong><p>{link.hint}</p></div>
-          </Link>
+          <Card key={link.to} className="compact">
+            <Link to={link.to} className="row link-row">
+              <Icon name={link.icon} />
+              <div><strong>{link.label}</strong><p>{link.hint}</p></div>
+            </Link>
+          </Card>
         ))}
       </nav>
     </main>

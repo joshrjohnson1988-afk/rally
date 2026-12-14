@@ -1,5 +1,6 @@
 name: Deploy to GitHub Pages
 
+# Production Pages publishes only from main. rally-v2 and other branches do not deploy.
 on:
   push:
     branches: [main]

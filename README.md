@@ -51,7 +51,7 @@ VITE_BASE=/rally/ npm run build
 
 ## Backups
 
-Settings → Export downloads a JSON file of every profile and log. Import can merge by id or replace the on-device database. Do this before you change phones.
+Settings → Export downloads a JSON file of every profile, log, and progress photo. The file is `format: "rally-backup"`, version 2. Version 1 backups still restore; they have no photos. Import can merge by id or replace the on-device database. A bad file is rejected before anything is written. Do this before you change phones.
 
 Each record has an `id`, `updatedAt`, and, when deleted, a `deletedAt` tombstone. `src/data/repository.ts` is the only place that talks to IndexedDB. A sync backend can implement the same `Repository` methods, or push `exportChangesSince(iso)`, without rewriting the screens.
 

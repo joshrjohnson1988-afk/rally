@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { searchCatalog } from '../data/catalog.ts'
 import { Icon } from '../components/Icon.tsx'
+import { Chip, SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
@@ -63,15 +64,17 @@ export function EatScreen() {
     <main className="page">
       <header className="topbar"><h1>Eat</h1></header>
       <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
-      <div className="seg">
-        <button type="button" className={tab === 'food' ? 'on' : ''} onClick={() => setTab('food')}>Food</button>
-        <button type="button" className={tab === 'drinks' ? 'on' : ''} onClick={() => setTab('drinks')}>Drinks</button>
-      </div>
+      <SegmentedControl
+        label="Food or drinks"
+        value={tab}
+        options={[{ value: 'food', label: 'Food' }, { value: 'drinks', label: 'Drinks' }]}
+        onChange={setTab}
+      />
       {tab === 'food' ? (
         <>
           <div className="chips">
             {MEAL_ORDER.map((item) => (
-              <button key={item} type="button" className={meal === item ? 'chip on' : 'chip'} onClick={() => setMeal(item)}>{MEAL_LABEL[item]}</button>
+              <Chip key={item} selected={meal === item} onClick={() => setMeal(item)}>{MEAL_LABEL[item]}</Chip>
             ))}
           </div>
           <Button testId="add-food" onClick={openNew}>Add {MEAL_LABEL[meal].toLowerCase()}</Button>

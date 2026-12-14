@@ -2,6 +2,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { validateBackup } from '../data/backup.ts'
 import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
@@ -713,12 +714,12 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       },
       stageBackupText: (raw) => {
         try {
-          const file = JSON.parse(raw) as BackupFile
-          if (file.format !== 'rally-backup' || file.version !== 1) {
-            setState((current) => ({ ...current, backupError: 'That file is not a Rally backup.', backup: null }))
+          const validated = validateBackup(JSON.parse(raw))
+          if (!validated.ok) {
+            setState((current) => ({ ...current, backupError: validated.error, backup: null }))
             return
           }
-          setState((current) => ({ ...current, backup: file, backupError: null }))
+          setState((current) => ({ ...current, backup: validated.value, backupError: null }))
         } catch {
           setState((current) => ({ ...current, backupError: 'Could not read that backup file.', backup: null }))
         }

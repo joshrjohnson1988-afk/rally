@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { daysBetween, formatShortDate, todayIso } from '../domain/dates.ts'
 import type { GoalStatus } from '../domain/goals.ts'
+import { EmptyState, ProgressRing } from './system.tsx'
 import { Icon } from './Icon.tsx'
 
 function cx(...parts: (string | false | null | undefined)[]): string {
@@ -103,28 +104,7 @@ export function Ring({
   max: number
   tone: 'cal' | 'pro' | 'water'
 }) {
-  const pct = max <= 0 ? 0 : Math.max(0, Math.min(1, value / max))
-  const radius = 36
-  const circ = 2 * Math.PI * radius
-  return (
-    <div className={cx('ring', `ring-${tone}`)}>
-      <svg viewBox="0 0 96 96" role="img" aria-label={`${label} ${display} of ${sub}`}>
-        <circle className="ring-track" cx="48" cy="48" r={radius} />
-        <circle
-          className="ring-value"
-          cx="48"
-          cy="48"
-          r={radius}
-          strokeDasharray={`${circ * pct} ${circ}`}
-        />
-      </svg>
-      <div className="ring-copy">
-        <strong>{display}</strong>
-        <span>{sub}</span>
-      </div>
-      <em>{label}</em>
-    </div>
-  )
+  return <ProgressRing label={label} display={display} sub={sub} value={value} max={max} tone={tone} />
 }
 
 export function Meter({ value, status }: { value: number; status?: GoalStatus }) {
@@ -169,10 +149,5 @@ export function DateStepper({ date, onShift }: { date: string; onShift: (days: n
 }
 
 export function Empty({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="empty">
-      <strong>{title}</strong>
-      <p>{body}</p>
-    </div>
-  )
+  return <EmptyState title={title} body={body} />
 }

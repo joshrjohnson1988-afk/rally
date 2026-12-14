@@ -315,9 +315,22 @@ export interface MealPlan {
   deletedAt?: string
 }
 
+/** Progress photo as stored in a backup file. Blobs cannot live in JSON. */
+export interface BackupPhoto {
+  id: string
+  profileId: string
+  date: string
+  mime: string
+  /** Raw base64 of the image bytes. No data: prefix. */
+  dataBase64: string
+  updatedAt: string
+  deletedAt?: string
+}
+
 export interface BackupFile {
   format: 'rally-backup'
-  version: 1
+  /** 1 is the original log export. 2 adds progress photos. */
+  version: 1 | 2
   exportedAt: string
   profiles: Profile[]
   settings: ProfileSettings[]
@@ -333,6 +346,8 @@ export interface BackupFile {
   sleep: SleepEntry[]
   steps: StepsEntry[]
   mealPlans: MealPlan[]
+  /** Required on version 2. Absent on version 1. */
+  photos?: BackupPhoto[]
 }
 
 export interface ProfileData {

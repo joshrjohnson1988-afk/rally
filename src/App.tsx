@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Icon } from './components/Icon.tsx'
+import { BottomNav } from './components/system.tsx'
 import { BodyScreen } from './screens/BodyScreen.tsx'
 import { EatScreen } from './screens/EatScreen.tsx'
 import { GoalsScreen } from './screens/GoalsScreen.tsx'
@@ -69,13 +70,7 @@ function Shell() {
         <Route path="/more" element={<MoreScreen />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <nav className="tabbar">
-        <NavLink to="/" end data-testid="tab-today"><Icon name="today" /><span>Today</span></NavLink>
-        <NavLink to="/eat" data-testid="tab-eat"><Icon name="eat" /><span>Eat</span></NavLink>
-        <NavLink to="/move" data-testid="tab-move"><Icon name="move" /><span>Move</span></NavLink>
-        <NavLink to="/week" data-testid="tab-week"><Icon name="week" /><span>Week</span></NavLink>
-        <NavLink to="/more" data-testid="tab-more"><Icon name="more" /><span>More</span></NavLink>
-      </nav>
+      <BottomNav />
     </div>
   )
 }

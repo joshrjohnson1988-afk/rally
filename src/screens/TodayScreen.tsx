@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon.tsx'
-import { DateStepper, Meter, Ring, StatusPill } from '../components/ui.tsx'
+import { Card, ProgressBar, ProgressRing, SectionHeader, StatTile } from '../components/system.tsx'
+import { DateStepper, Meter, StatusPill } from '../components/ui.tsx'
 import { buildDashboard } from '../domain/dashboard.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
 import { formatHourLabel } from '../domain/dates.ts'
@@ -31,9 +32,9 @@ export function TodayScreen() {
       <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
       <h1 className="greeting">{model.greeting}, <em>{data.profile.name}</em></h1>
       <section className="rings" aria-label="Today's targets">
-        <Ring tone="cal" label={model.calories.label} display={model.calories.display} sub={model.calories.sub} value={model.calories.value} max={model.calories.max} />
-        <Ring tone="pro" label={model.protein.label} display={model.protein.display} sub={model.protein.sub} value={model.protein.value} max={model.protein.max} />
-        <Ring tone="water" label={model.water.label} display={model.water.display} sub={model.water.sub} value={model.water.value} max={model.water.max} />
+        <ProgressRing tone="cal" label={model.calories.label} display={model.calories.display} sub={model.calories.sub} value={model.calories.value} max={model.calories.max} />
+        <ProgressRing tone="pro" label={model.protein.label} display={model.protein.display} sub={model.protein.sub} value={model.protein.value} max={model.protein.max} />
+        <ProgressRing tone="water" label={model.water.label} display={model.water.display} sub={model.water.sub} value={model.water.value} max={model.water.max} />
       </section>
       <PlannedToday data={data} date={rally.viewDate} onEat={(planId, mealId) => void rally.logPlannedMeal(planId, mealId)} />
       <section className="tile-grid">
@@ -56,7 +57,7 @@ export function TodayScreen() {
         <article className="tile wide">
           <header><span>Steps</span><strong>{model.steps.toLocaleString()}</strong></header>
           <p>Aim {model.stepsTarget.toLocaleString()}</p>
-          <Meter value={model.steps / Math.max(1, model.stepsTarget)} />
+          <ProgressBar value={model.steps / Math.max(1, model.stepsTarget)} tone="activity" label="Steps" />
           <button type="button" onClick={() => { setSteps(model.steps ? String(model.steps) : ''); setStepsOpen(true) }}>Update steps</button>
         </article>
         <article className="tile">
@@ -70,18 +71,18 @@ export function TodayScreen() {
           </div>
         </article>
       </section>
-      <section className="streaks">
-        <article><Icon name="flame" /><strong>{model.streaks.soda}</strong><span>soda-free days</span></article>
-        <article><Icon name="move" /><strong>{model.streaks.workouts}</strong><span>workout weeks</span></article>
-        <article><Icon name="moon" /><strong>{model.streaks.bedtime}</strong><span>bedtime nights</span></article>
+      <section className="streaks" aria-label="Streaks">
+        <StatTile label="Soda-free days" value={String(model.streaks.soda)} tone="lime" />
+        <StatTile label="Workout weeks" value={String(model.streaks.workouts)} tone="activity" />
+        <StatTile label="Bedtime nights" value={String(model.streaks.bedtime)} tone="water" />
       </section>
-      <section className="card">
-        <header className="row-head">
-          <h2>Night snacks</h2>
-          <span className={model.nightSnacks ? 'pill is-miss' : 'pill is-hit'}>{model.nightSnacks}</span>
-        </header>
+      <Card>
+        <SectionHeader
+          title="Night snacks"
+          action={<span className={model.nightSnacks ? 'pill is-miss' : 'pill is-hit'}>{model.nightSnacks}</span>}
+        />
         <p className="muted">{model.nightSnackLabel}. Logging earlier for a past day does not count.</p>
-      </section>
+      </Card>
       <section>
         <header className="row-head">
           <h2>This week</h2>

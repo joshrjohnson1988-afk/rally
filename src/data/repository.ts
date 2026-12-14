@@ -1,5 +1,6 @@
 import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
+import { BACKUP_FORMAT, BACKUP_VERSION, photosFromBackup, photosToBackup, validateBackup } from './backup.ts'
 import type {
   BackupFile,
   DrinkEntry,
@@ -44,6 +45,33 @@ const STORE_NAMES = [
 ] as const
 
 export type StoreName = (typeof STORE_NAMES)[number]
+
+/**
+ * Version 3 does not add or remove stores. Opening a version 1 or 2 database
+ * only creates stores that are missing. Records are never deleted or rewritten.
+ */
+export const RALLY_DB_VERSION = 3
+
+export function upgradeRallyDatabase(database: IDBPDatabase<RallyDB>, oldVersion: number): void {
+  // oldVersion is part of the IndexedDB upgrade contract. Creation is based on
+  // which stores are missing, so a re-run cannot delete existing records.
+  void oldVersion
+  ensureStore(database, 'profiles', 'id', false)
+  ensureStore(database, 'meta', 'key', false)
+  for (const name of STORE_NAMES) {
+    if (name === 'profiles') continue
+    ensureStore(database, name, 'id', true)
+  }
+}
+
+function ensureStore(database: IDBPDatabase<RallyDB>, name: string, keyPath: 'id' | 'key', profileIndex: boolean): void {
+  if (database.objectStoreNames.contains(name as never)) return
+  // Stores are created during upgrade, before the schema type knows they exist.
+  const store = (database as unknown as {
+    createObjectStore: (storeName: string, options: { keyPath: string }) => { createIndex: (indexName: string, key: string) => void }
+  }).createObjectStore(name, { keyPath })
+  if (profileIndex) store.createIndex('by-profile', 'profileId')
+}
 
 interface RallyDB extends DBSchema {
   profiles: { key: string; value: Profile }
@@ -117,20 +145,9 @@ export function createRepository(name = 'rally'): Repository {
   let dbPromise: Promise<IDBPDatabase<RallyDB>> | null = null
 
   function db() {
-    dbPromise ??= openDB<RallyDB>(name, 2, {
+    dbPromise ??= openDB<RallyDB>(name, RALLY_DB_VERSION, {
       upgrade(database, oldVersion) {
-        if (oldVersion < 1) {
-          database.createObjectStore('profiles', { keyPath: 'id' })
-          database.createObjectStore('meta', { keyPath: 'key' })
-          for (const store of STORE_NAMES) {
-            if (store === 'profiles') continue
-            const objectStore = database.createObjectStore(store, { keyPath: 'id' })
-            objectStore.createIndex('by-profile', 'profileId')
-          }
-        } else if (oldVersion < 2 && !database.objectStoreNames.contains('photos')) {
-          const photos = database.createObjectStore('photos', { keyPath: 'id' })
-          photos.createIndex('by-profile', 'profileId')
-        }
+        upgradeRallyDatabase(database, oldVersion)
       },
     })
     return dbPromise
@@ -191,8 +208,7 @@ export function createRepository(name = 'rally'): Repository {
       return pack(await readAll(await db()), false)
     },
     async exportChangesSince(sinceIso) {
-      const all = await readAll(await db())
-      const file = pack(all, true)
+      const file = await pack(await readAll(await db()), true)
       return {
         ...file,
         profiles: file.profiles.filter((row) => row.updatedAt >= sinceIso),
@@ -209,30 +225,35 @@ export function createRepository(name = 'rally'): Repository {
         sleep: file.sleep.filter((row) => row.updatedAt >= sinceIso),
         steps: file.steps.filter((row) => row.updatedAt >= sinceIso),
         mealPlans: file.mealPlans.filter((row) => row.updatedAt >= sinceIso),
+        photos: (file.photos ?? []).filter((row) => row.updatedAt >= sinceIso),
       }
     },
     async importBackup(file, mode) {
-      if (file.format !== 'rally-backup' || file.version !== 1) throw new Error('This file is not a Rally backup.')
+      const validated = validateBackup(file)
+      if (!validated.ok) throw new Error(validated.error)
+      const backup = validated.value
+      const photos = backup.version === 2 ? photosFromBackup(backup.photos ?? []) : []
       const database = await db()
       const tx = database.transaction([...STORE_NAMES, 'meta'], 'readwrite')
       if (mode === 'replace') {
         for (const store of STORE_NAMES) await tx.objectStore(store).clear()
       }
-      for (const row of file.profiles) await tx.objectStore('profiles').put(row)
-      for (const row of file.settings) await tx.objectStore('settings').put(row)
-      for (const row of file.programs) await tx.objectStore('programs').put(row)
-      for (const row of file.goals) await tx.objectStore('goals').put(row)
-      for (const row of file.weeks) await tx.objectStore('weeks').put(row)
-      for (const row of file.foods) await tx.objectStore('foods').put(row)
-      for (const row of file.favorites) await tx.objectStore('favorites').put(row)
-      for (const row of file.drinks) await tx.objectStore('drinks').put(row)
-      for (const row of file.workouts) await tx.objectStore('workouts').put(row)
-      for (const row of file.weights) await tx.objectStore('weights').put(row)
-      for (const row of file.measurements) await tx.objectStore('measurements').put(row)
-      for (const row of file.sleep) await tx.objectStore('sleep').put(row)
-      for (const row of file.steps) await tx.objectStore('steps').put(row)
-      for (const row of file.mealPlans) await tx.objectStore('mealPlans').put(row)
-      const active = file.profiles.find((profile) => !profile.deletedAt)?.id
+      for (const row of backup.profiles) await tx.objectStore('profiles').put(row)
+      for (const row of backup.settings) await tx.objectStore('settings').put(row)
+      for (const row of backup.programs) await tx.objectStore('programs').put(row)
+      for (const row of backup.goals) await tx.objectStore('goals').put(row)
+      for (const row of backup.weeks) await tx.objectStore('weeks').put(row)
+      for (const row of backup.foods) await tx.objectStore('foods').put(row)
+      for (const row of backup.favorites) await tx.objectStore('favorites').put(row)
+      for (const row of backup.drinks) await tx.objectStore('drinks').put(row)
+      for (const row of backup.workouts) await tx.objectStore('workouts').put(row)
+      for (const row of backup.weights) await tx.objectStore('weights').put(row)
+      for (const row of backup.measurements) await tx.objectStore('measurements').put(row)
+      for (const row of backup.sleep) await tx.objectStore('sleep').put(row)
+      for (const row of backup.steps) await tx.objectStore('steps').put(row)
+      for (const row of backup.mealPlans) await tx.objectStore('mealPlans').put(row)
+      for (const row of photos) await tx.objectStore('photos').put(row)
+      const active = backup.profiles.find((profile) => !profile.deletedAt)?.id
       if (mode === 'replace' && active) await tx.objectStore('meta').put({ key: 'activeProfileId', value: active })
       await tx.done
     },
@@ -268,11 +289,11 @@ async function readAll(database: IDBPDatabase<RallyDB>): Promise<LoadedDatabase>
   }
 }
 
-function pack(data: LoadedDatabase, includeDeleted: boolean): BackupFile {
+async function pack(data: LoadedDatabase, includeDeleted: boolean): Promise<BackupFile> {
   const keep = <T extends { deletedAt?: string }>(rows: T[]) => (includeDeleted ? rows : rows.filter((row) => !row.deletedAt))
   return {
-    format: 'rally-backup',
-    version: 1,
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     profiles: keep(data.profiles),
     settings: keep(data.settings),
@@ -288,5 +309,6 @@ function pack(data: LoadedDatabase, includeDeleted: boolean): BackupFile {
     sleep: keep(data.sleep),
     steps: keep(data.steps),
     mealPlans: keep(data.mealPlans),
+    photos: await photosToBackup(keep(data.photos)),
   }
 }
