@@ -1,0 +1,13 @@
+name = "rally-capture"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash"
+ALLOWED_ORIGIN = "https://joshrjohnson1988-afk.github.io"
+
+# Create with: npx wrangler kv namespace create CAPTURE_KV
+# Then paste the id below. Without it, limits live only in the isolate memory.
+# [[kv_namespaces]]
+# binding = "CAPTURE_KV"
+# id = ""

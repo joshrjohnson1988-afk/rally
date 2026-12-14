@@ -34,21 +34,25 @@ export function TodayScreen() {
         </div>
       </header>
       <h1 className="greeting">{model.greeting}, <em>{data.profile.name}</em></h1>
-      <ChallengeCard model={model} />
+      <ChallengeCard model={model} units={units} />
       <Link to="/eat" className="hero-card nutrition-hero" aria-label="Open nutrition">
-        <ProgressRing
-          hero
-          tone="cal"
-          label="Calories"
-          display={Math.round(model.eaten.calories).toLocaleString()}
-          sub={`of ${Math.round(model.calories.max).toLocaleString()}`}
-          value={model.eaten.calories}
-          max={model.calories.max}
-        />
+        <div>
+          <p className="kicker">Calories</p>
+          <ProgressRing
+            hero
+            tone="cal"
+            label="Calories"
+            display={Math.round(model.eaten.calories).toLocaleString()}
+            sub={model.remainingCalories >= 0 ? `${model.remainingCalories.toLocaleString()} left` : `${Math.abs(model.remainingCalories).toLocaleString()} over`}
+            value={model.eaten.calories}
+            max={model.calories.max}
+          />
+          <p className="muted" style={{ textAlign: 'center' }}>of {Math.round(model.calories.max).toLocaleString()}</p>
+        </div>
         <div className="macro-row">
-          <Macro label="Protein" grams={model.eaten.protein} target={data.settings.proteinTargetG} tone="protein" icon="drop" />
-          <Macro label="Carbs" grams={model.eaten.carbs} target={data.settings.carbsTargetG} tone="carbs" icon="flame" />
-          <Macro label="Fat" grams={model.eaten.fat} target={data.settings.fatTargetG} tone="fat" icon="moon" />
+          <Macro label="Protein" grams={model.eaten.protein} target={data.settings.proteinTargetG} tone="protein" icon="beef" />
+          <Macro label="Carbs" grams={model.eaten.carbs} target={data.settings.carbsTargetG} tone="carbs" icon="wheat" />
+          <Macro label="Fat" grams={model.eaten.fat} target={data.settings.fatTargetG} tone="fat" icon="drop" />
         </div>
       </Link>
       <section className="metric-grid" aria-label="Activity">
@@ -90,26 +94,24 @@ export function TodayScreen() {
         />
       </section>
       <div className="soda-row">
-        <span><Icon name="flame" size={16} /> Soda <strong>{model.sodaRegular}</strong> <span className="muted">{model.sodaRegular === 0 ? 'none today' : 'logged'}</span></span>
-        <span>
-          <button type="button" className="icon-plus" data-testid="soda-regular" aria-label="Log regular soda" onClick={() => void rally.addDrink('soda')}>+</button>
-          <button type="button" className="icon-plus" data-testid="soda-zero" aria-label="Log zero soda" onClick={() => void rally.addDrink('soda-zero')}>0</button>
-        </span>
+        <span>Regular <strong>{model.sodaRegular}</strong></span>
+        <button type="button" className="btn btn-soft" data-testid="soda-regular" onClick={() => void rally.addDrink('soda')}>+ Regular</button>
+        <span>Zero <strong>{model.sodaZero}</strong></span>
+        <button type="button" className="btn btn-soft" data-testid="soda-zero" onClick={() => void rally.addDrink('soda-zero')}>+ Zero</button>
       </div>
       <Link to="/progress" className="hero-card">
         <header className="row-head"><h2>Weight</h2><Icon name="chevron" size={18} /></header>
+        <p className="hero-number"><strong>{model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : 'No weigh-in'}</strong> <small className="muted">{model.weight.changeKg == null ? '' : `${model.weight.changeKg > 0 ? '+' : ''}${formatWeight(model.weight.changeKg, units)}`}</small></p>
         {model.weight.points.length < 2 ? (
-          <p className="muted">Log at least two weigh-ins. A single number is not a trend.</p>
+          <p className="muted">{model.weight.points.length === 0 ? 'No weigh-in yet.' : 'One weigh-in so far. A trend needs a second.'}</p>
         ) : (
-          <>
-            <Sparkline points={model.weight.points} units={units} />
-            <div className="stat-chips">
-              <span>Start {model.weight.startKg != null ? formatWeight(model.weight.startKg, units) : '—'}</span>
-              <span>Now {model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : '—'}</span>
-              <span>Goal {model.weight.goalKg != null ? formatWeight(model.weight.goalKg, units) : '—'}</span>
-            </div>
-          </>
+          <Sparkline points={model.weight.points} units={units} />
         )}
+        <div className="stat-chips">
+          <span>Start {model.weight.startKg != null ? formatWeight(model.weight.startKg, units) : '—'}</span>
+          <span>Now {model.weight.currentKg != null ? formatWeight(model.weight.currentKg, units) : '—'}</span>
+          <span>Goal {model.weight.goalKg != null ? formatWeight(model.weight.goalKg, units) : '—'}</span>
+        </div>
       </Link>
       <section className="hero-card">
         <h2>Daily habits</h2>
@@ -164,18 +166,22 @@ export function TodayScreen() {
   )
 }
 
-function ChallengeCard({ model }: { model: NonNullable<ReturnType<typeof buildToday>> }) {
+function ChallengeCard({ model, units }: { model: NonNullable<ReturnType<typeof buildToday>>; units: 'us' | 'metric' }) {
   const challenge = model.challenge
   if (!challenge) return <p className="muted">No challenge yet. Add one from Goals.</p>
   const pct = Math.round(challenge.progress * 100)
   return (
     <section className="hero-card challenge-card">
       <header className="row-head">
-        <span className="chip-flame"><Icon name="flame" size={14} /> {model.streaks.soda}</span>
-        <strong>{challenge.ended ? 'Complete' : challenge.started ? `Week ${challenge.weekIndex} of ${challenge.lengthWeeks}` : 'Not started'}</strong>
+        <span className="chip-flame">Soda-free streak: {model.streaks.soda} day{model.streaks.soda === 1 ? '' : 's'}</span>
+        <strong>{challenge.ended ? 'Time elapsed' : challenge.started ? `Week ${challenge.weekIndex} of ${challenge.lengthWeeks}` : 'Not started'}</strong>
         <span>{challenge.started || challenge.ended ? `${pct}%` : ''}</span>
       </header>
-      <ProgressBar value={challenge.progress} label="Challenge progress" />
+      <p className="muted">{challenge.dayIndex == null ? 'Has not started' : `Day ${challenge.dayIndex} of ${challenge.totalDays}`} · time elapsed, not pounds lost</p>
+      {model.weight.startKg != null && model.weight.currentKg != null && model.weight.goalKg != null ? (
+        <p>Goal progress: {formatWeight(Math.abs(model.weight.startKg - model.weight.currentKg), units)} of {formatWeight(Math.abs(model.weight.startKg - model.weight.goalKg), units)} changed</p>
+      ) : null}
+      <ProgressBar value={challenge.progress} label="Elapsed challenge time" />
       <div className="milestone-row" aria-hidden="true">
         {challenge.milestones.map((mark) => <i key={mark.week} className={mark.reached ? 'on' : ''} />)}
       </div>
@@ -194,12 +200,12 @@ function Macro({
   grams: number
   target?: number
   tone: 'protein' | 'carbs' | 'fat'
-  icon: 'drop' | 'flame' | 'moon'
+  icon: 'beef' | 'wheat' | 'drop'
 }) {
   const max = target && target > 0 ? target : Math.max(grams, 1)
   return (
     <div className="macro-line">
-      <span className={`icon-chip ${tone}`}><Icon name={icon} size={14} /></span>
+      <span className={`icon-chip ${tone}`}><Icon name={icon} size={18} /></span>
       <div>
         <p><span>{label}</span><span>{Math.round(grams)}g{target ? ` / ${Math.round(target)}g` : ''}</span></p>
         <ProgressBar value={grams / max} tone={tone === 'carbs' ? 'activity' : tone} label={label} />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ACTIVITY_LEVELS, suggestCalories } from '../domain/nutrition.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { formatWeight, mlToOz, ozToMl } from '../domain/units.ts'
+import { captureUrl, exchangePassphrase, readUsage } from '../capture/client.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
 
@@ -10,6 +11,10 @@ export function SettingsScreen() {
   const data = rally.bundle
   const [setupText, setSetupText] = useState('')
   const [recalc, setRecalc] = useState('')
+  const [workerUrl, setWorkerUrl] = useState(captureUrl())
+  const [passphrase, setPassphrase] = useState('')
+  const [captureNote, setCaptureNote] = useState('')
+  const [spent, setSpent] = useState('')
   if (!data) return null
   const units = data.profile.units
   const latest = data.weights.slice().sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -143,6 +148,22 @@ export function SettingsScreen() {
         <textarea data-testid="settings-setup-code" value={setupText} onChange={(event) => setSetupText(event.target.value)} placeholder="z.… or https://…/#import=…" />
         {rally.setupError ? <p className="error">{rally.setupError}</p> : null}
         <Button tone="soft" testId="settings-import-setup" onClick={() => rally.stageSetupText(setupText)}>Import</Button>
+      </section>
+      <section className="card">
+        <h2>AI Capture</h2>
+        <p className="muted">The worker URL is not a secret. The passphrase unlocks a short-lived token. The model key stays on the worker.</p>
+        <Field label="Worker URL">
+          <input value={workerUrl} placeholder="https://rally-capture.example.workers.dev" onChange={(event) => setWorkerUrl(event.target.value)} onBlur={() => localStorage.setItem('rally-capture-url', workerUrl.trim())} />
+        </Field>
+        <Field label="Household passphrase">
+          <input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="current-password" />
+        </Field>
+        <div className="pair">
+          <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => setCaptureNote('Connected for 12 hours.')).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
+          <Button tone="ghost" onClick={() => void readUsage().then((usage) => setSpent(usage ? `$${usage.spentUsd.toFixed(2)} of $${usage.capUsd}` : 'No usage yet.')).catch(() => setSpent('Could not read usage.'))}>Usage</Button>
+        </div>
+        {captureNote ? <p className="muted">{captureNote}</p> : null}
+        {spent ? <p className="muted">{spent}</p> : null}
       </section>
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>
     </main>

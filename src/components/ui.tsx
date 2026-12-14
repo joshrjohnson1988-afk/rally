@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { daysBetween, formatShortDate, todayIso } from '../domain/dates.ts'
 import type { GoalStatus } from '../domain/goals.ts'
 import { EmptyState, ProgressRing } from './system.tsx'
@@ -73,7 +74,7 @@ export function Sheet({
     }
   }, [open, onClose])
   if (!open) return null
-  return (
+  return createPortal(
     <div className="sheet-root">
       <button type="button" className="backdrop" aria-label="Close" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
@@ -85,7 +86,8 @@ export function Sheet({
         </header>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

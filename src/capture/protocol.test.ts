@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_GEMINI_MODEL, estimateCostUsd, itemFingerprint, nextStepTotal, scaleItem, signToken, spendAllows, validateCapture, verifyToken } from './protocol.ts'
+import type { CaptureItem } from './protocol.ts'
+
+const food: CaptureItem = {
+  recordType: 'food',
+  name: 'Eggs',
+  basis: 'estimate',
+  confidence: 0.7,
+  calories: 200,
+  protein: 12,
+  quantity: 2,
+}
+
+describe('capture protocol', () => {
+  it('accepts a structured result and rejects junk', () => {
+    const ok = validateCapture({ format: 'rally-capture', kind: 'food', confidence: 0.8, items: [food] })
+    expect(ok.ok).toBe(true)
+    const bad = validateCapture({ format: 'rally-capture', kind: 'unknown', confidence: 0.2, items: [food] })
+    expect(bad.ok).toBe(false)
+    const broken = validateCapture({ hello: true })
+    expect(broken.ok).toBe(false)
+  })
+
+  it('rescales an estimate when the portion changes and keeps a fingerprint', () => {
+    const scaled = scaleItem(food, 3)
+    expect(scaled.calories).toBe(300)
+    expect(scaled.protein).toBe(18)
+    expect(scaled.basis).toBe('estimate')
+    expect(itemFingerprint(food)).toContain('eggs')
+  })
+
+  it('signs a short-lived token and enforces the spend cap', async () => {
+    const token = await signToken('test-secret', Date.now() + 1000)
+    expect(await verifyToken('test-secret', token)).toBe(true)
+    expect(await verifyToken('other', token)).toBe(false)
+    expect(spendAllows(9.9, 0.2).ok).toBe(false)
+    expect(spendAllows(1, 0.01).ok).toBe(true)
+    expect(estimateCostUsd(1500, 600)).toBeGreaterThan(0)
+    expect(estimateCostUsd(1500, 600)).toBeLessThan(0.01)
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-2.5-flash')
+    expect(nextStepTotal(7200, 8420, true)).toBe(8420)
+    expect(nextStepTotal(1000, 500, false)).toBe(1500)
+  })
+})

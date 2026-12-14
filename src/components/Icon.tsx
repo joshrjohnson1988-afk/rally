@@ -1,6 +1,8 @@
 import {
   ArrowLeftRight,
   BedDouble,
+  Beef,
+  Wheat,
   CalendarDays,
   Camera,
   Check,
@@ -56,6 +58,8 @@ export type IconName =
   | 'text'
   | 'user'
   | 'steps'
+  | 'beef'
+  | 'wheat'
 
 const ICONS: Record<IconName, LucideIcon> = {
   today: House,
@@ -85,6 +89,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   text: Type,
   user: UserRound,
   steps: Footprints,
+  beef: Beef,
+  wheat: Wheat,
 }
 
 export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {

@@ -86,10 +86,10 @@ export interface RallyApi extends RallyState {
   removeFood: (id: string) => Promise<void>
   saveFavorite: (input: FoodInput) => Promise<void>
   removeFavorite: (id: string) => Promise<void>
-  addDrink: (kind: DrinkKind, extra?: { name?: string; calories?: number; amountMl?: number }) => Promise<void>
+  addDrink: (kind: DrinkKind, extra?: { id?: string; name?: string; calories?: number; amountMl?: number; protein?: number; carbs?: number; fat?: number; date?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
   removeDrink: (id: string) => Promise<void>
-  setSteps: (steps: number) => Promise<void>
-  addWorkout: (input: { type: WorkoutType; minutes: number; caloriesBurned?: number; note?: string }) => Promise<void>
+  setSteps: (steps: number, extra?: { date?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
+  addWorkout: (input: { id?: string; type: WorkoutType; minutes: number; caloriesBurned?: number; note?: string; date?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
   removeWorkout: (id: string) => Promise<void>
   addWeight: (input: WeightInput) => Promise<void>
   removeWeight: (id: string) => Promise<void>
@@ -119,6 +119,7 @@ interface FoodInput {
   recipeId?: string
   date?: string
   loggedAt?: string
+  source?: 'manual' | 'ai-estimate' | 'ai-extracted'
 }
 
 interface WeightInput {
@@ -130,6 +131,7 @@ interface WeightInput {
   visceralFat?: number
   note?: string
   date?: string
+  source?: 'manual' | 'ai-estimate' | 'ai-extracted'
 }
 
 interface MeasurementInput {
@@ -152,6 +154,7 @@ interface CheckInInput extends MeasurementInput {
   bmi?: number
   note?: string
   photos?: { mime: string; blob: Blob }[]
+  source?: 'manual' | 'ai-estimate' | 'ai-extracted'
 }
 
 const RallyContext = createContext<RallyApi | null>(null)
@@ -173,11 +176,13 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
   })
 
   useEffect(() => {
+    let active = true
     const repo = createRepository()
     repoRef.current = repo
     void repo
       .load()
       .then((db) => {
+        if (!active) return
         let pending: SetupFile | null = null
         let setupError: string | null = null
         if (initialImport) {
@@ -185,16 +190,21 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           if (parsed.ok) pending = parsed.value
           else setupError = parsed.error
         }
-        setState((current) => ({ ...current, ready: true, db, pending, setupError }))
+        setState((current) => ({ ...current, ready: true, db, pending, setupError, storageError: null }))
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (!active) return
+        console.error('rally_storage', error instanceof Error ? error.name : 'error')
         setState((current) => ({
           ...current,
           ready: true,
           storageError: 'This browser blocked on-device storage. Private mode will not keep your logs.',
         }))
       })
-    return () => repo.close()
+    return () => {
+      active = false
+      window.setTimeout(() => repo.close(), 0)
+    }
   }, [initialImport])
 
   useEffect(() => {
@@ -417,7 +427,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const date = input.date ?? state.viewDate
           const existing = input.id ? data.foods.find((food) => food.id === input.id) : undefined
           const entry: FoodEntry = {
-            id: existing?.id ?? crypto.randomUUID(),
+            id: input.id ?? existing?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date,
             meal: input.meal,
@@ -428,6 +438,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             fat: input.fat,
             loggedAt: input.loggedAt ?? existing?.loggedAt ?? iso,
             recipeId: input.recipeId ?? existing?.recipeId,
+            source: input.source ?? existing?.source,
             updatedAt: iso,
           }
           const writes: Write[] = [write('foods', entry)]
@@ -467,34 +478,41 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const iso = new Date().toISOString()
           const amount = extra?.amountMl ?? (kind === 'water' ? 0 : SODA_CAN_ML)
           const calories = extra?.calories ?? (kind === 'soda' ? REGULAR_SODA_CALORIES : 0)
+          const date = extra?.date ?? state.viewDate
           await repo.put('drinks', {
-            id: crypto.randomUUID(),
+            id: extra?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
-            date: state.viewDate,
+            date,
             kind,
             name: extra?.name ?? (kind === 'soda' ? 'Soda' : kind === 'soda-zero' ? 'Zero soda' : kind === 'water' ? 'Water' : 'Drink'),
             amountMl: amount,
             calories,
+            protein: extra?.protein,
+            carbs: extra?.carbs,
+            fat: extra?.fat,
             loggedAt: iso,
+            source: extra?.source,
             updatedAt: iso,
           })
           if (kind === 'water') {
-            const before = waterMl(data.drinks.filter((drink) => drink.date === state.viewDate))
+            const before = waterMl(data.drinks.filter((drink) => drink.date === date))
             const after = before + amount
             if (before < data.settings.waterTargetMl && after >= data.settings.waterTargetMl) return 'Water goal hit'
           }
         }),
       removeDrink: (id) => run(async (repo) => { await repo.softDelete('drinks', id) }),
-      setSteps: (steps) =>
+      setSteps: (steps, extra) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
           const iso = new Date().toISOString()
-          const existing = data.steps.find((entry) => entry.date === state.viewDate)
+          const date = extra?.date ?? state.viewDate
+          const existing = data.steps.find((entry) => entry.date === date)
           const entry: StepsEntry = {
             id: existing?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
-            date: state.viewDate,
+            date,
             steps: Math.max(0, Math.round(steps)),
+            source: extra?.source ?? existing?.source,
             updatedAt: iso,
           }
           await repo.put('steps', entry)
@@ -503,17 +521,19 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         run(async (repo, db) => {
           const data = requireBundle(db)
           const iso = new Date().toISOString()
-          const already = data.workouts.some((workout) => workout.date === state.viewDate)
+          const date = input.date ?? state.viewDate
+          const already = data.workouts.some((workout) => workout.date === date)
           const weight = data.weights.slice().sort((a, b) => b.date.localeCompare(a.date))[0]?.weightKg ?? 70
           await repo.put('workouts', {
-            id: crypto.randomUUID(),
+            id: input.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
-            date: state.viewDate,
+            date,
             type: input.type,
             minutes: Math.round(input.minutes),
             caloriesBurned: input.caloriesBurned ?? estimateWorkoutCalories(input.type, input.minutes, weight),
             note: input.note,
             loggedAt: iso,
+            source: input.source,
             updatedAt: iso,
           })
           if (!already) return 'Workout logged'
@@ -536,6 +556,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             visceralFat: input.visceralFat,
             note: input.note,
             loggedAt: iso,
+            source: input.source,
             updatedAt: iso,
           }
           await repo.put('weights', entry)
@@ -563,6 +584,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             bmi: input.bmi,
             note: input.note,
             loggedAt: existingWeight?.loggedAt ?? iso,
+            source: input.source ?? existingWeight?.source,
             updatedAt: iso,
           }
           const existingMeasure = data.measurements.find((entry) => entry.date === date)
@@ -577,6 +599,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             armCm: toCm(input.arm),
             thighCm: toCm(input.thigh),
             loggedAt: existingMeasure?.loggedAt ?? iso,
+            source: input.source ?? existingMeasure?.source,
             updatedAt: iso,
           }
           const photos: ProgressPhoto[] = (input.photos ?? []).map((photo) => ({

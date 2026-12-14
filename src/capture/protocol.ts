@@ -1,0 +1,164 @@
+/** Shared capture contract. The Worker and the app both use this. No provider keys live here. */
+
+export const CAPTURE_FORMAT = 'rally-capture'
+export const MONTHLY_CAP_USD = 10
+/** Default multimodal model. Override on the worker with GEMINI_MODEL. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+
+export type CaptureBasis = 'estimate' | 'extracted'
+export type CaptureRecordType = 'food' | 'drink' | 'workout' | 'steps' | 'sleep' | 'weight' | 'measurement'
+
+export interface CaptureItem {
+  recordType: CaptureRecordType
+  name: string
+  date?: string
+  meal?: 'breakfast' | 'lunch' | 'dinner' | 'snack'
+  calories?: number
+  caloriesLow?: number
+  caloriesHigh?: number
+  protein?: number
+  carbs?: number
+  fat?: number
+  portion?: string
+  quantity?: number
+  basis: CaptureBasis
+  confidence: number
+  drinkKind?: 'soda' | 'soda-zero' | 'water' | 'other'
+  amountMl?: number
+  workoutType?: 'walk' | 'run' | 'gym' | 'bike' | 'hike' | 'swim' | 'sport' | 'home' | 'yoga' | 'other'
+  minutes?: number
+  steps?: number
+  /** True when the number is a daily total, not a single bout. Save must replace, not add. */
+  stepsAreDailyTotal?: boolean
+  weightLb?: number
+  weightKg?: number
+  bodyFatPct?: number
+  waistIn?: number
+  bedtime?: string
+  notes?: string
+}
+
+export interface CaptureResult {
+  format: typeof CAPTURE_FORMAT
+  kind: 'food' | 'drink' | 'label' | 'workout' | 'steps' | 'sleep' | 'body' | 'multiple' | 'unknown'
+  confidence: number
+  question?: string
+  items: CaptureItem[]
+}
+
+const RECORD_TYPES = new Set(['food', 'drink', 'workout', 'steps', 'sleep', 'weight', 'measurement'])
+const KINDS = new Set(['food', 'drink', 'label', 'workout', 'steps', 'sleep', 'body', 'multiple', 'unknown'])
+
+export function validateCapture(input: unknown): { ok: true; value: CaptureResult } | { ok: false; error: string } {
+  if (!input || typeof input !== 'object') return { ok: false, error: 'The model did not return an object.' }
+  const raw = input as Record<string, unknown>
+  if (raw.format !== CAPTURE_FORMAT) return { ok: false, error: 'Unexpected capture format.' }
+  if (typeof raw.kind !== 'string' || !KINDS.has(raw.kind)) return { ok: false, error: 'Unknown capture kind.' }
+  if (typeof raw.confidence !== 'number' || raw.confidence < 0 || raw.confidence > 1) return { ok: false, error: 'Confidence must be between 0 and 1.' }
+  if (raw.question != null && typeof raw.question !== 'string') return { ok: false, error: 'Question must be text.' }
+  if (!Array.isArray(raw.items)) return { ok: false, error: 'Items must be a list.' }
+  const items: CaptureItem[] = []
+  for (const item of raw.items) {
+    const checked = validateItem(item)
+    if (typeof checked === 'string') return { ok: false, error: checked }
+    items.push(checked)
+  }
+  if (raw.kind === 'unknown' && items.length > 0) return { ok: false, error: 'An unknown capture cannot include records.' }
+  return { ok: true, value: { format: CAPTURE_FORMAT, kind: raw.kind as CaptureResult['kind'], confidence: raw.confidence, question: raw.question as string | undefined, items } }
+}
+
+function validateItem(input: unknown): CaptureItem | string {
+  if (!input || typeof input !== 'object') return 'Each item must be an object.'
+  const item = input as Record<string, unknown>
+  if (typeof item.recordType !== 'string' || !RECORD_TYPES.has(item.recordType)) return 'Item record type is not supported.'
+  if (typeof item.name !== 'string' || !item.name.trim()) return 'Each item needs a name.'
+  if (item.basis !== 'estimate' && item.basis !== 'extracted') return 'Each item must be an estimate or an extraction.'
+  if (typeof item.confidence !== 'number' || item.confidence < 0 || item.confidence > 1) return 'Item confidence is invalid.'
+  for (const key of ['calories', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'waistIn'] as const) {
+    if (item[key] != null && (typeof item[key] !== 'number' || !Number.isFinite(item[key] as number) || (item[key] as number) < 0)) {
+      return `${key} must be a positive number.`
+    }
+  }
+  if (item.stepsAreDailyTotal != null && typeof item.stepsAreDailyTotal !== 'boolean') return 'stepsAreDailyTotal must be true or false.'
+  return item as unknown as CaptureItem
+}
+
+/** Scale macros when the person edits quantity. Estimates stay estimates. */
+export function scaleItem(item: CaptureItem, nextQuantity: number): CaptureItem {
+  const current = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const ratio = nextQuantity / current
+  const scale = (value?: number) => (value == null ? undefined : Math.round(value * ratio * 10) / 10)
+  return {
+    ...item,
+    quantity: nextQuantity,
+    calories: scale(item.calories),
+    caloriesLow: scale(item.caloriesLow),
+    caloriesHigh: scale(item.caloriesHigh),
+    protein: scale(item.protein),
+    carbs: scale(item.carbs),
+    fat: scale(item.fat),
+  }
+}
+
+export function itemFingerprint(item: CaptureItem): string {
+  return [item.recordType, item.date ?? '', item.name.trim().toLowerCase(), String(item.calories ?? ''), String(item.steps ?? ''), String(item.weightLb ?? item.weightKg ?? '')].join('|')
+}
+
+export function bytesSha256(bytes: Uint8Array): Promise<string> {
+  return crypto.subtle.digest('SHA-256', bytes).then((buffer) => {
+    return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  })
+}
+
+/** Gemini 2.5 Flash standard paid rates, USD per token. */
+export const GEMINI_FLASH_INPUT_USD = 0.30 / 1_000_000
+export const GEMINI_FLASH_OUTPUT_USD = 2.50 / 1_000_000
+
+export function estimateCostUsd(inputTokens: number, outputTokens: number): number {
+  return inputTokens * GEMINI_FLASH_INPUT_USD + outputTokens * GEMINI_FLASH_OUTPUT_USD
+}
+
+export function spendAllows(spentUsd: number, nextUsd: number, cap = MONTHLY_CAP_USD): { ok: true } | { ok: false; error: string } {
+  if (spentUsd + nextUsd > cap) {
+    return { ok: false, error: `Monthly AI cap of $${cap.toFixed(0)} is reached. Manual logging still works.` }
+  }
+  return { ok: true }
+}
+
+/** Replacing a daily step total. Never adds onto the number already stored. */
+export function nextStepTotal(existing: number | undefined, incoming: number, isDailyTotal: boolean): number {
+  if (isDailyTotal) return Math.max(0, Math.round(incoming))
+  return Math.max(0, Math.round((existing ?? 0) + incoming))
+}
+
+const encoder = new TextEncoder()
+
+export async function signToken(secret: string, expiresAtMs: number): Promise<string> {
+  const payload = btoa(JSON.stringify({ exp: expiresAtMs })).replace(/=+$/g, '')
+  const signature = await hmac(secret, payload)
+  return `${payload}.${signature}`
+}
+
+export async function verifyToken(secret: string, token: string, now = Date.now()): Promise<boolean> {
+  const [payload, signature] = token.split('.')
+  if (!payload || !signature) return false
+  const expected = await hmac(secret, payload)
+  if (expected !== signature) return false
+  try {
+    const parsed = JSON.parse(atob(payload)) as { exp?: number }
+    return typeof parsed.exp === 'number' && parsed.exp > now
+  } catch {
+    return false
+  }
+}
+
+async function hmac(secret: string, payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signed = await crypto.subtle.sign('HMAC', key, encoder.encode(payload))
+  return btoa(String.fromCharCode(...new Uint8Array(signed))).replace(/=+$/g, '')
+}
+
+export async function passphraseMatches(secret: string, passphrase: string, expectedHash: string): Promise<boolean> {
+  const hash = await hmac(secret, passphrase)
+  return hash === expectedHash
+}

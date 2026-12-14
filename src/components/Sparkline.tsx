@@ -17,7 +17,8 @@ export function Sparkline({ points, units }: { points: { date: string; kg: numbe
   const line = coords.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
   const area = `${line} L ${width} ${height} L 0 ${height} Z`
   return (
-    <svg className="spark" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Weight trend from logged weigh-ins">
+    <div>
+    <svg className="spark" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={points.map((point) => `${point.date} ${formatWeight(point.kg, units)}`).join(', ')}>
       <defs>
         <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="var(--lime)" stopOpacity="0.35" />
@@ -32,5 +33,15 @@ export function Sparkline({ points, units }: { points: { date: string; kg: numbe
         </circle>
       ))}
     </svg>
+    <table className="sr-only">
+      <caption>Weigh-ins</caption>
+      <thead><tr><th>Date</th><th>Weight</th></tr></thead>
+      <tbody>
+        {points.map((point) => (
+          <tr key={point.date}><td>{point.date}</td><td>{formatWeight(point.kg, units)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    </div>
   )
 }

@@ -11,6 +11,17 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.wrangler
+worker/.wrangler
+*.rally-backup.json
+rally-backup-*.json
+photos/
+*.heic
+*.HEIC
 
 # Editor directories and files
 .vscode/*

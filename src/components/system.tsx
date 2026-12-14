@@ -112,7 +112,6 @@ export function ProgressRing({
         />
       </svg>
       <div className="ring-copy">
-        {hero ? <span className="ring-flame"><Icon name="flame" size={16} /></span> : null}
         <strong>{display}</strong>
         <span>{sub}</span>
       </div>

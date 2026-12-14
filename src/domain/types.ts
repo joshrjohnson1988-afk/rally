@@ -36,6 +36,7 @@ export type GoalKind =
   | 'custom'
 
 export type Direction = 'decrease' | 'increase' | 'at_least' | 'at_most' | 'avoid'
+export type RecordSource = 'manual' | 'ai-estimate' | 'ai-extracted'
 export type ProgramStatus = 'active' | 'completed' | 'archived'
 
 export interface Profile {
@@ -171,6 +172,7 @@ export interface FoodEntry {
   loggedAt: string
   favoriteId?: string
   recipeId?: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -201,6 +203,7 @@ export interface DrinkEntry {
   carbs?: number
   fat?: number
   loggedAt: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -214,6 +217,7 @@ export interface WorkoutEntry {
   caloriesBurned?: number
   note?: string
   loggedAt: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -232,6 +236,7 @@ export interface WeightEntry {
   bmi?: number
   note?: string
   loggedAt: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -247,6 +252,7 @@ export interface MeasurementEntry {
   armCm?: number
   thighCm?: number
   loggedAt: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -269,6 +275,7 @@ export interface StepsEntry {
   profileId: string
   date: string
   steps: number
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
