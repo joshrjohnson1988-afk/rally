@@ -54,7 +54,7 @@ export default {
 }
 
 async function session(request: Request, env: Env, origin: string): Promise<Response> {
-  if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   if (!env.ACCESS_PASSPHRASE) return json({ error: "AI capture isn't set up yet (passphrase not configured)" }, 503, env, origin)
   const body = await request.json().catch(() => null) as { passphrase?: string } | null
   const ip = request.headers.get('cf-connecting-ip') ?? 'local'
@@ -72,7 +72,7 @@ async function session(request: Request, env: Env, origin: string): Promise<Resp
 }
 
 async function analyze(request: Request, env: Env, origin: string): Promise<Response> {
-  if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   const body = await request.json().catch(() => null) as { text?: string; imageBase64?: string; mime?: string; today?: string; channel?: string } | null
@@ -173,7 +173,7 @@ function providerResponse(error: ProviderError, env: Env, origin: string): Respo
 
 async function seedSpend(request: Request, env: Env, origin: string): Promise<Response> {
   if (env.E2E_SPEND_SEED !== '1') return json({ error: 'Not found' }, 404, env, origin)
-  if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   const body = await request.json().catch(() => null) as { spentUsd?: number; captures?: number; recent?: { at: string; usd: number; note: string }[] } | null
@@ -187,14 +187,14 @@ async function seedSpend(request: Request, env: Env, origin: string): Promise<Re
 }
 
 async function usage(request: Request, env: Env, origin: string): Promise<Response> {
-  if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   return json(await budget(env, { op: 'usage' }), 200, env, origin)
 }
 
 async function revoke(request: Request, env: Env, origin: string): Promise<Response> {
-  if (!allowed(env, origin, request.url)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
   const device = await authorize(request, env)
   if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   const rotated = await budget(env, { op: 'rotate' })
@@ -229,11 +229,16 @@ async function budget(env: Env, body: Record<string, unknown>): Promise<Record<s
   return (await run).body as Record<string, unknown>
 }
 
-function allowed(env: Env, origin: string, requestUrl: string): boolean {
-  const host = new URL(requestUrl).hostname
-  if (!origin && (host === '127.0.0.1' || host === 'localhost')) return true
+function allowed(env: Env, request: Request): boolean {
+  const origin = request.headers.get('Origin') ?? ''
+  const url = new URL(request.url)
+  if (!origin && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')) return true
   if (!env.ALLOWED_ORIGIN) return true
-  return env.ALLOWED_ORIGIN.split(',').map((item) => item.trim()).includes(origin)
+  const list = env.ALLOWED_ORIGIN.split(',').map((item) => item.trim()).filter(Boolean)
+  if (origin) return list.includes(origin)
+  // Same-origin GET omits Origin. A foreign Origin is still rejected above.
+  if (request.headers.get('Sec-Fetch-Site') === 'same-origin') return true
+  return list.includes(url.origin)
 }
 
 function cors(env: Env, origin: string): HeadersInit {

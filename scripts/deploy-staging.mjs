@@ -4,7 +4,7 @@
  * That worker gates the shell, handles /v1, and serves the static assets.
  * This does not deploy production and does not use Pages.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 
 const config = JSON.parse(readFileSync(new URL('../cloudflare/staging.json', import.meta.url), 'utf8'))
@@ -41,6 +41,11 @@ if (build.status) process.exit(build.status ?? 1)
 
 const scan = spawnSync('node', ['scripts/scan-dist.mjs'], { stdio: 'inherit' })
 if (scan.status) process.exit(scan.status ?? 1)
+
+if (existsSync(new URL('../dist/_redirects', import.meta.url))) {
+  console.error('Refusing to deploy. dist/_redirects makes Workers assets reject the upload (error 100324).')
+  process.exit(1)
+}
 
 const assets = spawnSync('npx', ['wrangler', 'deploy', '--config', config.siteConfig], { stdio: 'inherit' })
 if (assets.status) process.exit(assets.status ?? 1)

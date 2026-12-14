@@ -20,6 +20,7 @@ export function SettingsScreen() {
   const [passphrase, setPassphrase] = useState('')
   const [captureNote, setCaptureNote] = useState('')
   const [spent, setSpent] = useState('')
+  const [usageError, setUsageError] = useState('')
   const [usage, setUsage] = useState<UsageReport | null>(null)
   if (!data) return null
   const units = data.profile.units
@@ -176,13 +177,14 @@ export function SettingsScreen() {
         </Field>
         <div className="pair">
           <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => setCaptureNote('Connected for 12 hours.')).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
-          <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setSpent(report ? '' : 'No usage yet.') }).catch(() => setSpent('Could not read usage.'))}>Usage</Button>
+          <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setUsageError(''); setSpent(report ? '' : 'No usage yet.') }).catch((error: Error) => { setUsage(null); setSpent(''); setUsageError(error.message || 'Could not read usage.') })}>Usage</Button>
         </div>
         <div className="signout-row">
           <Button tone="danger" onClick={() => void revokeSessions().then(() => setCaptureNote('Signed out on every device. Connect again on this phone.'))}>Sign out all devices</Button>
         </div>
         {captureNote ? <p className={captureNote.includes("isn't set up") ? 'error' : 'muted'} data-testid="capture-note">{captureNote}</p> : null}
-        {spent ? <p className="muted">{spent}</p> : null}
+        {usageError ? <p className="error" data-testid="usage-error">{usageError}</p> : null}
+        {spent ? <p className="muted" data-testid="usage-status">{spent}</p> : null}
         {usage ? <UsageDash usage={usage} /> : null}
       </section>
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>

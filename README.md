@@ -39,7 +39,7 @@ The build is a static site. Point any of these at the repository, with build com
 | Host | What to set |
 | --- | --- |
 | Cloudflare Pages | Framework preset None or Vite. Build `npm run build`, output `dist`. |
-| Netlify | Same build and output. `public/_redirects` is copied into `dist` for client routes. |
+| Netlify | Same build and output. Routes are hashes, so a refresh does not need a redirect file. |
 | Vercel | Framework Vite. `vercel.json` rewrites unknown paths to `index.html`. |
 | GitHub Pages | `.github/workflows/pages.yml` builds with `VITE_BASE=/rally/` and deploys `dist` on every push to `main`. Enable Pages with **GitHub Actions** as the source. The live site is `https://joshrjohnson1988-afk.github.io/rally/`. |
 

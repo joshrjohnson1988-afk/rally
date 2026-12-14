@@ -232,4 +232,22 @@ describe('capture worker', () => {
       globalThis.fetch = original
     }
   })
+
+  it('allows a same-origin usage read with no Origin and still rejects a foreign origin', async () => {
+    const staging = { ...env, ALLOWED_ORIGIN: 'https://rally-staging.joshrjohnson.workers.dev' }
+    const sameHost = await worker.fetch(new Request('https://rally-staging.joshrjohnson.workers.dev/v1/usage'), staging)
+    expect(sameHost.status).toBe(401)
+    const sameSite = await worker.fetch(new Request('https://capture.test/v1/usage', {
+      headers: { 'sec-fetch-site': 'same-origin' },
+    }), staging)
+    expect(sameSite.status).toBe(401)
+    const foreign = await worker.fetch(new Request('https://rally-staging.joshrjohnson.workers.dev/v1/usage', {
+      headers: { origin: 'https://evil.example', 'sec-fetch-site': 'same-origin' },
+    }), staging)
+    expect(foreign.status).toBe(403)
+    const otherHost = await worker.fetch(new Request('https://capture.test/v1/usage', {
+      headers: { 'sec-fetch-site': 'cross-site' },
+    }), staging)
+    expect(otherHost.status).toBe(403)
+  })
 })

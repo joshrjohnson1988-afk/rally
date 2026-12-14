@@ -51,7 +51,10 @@ export async function readUsage(): Promise<UsageReport | null> {
   const token = captureToken()
   if (!base || !token) return null
   const response = await fetch(`${base}/v1/usage`, { headers: { authorization: `Bearer ${token}` } })
-  if (!response.ok) return null
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({})) as { error?: string }
+    throw new Error(body.error || 'Could not read usage.')
+  }
   return response.json() as Promise<UsageReport>
 }
 

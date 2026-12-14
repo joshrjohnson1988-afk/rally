@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { resolveCaptureUrl, STAGING_CAPTURE_ORIGIN } from './client.ts'
 import { sanitizeUsageEvent } from '../../worker/src/budget.ts'
@@ -19,6 +19,10 @@ describe('capture config', () => {
     expect(site).toContain('worker/src/staging-entry.ts')
     expect(site).toContain('new_sqlite_classes = ["HouseholdBudget"]')
     expect(site).not.toContain('rally-capture-staging')
+    expect(existsSync(new URL('../../public/_redirects', import.meta.url))).toBe(false)
+    const deploy = readFileSync(new URL('../../scripts/deploy-staging.mjs', import.meta.url), 'utf8')
+    expect(deploy).toContain('dist/_redirects')
+    expect(readFileSync(new URL('../../.github/workflows/pages.yml', import.meta.url), 'utf8')).not.toContain('_redirects')
   })
 
   it('replaces a stored sentence with a category', () => {
