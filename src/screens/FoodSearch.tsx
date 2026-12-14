@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { PASSPHRASE_PROMPT, analyzeCapture, exchangePassphrase } from '../capture/client.ts'
 import { foodBaseFromTotal } from '../capture/save.ts'
 import { lookupBarcode, loadFoodItem, searchFoods } from '../food/client.ts'
-import { alignDetailServings, foodSourceLabel, totalsForQuantity } from '../food/model.ts'
+import { alignDetailServings, defaultServing, foodSourceLabel, isPer100g, preferRealServings, totalsForQuantity } from '../food/model.ts'
 import type { FoodHit, FoodSearchPayload, FoodServing, FoodSource } from '../food/model.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Chip } from '../components/system.tsx'
@@ -38,10 +38,12 @@ export function FoodSearch({
   const [barcode, setBarcode] = useState('')
   const [custom, setCustom] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [resolved, setResolved] = useState<Record<string, FoodServing[]>>({})
 
   useEffect(() => {
     const text = query.trim()
     setGroup(null)
+    setResolved({})
     if (text.length < 2) {
       setResult(null)
       setNote('')
@@ -69,6 +71,42 @@ export function FoodSearch({
   const localRecent = recent.filter((food) => !needle || food.name.toLowerCase().includes(needle))
   const selected = result?.groups.find((item) => item.name === group)
 
+  useEffect(() => {
+    if (!selected) return
+    let cancel = false
+    for (const hit of selected.items) {
+      const current = defaultServing(hit.servings)
+      if (!current || !isPer100g(current.label) || hit.servings.some((serving) => !isPer100g(serving.label))) continue
+      if (hit.source !== 'usda' && hit.source !== 'fatsecret') continue
+      const key = `${hit.source}:${hit.externalId}`
+      void loadFoodItem(hit.source, hit.externalId).then((detail) => {
+        const servings = detail.item?.servings
+        if (cancel || !servings?.length) return
+        setResolved((prev) => prev[key] ? prev : { ...prev, [key]: preferRealServings(alignDetailServings(hit.servings, servings)) })
+      }).catch(() => {})
+    }
+    return () => { cancel = true }
+  }, [selected])
+
+  function hitKey(hit: FoodHit) {
+    return `${hit.source}:${hit.externalId}`
+  }
+
+  function shownServing(hit: FoodHit) {
+    return defaultServing(resolved[hitKey(hit)] ?? hit.servings)
+  }
+
+  function rememberServing(hit: FoodHit, servings: FoodServing[]) {
+    setResolved((current) => ({ ...current, [hitKey(hit)]: servings }))
+  }
+
+  function waitingForServing(hit: FoodHit) {
+    const listed = defaultServing(hit.servings)
+    if (!listed || !isPer100g(listed.label) || hit.servings.some((serving) => !isPer100g(serving.label))) return false
+    if (hit.source !== 'usda' && hit.source !== 'fatsecret') return false
+    return resolved[hitKey(hit)] == null
+  }
+
   function logSaved(food: { name: string; calories: number; protein?: number; carbs?: number; fat?: number; servingLabel?: string; source?: FoodEntry['source']; externalId?: string; servingId?: string }) {
     void rally.addFood({
       name: food.name,
@@ -86,18 +124,22 @@ export function FoodSearch({
   }
 
   async function openHit(hit: FoodHit) {
-    const first = hit.servings[0]
-    if (!first) return
-    setDraft({ hit, servings: hit.servings, servingId: first.id, quantity: '1', meal })
+    const shown = shownServing(hit)
+    if (!shown) return
+    const initial = resolved[hitKey(hit)] ?? hit.servings
+    setDraft({ hit, servings: initial, servingId: shown.id, quantity: '1', meal })
     if (hit.source !== 'usda' && hit.source !== 'fatsecret') return
     try {
       const detail = await loadFoodItem(hit.source, hit.externalId)
       const item = detail.item
       if (item?.servings.length) {
-        const servings = alignDetailServings(hit.servings, item.servings)
+        const servings = preferRealServings(alignDetailServings(hit.servings, item.servings))
+        const same = servings.find((serving) => serving.label.trim().toLowerCase() === shown.label.trim().toLowerCase())
+        const pick = same && !isPer100g(shown.label) ? same : defaultServing(servings) ?? servings[0]
         setDraft((current) => current && current.hit.externalId === hit.externalId
-          ? { ...current, hit: { ...item, servings }, servings, servingId: servings[0]?.id ?? current.servingId }
+          ? { ...current, hit: { ...item, servings }, servings, servingId: pick?.id ?? current.servingId }
           : current)
+        rememberServing(hit, servings)
       }
     } catch {
       setNote('The serving list did not load. The default serving is still here.')
@@ -243,7 +285,10 @@ export function FoodSearch({
         <div className="stack">
           <button type="button" className="text-btn" onClick={() => setGroup(null)}>All groups</button>
           <h2>{selected.name}</h2>
-          {selected.items.map((hit) => <HitRow key={`${hit.source}-${hit.externalId}`} hit={hit} onOpen={() => void openHit(hit)} onStar={() => star(rally, hit, meal)} />)}
+          {selected.items.map((hit) => {
+            const serving = shownServing(hit)
+            return <HitRow key={`${hit.source}-${hit.externalId}`} hit={hit} serving={serving} waiting={waitingForServing(hit)} onOpen={() => void openHit(hit)} onStar={() => star(rally, hit, meal, serving)} />
+          })}
         </div>
       ) : result?.groups.map((item) => (
         <button key={`${item.kind}-${item.name}`} type="button" className="row as-button" onClick={() => setGroup(item.name)}>
@@ -320,21 +365,19 @@ export function FoodSearch({
   )
 }
 
-function HitRow({ hit, onOpen, onStar }: { hit: FoodHit; onOpen: () => void; onStar: () => void }) {
-  const serving = hit.servings[0]
+function HitRow({ hit, serving, waiting, onOpen, onStar }: { hit: FoodHit; serving?: FoodServing; waiting: boolean; onOpen: () => void; onStar: () => void }) {
   return (
     <div className="row">
       <button type="button" className="food-hit" onClick={onOpen}>
         <strong>{hit.name}</strong>
-        <p>{foodSourceLabel(hit.source)}{serving ? ` · ${serving.label} · ${totalsForQuantity(serving, 1).calories} cal` : ''}{hit.glutenFree ? ' · Gluten-free' : ''}</p>
+        <p>{foodSourceLabel(hit.source)}{waiting ? ' · …' : serving ? ` · ${serving.label} · ${totalsForQuantity(serving, 1).calories} cal` : ''}{hit.glutenFree ? ' · Gluten-free' : ''}</p>
       </button>
       <button type="button" className="icon-btn" aria-label={`Save ${hit.name} to favorites`} onClick={onStar}><Icon name="star" size={18} /></button>
     </div>
   )
 }
 
-function star(rally: ReturnType<typeof useRally>, hit: FoodHit, meal: MealType) {
-  const serving = hit.servings[0]
+function star(rally: ReturnType<typeof useRally>, hit: FoodHit, meal: MealType, serving = defaultServing(hit.servings)) {
   if (!serving) return
   void rally.saveFavorite({
     name: hit.brand ? `${hit.name} (${hit.brand})` : hit.name,

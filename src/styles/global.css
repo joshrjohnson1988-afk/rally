@@ -242,6 +242,7 @@ textarea { min-height: 84px; resize: vertical; }
 .choice span, .mini span, .row p, .plan-meal p { color: var(--muted); font-size: 0.88rem; }
 
 .rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rings.two { grid-template-columns: 1fr 1fr; }
 .ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .ring > svg { width: 100%; height: auto; }
 .ring-copy .icon, .ring-flame, .ring-flame svg { width: 16px; height: 16px; max-width: 16px; max-height: 16px; }
@@ -268,7 +269,7 @@ textarea { min-height: 84px; resize: vertical; }
 .ring-copy strong { font-size: 1.05rem; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .ring-copy span, .ring em { font-style: normal; color: var(--muted); }
 .ring-copy span { font-size: 12px; }
-.ring em { font-size: 0.72rem; }
+.ring em { font-size: 12px; }
 .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tile { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .tile.wide { grid-column: 1 / -1; }

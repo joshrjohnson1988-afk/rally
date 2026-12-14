@@ -64,9 +64,18 @@ function hundredGrams(label: string): boolean {
   return /^100\s*g(rams)?$/i.test(label.trim())
 }
 
-/** A named serving (1 sandwich, 1 bowl) stays ahead of a 100 g line. */
+/** A named serving (1 sandwich, 1 large, 1 bowl) stays ahead of a 100 g line. */
 export function preferRealServings(servings: FoodServing[]): FoodServing[] {
   return [...servings].sort((a, b) => Number(hundredGrams(a.label)) - Number(hundredGrams(b.label)))
+}
+
+/** The serving the list and the detail sheet both treat as the default. */
+export function defaultServing(servings: FoodServing[]): FoodServing | undefined {
+  return preferRealServings(servings)[0]
+}
+
+export function isPer100g(label: string): boolean {
+  return hundredGrams(label)
 }
 
 function servingScore(hit: FoodHit): number {
@@ -361,7 +370,7 @@ export function parseUsdaFood(payload: unknown): FoodHit | null {
   const fallback = usdaServing(food.foodNutrients ?? [], '100 g', id, 100)
   const chosen = servings.length ? servings : (fallback ? [fallback] : [])
   if (!chosen.length) return null
-  return { source: 'usda', externalId: id, name, brand, servings: chosen }
+  return { source: 'usda', externalId: id, name, brand, servings: preferRealServings(chosen) }
 }
 
 export function parseOpenFoodFacts(payload: unknown, code: string): FoodHit | null {

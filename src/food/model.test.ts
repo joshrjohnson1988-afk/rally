@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignDetailServings, dedupeFoods, editorServingCount, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
+import { alignDetailServings, dedupeFoods, defaultServing, editorServingCount, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
 import type { FoodHit } from './model.ts'
 
 const egg = (source: FoodHit['source'], servings: number): FoodHit => ({
@@ -53,6 +53,10 @@ describe('food catalog math', () => {
       { id: 'g', label: '100 g', calories: 200 },
       { id: 's', label: '1 sandwich', calories: 590 },
     ])[0]?.label).toBe('1 sandwich')
+    expect(defaultServing([
+      { id: 'g', label: '100 g', calories: 147 },
+      { id: 'large', label: '1 large', calories: 74 },
+    ])?.label).toBe('1 large')
     expect(dedupeFoods([egg('usda', 2), egg('fatsecret', 2)])).toHaveLength(1)
     const same: FoodHit = { source: 'usda', externalId: '1', name: 'Chicken, breast, roasted', brand: '', servings: [{ id: '1', label: '1 breast', calories: 165 }] }
     const other: FoodHit = { ...same, source: 'fatsecret', externalId: '2' }

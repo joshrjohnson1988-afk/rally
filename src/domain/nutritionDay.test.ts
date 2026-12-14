@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterUnconsumedPlan, buildNutritionDay, copyFoods, foodsByMeal, moveFoodMeal, plannedTotals } from './nutritionDay.ts'
+import { afterUnconsumedPlan, aheadText, buildNutritionDay, copyFoods, foodsByMeal, moveFoodMeal, plannedTotals } from './nutritionDay.ts'
 import { sumEaten } from './food.ts'
 import type { DrinkEntry, FoodEntry, MealPlan, ProfileData } from './types.ts'
 
@@ -57,6 +57,7 @@ describe('nutrition day', () => {
     expect(day.consumption).toBe('logged')
     expect(day.eaten).toEqual(sumEaten(foods, drinks))
     expect(day.eaten.calories).toBe(550)
+    expect(day.targetProtein).toBe(150)
     expect(day.planned?.calories).toBe(600)
     expect(day.eaten.calories).not.toBe(day.planned?.calories)
     expect(day.remainingCalories).toBe(2000 - 550)
@@ -100,5 +101,7 @@ describe('nutrition day', () => {
       { name: 'Snack', calories: 200, protein: 10, skipped: true },
     ], ['Bowl'])
     expect(left).toEqual({ calories: 1600, protein: 120 })
+    expect(aheadText(-401, -33.5)).toBe('After planned meals still ahead: 401 cal over, 34 g protein short.')
+    expect(aheadText(120, 15.2)).toBe('After planned meals still ahead: 120 cal left, 15 g protein left.')
   })
 })

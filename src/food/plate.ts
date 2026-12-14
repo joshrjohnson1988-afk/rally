@@ -18,5 +18,9 @@ export function plateTotals(parts: PlatePart[], servings = 1): { calories: numbe
 
 export function withoutPart(parts: PlatePart[], name: string): PlatePart[] {
   const needle = name.trim().toLowerCase()
-  return parts.filter((part) => part.name.trim().toLowerCase() !== needle)
+  if (!needle) return parts
+  return parts.filter((part) => {
+    const label = part.name.trim().toLowerCase()
+    return label !== needle && !label.includes(needle)
+  })
 }

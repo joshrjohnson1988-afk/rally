@@ -16,6 +16,7 @@ export interface NutritionDay {
   consumption: 'none' | 'logged'
   eaten: { calories: number; protein: number; carbs: number; fat: number }
   targetCalories: number
+  targetProtein: number
   remainingCalories: number
   over: boolean
   planned: PlannedDayTotals | null
@@ -42,12 +43,14 @@ export function buildNutritionDay(data: ProfileData, date: string): NutritionDay
   const drinks = data.drinks.filter((drink) => drink.date === date)
   const eaten = sumEaten(foods, drinks)
   const caloric = foods.length > 0 || drinks.some((drink) => drink.kind !== 'water')
-  const targetCalories = activeTargets(data.settings, data.goals).calories
+  const targets = activeTargets(data.settings, data.goals)
+  const targetCalories = targets.calories
   const remainingCalories = Math.round(targetCalories - eaten.calories)
   return {
     consumption: caloric ? 'logged' : 'none',
     eaten,
     targetCalories,
+    targetProtein: targets.protein,
     remainingCalories,
     over: caloric && eaten.calories > targetCalories,
     planned: plannedTotals(data, date),
@@ -79,6 +82,15 @@ export function afterUnconsumedPlan(
     calories: Math.round(targetCalories - eatenCalories - ahead.reduce((sum, meal) => sum + meal.calories, 0)),
     protein: Math.round((targetProtein - eatenProtein - ahead.reduce((sum, meal) => sum + meal.protein, 0)) * 10) / 10,
   }
+}
+
+/** Whole numbers. A negative remainder is over the calorie target or short on protein. */
+export function aheadText(calories: number, protein: number): string {
+  const cal = Math.round(Math.abs(calories))
+  const pro = Math.round(Math.abs(protein))
+  const calText = calories < 0 ? `${cal.toLocaleString()} cal over` : `${cal.toLocaleString()} cal left`
+  const proText = protein < 0 ? `${pro} g protein short` : `${pro} g protein left`
+  return `After planned meals still ahead: ${calText}, ${proText}.`
 }
 
 export function drinksForDay(drinks: DrinkEntry[]): DrinkEntry[] {

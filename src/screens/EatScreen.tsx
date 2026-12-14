@@ -5,7 +5,7 @@ import { ProgressRing, SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
 import { defaultMealForHour, formatTimeLabel } from '../domain/dates.ts'
-import { afterUnconsumedPlan, buildNutritionDay, copyFoods, foodsByMeal } from '../domain/nutritionDay.ts'
+import { afterUnconsumedPlan, aheadText, buildNutritionDay, copyFoods, foodsByMeal } from '../domain/nutritionDay.ts'
 import { formatWater } from '../domain/units.ts'
 import { MEAL_LABEL, MEAL_ORDER } from '../domain/types.ts'
 import type { FoodEntry, MealType, ProfileData } from '../domain/types.ts'
@@ -24,8 +24,7 @@ export function EatScreen() {
   const savedFood = readOpenDrafts().foodEdit
   const [open, setOpen] = useState(Boolean(savedFood?.open))
   const [draft, setDraft] = useState(savedFood ?? { open: false, id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
-  const [undoFood, setUndoFood] = useState<FoodEntry | null>(null)
-  const [undoMeal, setUndoMeal] = useState<FoodEntry[] | null>(null)
+  const [undo, setUndo] = useState<{ label: string; testId: string; restore: () => void } | null>(null)
   const [copySlot, setCopySlot] = useState<MealType | null>(null)
   const [copyDate, setCopyDate] = useState(rally.viewDate)
   const [basis, setBasis] = useState<{ calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number; servingLabel?: string } | null>(null)
@@ -151,12 +150,13 @@ export function EatScreen() {
                       externalId: item.nutritionSnapshot?.externalId ?? item.externalId,
                     })),
                   })}>Save meal</button>
-                  <button type="button" className="text-btn" onClick={() => { setUndoMeal(group.items); setUndoFood(null); for (const item of group.items) void rally.removeFood(item.id) }}>Remove meal</button>
+                  <button type="button" className="text-btn" onClick={() => { const removed = group.items; setUndo({ label: 'Meal removed', testId: 'meal-undo', restore: () => { for (const item of removed) void rally.addFood(foodPayload(item, item.meal)) } }); for (const item of removed) void rally.removeFood(item.id) }}>Remove meal</button>
                 </header>
                 {copySlot === group.slot ? (
                   <form className="pair" onSubmit={(event) => {
                     event.preventDefault()
                     const copies = copyFoods(group.items, group.items.map((item) => item.id), copyDate, () => crypto.randomUUID(), new Date().toISOString())
+                    setUndo({ label: 'Meal copied', testId: 'copy-undo', restore: () => { for (const item of copies) void rally.removeFood(item.id) } })
                     for (const item of copies) {
                       void rally.addFood({
                         id: item.id,
@@ -190,7 +190,7 @@ export function EatScreen() {
                         <strong>{food.name}</strong>
                         <p>{loggedClock(food.loggedAt)}{amount ? ` · ${amount}` : ''} · {saved?.calories ?? food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{food.source ? ` · ${food.source}` : ''}{late ? ' · night snack' : ''}</p>
                       </button>
-                      <select className="meal-move" aria-label={`Move ${food.name}`} value={food.meal} onChange={(event) => void rally.addFood({
+                      <select className="meal-move" aria-label={`Move ${food.name}`} value={food.meal} onChange={(event) => { const from = food.meal; const next = event.target.value as MealType; if (next === from) return; setUndo({ label: `Moved to ${MEAL_LABEL[next]}`, testId: 'move-undo', restore: () => { void rally.addFood(foodPayload(food, from)) } }); void rally.addFood({
                         id: food.id,
                         name: food.name,
                         calories: saved?.calories ?? food.calories,
@@ -204,10 +204,10 @@ export function EatScreen() {
                         source: saved?.source ?? food.source,
                         externalId: saved?.externalId ?? food.externalId,
                         servingId: saved?.servingId ?? food.servingId,
-                      })}>
+                      }) }}>
                         {MEAL_ORDER.map((slot) => <option key={slot} value={slot}>{MEAL_LABEL[slot]}</option>)}
                       </select>
-                      <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => { setUndoFood(food); setUndoMeal(null); void rally.removeFood(food.id) }}><Icon name="trash" /></button>
+                      <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => { setUndo({ label: 'Removed', testId: 'food-undo', restore: () => { void rally.addFood(foodPayload(food, food.meal)) } }); void rally.removeFood(food.id) }}><Icon name="trash" /></button>
                     </article>
                   )
                 })}
@@ -236,16 +236,10 @@ export function EatScreen() {
         ) : null}
         <Button testId="save-food" onClick={() => void saveFood()}>{draft.id ? 'Save' : 'Log it'}</Button>
       </Sheet>
-      {undoMeal ? (
-        <div className="toast" data-testid="meal-undo" role="status">
-          <span>Meal removed</span>
-          <button type="button" onClick={() => { for (const item of undoMeal) void rally.addFood({ id: item.id, name: item.name, calories: item.nutritionSnapshot?.calories ?? item.calories, protein: item.nutritionSnapshot?.protein ?? item.protein, carbs: item.nutritionSnapshot?.carbs ?? item.carbs, fat: item.nutritionSnapshot?.fat ?? item.fat, quantity: item.quantity, servingLabel: item.servingLabel, meal: item.meal, source: item.source, externalId: item.externalId, servingId: item.servingId, date: item.date }); setUndoMeal(null) }}>Undo</button>
-        </div>
-      ) : null}
-      {undoFood ? (
-        <div className="toast" data-testid="food-undo" role="status">
-          <span>Removed</span>
-          <button type="button" onClick={() => { void rally.addFood({ id: undoFood.id, name: undoFood.name, calories: undoFood.calories, protein: undoFood.protein, carbs: undoFood.carbs, fat: undoFood.fat, quantity: undoFood.quantity, servingLabel: undoFood.servingLabel, meal: undoFood.meal, source: undoFood.source, externalId: undoFood.externalId, servingId: undoFood.servingId, date: undoFood.date }); setUndoFood(null) }}>Undo</button>
+      {undo ? (
+        <div className="toast" data-testid={undo.testId} role="status">
+          <span>{undo.label}</span>
+          <button type="button" onClick={() => { undo.restore(); setUndo(null) }}>Undo</button>
         </div>
       ) : null}
     </main>
@@ -329,7 +323,33 @@ function aheadLabel(data: ProfileData, date: string, day: ReturnType<typeof buil
     meals.map((meal) => ({ name: meal.name, calories: meal.calories, protein: meal.protein, skipped: meal.skipped })),
     data.foods.filter((food) => food.date === date).map((food) => food.name),
   )
-  return `After planned meals still ahead: ${ahead.calories.toLocaleString()} cal and ${ahead.protein} g protein.`
+  return aheadText(ahead.calories, ahead.protein)
+}
+
+function foodPayload(food: FoodEntry, meal: MealType) {
+  const saved = food.nutritionSnapshot
+  return {
+    id: food.id,
+    name: food.name,
+    calories: saved?.calories ?? food.calories,
+    protein: saved?.protein ?? food.protein,
+    carbs: saved?.carbs ?? food.carbs,
+    fat: saved?.fat ?? food.fat,
+    quantity: saved?.quantity ?? food.quantity,
+    servingLabel: saved?.servingLabel ?? food.servingLabel,
+    meal,
+    date: food.date,
+    source: saved?.source ?? food.source,
+    externalId: saved?.externalId ?? food.externalId,
+    servingId: saved?.servingId ?? food.servingId,
+  }
+}
+
+
+function proteinRemain(day: ReturnType<typeof buildNutritionDay>): string {
+  if (day.consumption === 'none') return 'Not logged'
+  const left = Math.round(day.targetProtein - day.eaten.protein)
+  return left < 0 ? `${Math.abs(left)} g over` : `${left} g left`
 }
 
 function NutritionSummary({ data, date }: { data: ProfileData; date: string }) {
@@ -342,9 +362,13 @@ function NutritionSummary({ data, date }: { data: ProfileData; date: string }) {
         <h2>Nutrition</h2>
         <Link className="text-link" to="/capture">Capture</Link>
       </header>
-      <ProgressRing label="Calories" display={day.consumption === 'none' ? '—' : day.eaten.calories.toLocaleString()} sub={remain} value={day.consumption === 'none' ? 0 : day.eaten.calories} max={Math.max(day.targetCalories, 1)} tone="cal" />
+      <div className="rings two">
+        <ProgressRing label="Calories" display={day.consumption === 'none' ? '—' : day.eaten.calories.toLocaleString()} sub={remain} value={day.consumption === 'none' ? 0 : day.eaten.calories} max={Math.max(day.targetCalories, 1)} tone="cal" />
+        <ProgressRing label="Protein" display={day.consumption === 'none' ? '—' : `${Math.round(day.eaten.protein)} g`} sub={proteinRemain(day)} value={day.consumption === 'none' ? 0 : day.eaten.protein} max={Math.max(day.targetProtein, 1)} tone="pro" />
+      </div>
       <p data-testid="nutrition-eaten">{eaten} · target {day.targetCalories.toLocaleString()} cal</p>
-      {day.consumption === 'logged' ? <p className="muted">{Math.round(day.eaten.protein)} g protein · {Math.round(day.eaten.carbs)} g carbs · {Math.round(day.eaten.fat)} g fat</p> : <p className="muted">No food or caloric drink logged. This is not a zero-calorie day.</p>}
+      <p data-testid="nutrition-protein">{day.consumption === 'none' ? 'Protein not logged' : `${Math.round(day.eaten.protein)} g protein of ${Math.round(day.targetProtein)} g`}{day.consumption === 'logged' ? ` · ${Math.round(day.eaten.carbs)} g carbs · ${Math.round(day.eaten.fat)} g fat` : ''}</p>
+      {day.consumption === 'logged' ? null : <p className="muted">No food or caloric drink logged. This is not a zero-calorie day.</p>}
       <p className="muted" data-testid="nutrition-planned">{day.planned ? `Planned ${day.planned.calories.toLocaleString()} cal · ${day.planned.meals} meals. Not counted as eaten.` : 'No planned meals.'}</p>
       <p className="muted" data-testid="nutrition-ahead">{aheadLabel(data, date, day)}</p>
       <p className="muted">Water {formatWater(day.waterMl, data.profile.units)} · Soda {day.soda}. Search, barcode, and manual add are on this page.</p>

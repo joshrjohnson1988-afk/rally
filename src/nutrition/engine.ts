@@ -1,5 +1,7 @@
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import type { FoodHit } from '../food/model.ts'
+import { plateTotals, withoutPart } from '../food/plate.ts'
+import type { PlatePart } from '../food/plate.ts'
 import { matchGeneric, perUnit } from './reference.ts'
 import type { MealType } from '../domain/types.ts'
 
@@ -433,17 +435,36 @@ function leadingQuantity(text: string): { quantity: number; rest: string } | nul
   return { quantity, rest: match[2] }
 }
 
+function captureParts(items: CaptureItem[]): PlatePart[] {
+  return items.filter((item) => item.recordType === 'food' || item.recordType === 'drink').map((item) => ({
+    name: item.name,
+    role: item.recordType === 'drink' ? 'drink' : /sauce|cream|dressing|mayo|butter|oil/i.test(item.name) ? 'sauce' : 'item',
+    calories: item.calories ?? 0,
+    protein: item.protein,
+  }))
+}
+
 /** Deterministic edits to the open draft. Does not create a second meal. */
 export function applyCorrection(text: string, items: CaptureItem[], memory?: PortionMemory | null, today = '2026-12-14'): { items: CaptureItem[]; note: string } {
   const raw = text.trim().toLowerCase()
   if (!raw) return { items, note: '' }
   if (/^remove\b/.test(raw)) {
     const target = raw.replace(/^remove\s+(the\s+)?/, '')
-    const next = items.filter((item) => !item.name.toLowerCase().includes(target))
+    const kept = new Set(withoutPart(captureParts(items), target).map((part) => part.name.toLowerCase()))
+    const next = items.filter((item) => item.recordType !== 'food' && item.recordType !== 'drink' ? true : kept.has(item.name.toLowerCase()))
     return { items: next, note: next.length === items.length ? 'Nothing matched that name.' : 'Removed from this draft.' }
   }
   if (/only ate half|ate half|i ate half/.test(raw)) {
-    return { items: items.map((item) => applyPortion(item, (item.quantity && item.quantity > 0 ? item.quantity : 1) / 2)), note: 'Halved this draft.' }
+    const before = plateTotals(captureParts(items), 1)
+    const after = plateTotals(captureParts(items), 0.5)
+    return {
+      items: items.map((item) => {
+        const next = applyPortion(item, (item.quantity && item.quantity > 0 ? item.quantity : 1) / 2)
+        if (before.calories > 0 && item.calories != null) next.calories = Math.round(after.calories * (item.calories / before.calories))
+        return next
+      }),
+      note: 'Halved this draft.',
+    }
   }
   if (/yesterday/.test(raw)) {
     const date = shiftDay(today, -1)
