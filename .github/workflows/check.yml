@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx playwright install --with-deps webkit
+        timeout-minutes: 10
       - run: npm run test:overflow
       - run: npm run lint
       - run: npm run build
