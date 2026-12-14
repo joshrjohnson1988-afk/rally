@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon.tsx'
-import { SegmentedControl } from '../components/system.tsx'
+import { ProgressRing, SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
+import { buildNutritionDay } from '../domain/nutritionDay.ts'
+import { formatWater } from '../domain/units.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
-import type { FoodEntry, MealType } from '../domain/types.ts'
+import type { FoodEntry, MealType, ProfileData } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 import { rescaleLoggedQuantity } from '../food/model.ts'
 import { loggedFoodAmount } from '../nutrition/engine.ts'
@@ -106,6 +109,7 @@ export function EatScreen() {
     <main className="page">
       <header className="topbar"><h1>Eat</h1></header>
       <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
+      <NutritionSummary data={data} date={rally.viewDate} />
       <SegmentedControl
         label="Food or drinks"
         value={tab}
@@ -219,6 +223,25 @@ function DrinksTab({
           <button type="button" className="icon-btn" aria-label={`Remove ${drink.name}`} onClick={() => void rally.removeDrink(drink.id)}><Icon name="trash" /></button>
         </article>
       ))}
+    </section>
+  )
+}
+
+function NutritionSummary({ data, date }: { data: ProfileData; date: string }) {
+  const day = buildNutritionDay(data, date)
+  const eaten = day.consumption === 'none' ? 'Not logged' : `${day.eaten.calories.toLocaleString()} cal eaten`
+  const remain = day.consumption === 'none' ? 'Not logged' : day.over ? `${Math.abs(day.remainingCalories).toLocaleString()} over` : `${day.remainingCalories.toLocaleString()} left`
+  return (
+    <section className="hero-card" data-testid="nutrition-day">
+      <header className="row-head">
+        <h2>Nutrition</h2>
+        <Link className="text-link" to="/capture">Capture</Link>
+      </header>
+      <ProgressRing label="Calories" display={day.consumption === 'none' ? '—' : day.eaten.calories.toLocaleString()} sub={remain} value={day.consumption === 'none' ? 0 : day.eaten.calories} max={Math.max(day.targetCalories, 1)} tone="cal" />
+      <p data-testid="nutrition-eaten">{eaten} · target {day.targetCalories.toLocaleString()} cal</p>
+      {day.consumption === 'logged' ? <p className="muted">{Math.round(day.eaten.protein)} g protein · {Math.round(day.eaten.carbs)} g carbs · {Math.round(day.eaten.fat)} g fat</p> : <p className="muted">No food or caloric drink logged. This is not a zero-calorie day.</p>}
+      <p className="muted" data-testid="nutrition-planned">{day.planned ? `Planned ${day.planned.calories.toLocaleString()} cal · ${day.planned.meals} meals. Not counted as eaten.` : 'No planned meals.'}</p>
+      <p className="muted">Water {formatWater(day.waterMl, data.profile.units)} · Soda {day.soda}. Search, barcode, and manual add are on this page.</p>
     </section>
   )
 }

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { buildNutritionDay, copyFoods, foodsByMeal, moveFoodMeal, plannedTotals } from './nutritionDay.ts'
+import { sumEaten } from './food.ts'
+import type { DrinkEntry, FoodEntry, MealPlan, ProfileData } from './types.ts'
+
+const iso = '2026-12-14T12:00:00.000Z'
+
+function data(overrides: Partial<ProfileData> = {}): ProfileData {
+  return {
+    profile: {
+      id: 'p', name: 'Demo', sex: 'other', age: 30, heightCm: 170, activityLevel: 'light',
+      dietaryNeeds: [], allergies: '', foodPreferences: '', units: 'us', createdAt: iso, updatedAt: iso,
+    },
+    settings: {
+      id: 's', profileId: 'p', calorieTarget: 2000, proteinTargetG: 150, waterTargetMl: 2000,
+      bedtimeTarget: '22:30', bedtimeNightsTarget: 5, stepsTarget: 8000, workoutDaysTarget: 3,
+      nightSnackHour: 21, weekStartsOn: 1, checkInWeekday: 0, strictSoda: false, theme: 'system', updatedAt: iso,
+    },
+    program: null, goals: [], weeks: [], foods: [], favorites: [], drinks: [], workouts: [],
+    weights: [], measurements: [], sleep: [], steps: [], mealPlans: [], photos: [],
+    ...overrides,
+  }
+}
+
+function food(partial: Partial<FoodEntry> & { id: string; meal: FoodEntry['meal'] }): FoodEntry {
+  return {
+    profileId: 'p', date: '2026-12-14', name: partial.id, calories: 100, protein: 10, carbs: 8, fat: 4,
+    loggedAt: iso, updatedAt: iso, ...partial,
+  }
+}
+
+function drink(partial: Partial<DrinkEntry>): DrinkEntry {
+  return {
+    id: 'd', profileId: 'p', date: '2026-12-14', kind: 'water', name: 'Water', amountMl: 250, calories: 0,
+    loggedAt: iso, updatedAt: iso, ...partial,
+  }
+}
+
+describe('nutrition day', () => {
+  it('does not treat an empty day as confirmed zero intake', () => {
+    const day = buildNutritionDay(data(), '2026-12-14')
+    expect(day.consumption).toBe('none')
+    expect(day.eaten.calories).toBe(0)
+    expect(day.over).toBe(false)
+    expect(day.planned).toBeNull()
+  })
+
+  it('keeps planned meals out of the eaten total and counts a drink', () => {
+    const plan: MealPlan = {
+      id: 'plan', profileId: 'p', weekStart: '2026-12-14', generatorId: 'household-dec-2026',
+      calorieTarget: 2050, proteinTarget: 170, notes: [], createdAt: iso, updatedAt: iso,
+      days: [{ date: '2026-12-14', meals: [{ id: 'm', slot: 'lunch', name: 'Bowl', portion: '1', ingredients: [], calories: 600, protein: 40 }] }],
+    }
+    const foods = [food({ id: 'f', meal: 'lunch', calories: 400, protein: 30 })]
+    const drinks = [drink({ id: 'shake', kind: 'other', name: 'Shake', calories: 150, protein: 20, carbs: 6, fat: 3 })]
+    const day = buildNutritionDay(data({ foods, drinks, mealPlans: [plan] }), '2026-12-14')
+    expect(day.consumption).toBe('logged')
+    expect(day.eaten).toEqual(sumEaten(foods, drinks))
+    expect(day.eaten.calories).toBe(550)
+    expect(day.planned?.calories).toBe(600)
+    expect(day.eaten.calories).not.toBe(day.planned?.calories)
+    expect(day.remainingCalories).toBe(2000 - 550)
+    const otherDay = buildNutritionDay(data({ foods, drinks, mealPlans: [plan] }), '2026-12-15')
+    expect(otherDay.consumption).toBe('none')
+    expect(otherDay.eaten.calories).toBe(0)
+  })
+
+  it('marks a logged day that is over the saved target', () => {
+    const day = buildNutritionDay(data({ foods: [food({ id: 'f', meal: 'dinner', calories: 2400 })] }), '2026-12-14')
+    expect(day.over).toBe(true)
+    expect(day.remainingCalories).toBe(-400)
+    expect(plannedTotals(data(), '2026-12-14')).toBeNull()
+  })
+
+  it('moves a food between meals without changing the day total', () => {
+    const foods = [food({ id: 'a', meal: 'breakfast', calories: 300 }), food({ id: 'b', meal: 'lunch', calories: 500 })]
+    const moved = moveFoodMeal(foods, 'a', 'dinner')
+    expect(moved.find((item) => item.id === 'a')?.meal).toBe('dinner')
+    expect(sumEaten(moved, []).calories).toBe(sumEaten(foods, []).calories)
+    expect(foodsByMeal(moved).map((group) => group.slot)).toEqual(['lunch', 'dinner'])
+  })
+
+  it('copies a meal into new rows only as a draft the caller can confirm', () => {
+    const original = food({
+      id: 'a', meal: 'breakfast', calories: 165, protein: 31,
+      nutritionSnapshot: { calories: 165, protein: 31, status: 'verified', source: 'usda', externalId: '171077' },
+    })
+    let n = 0
+    const copies = copyFoods([original], ['a'], '2026-12-15', () => `copy-${n++}`, '2026-12-15T08:00:00.000Z')
+    expect(copies).toHaveLength(1)
+    expect(copies[0]?.id).not.toBe('a')
+    expect(copies[0]?.date).toBe('2026-12-15')
+    expect(copies[0]?.nutritionSnapshot?.calories).toBe(165)
+    expect(sumEaten([original], []).calories).toBe(165)
+  })
+})
