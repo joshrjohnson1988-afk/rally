@@ -64,6 +64,23 @@ export function foodsByMeal(foods: FoodEntry[]): { slot: MealType; label: string
   })).filter((group) => group.items.length > 0)
 }
 
+/** Calories and protein still available after meals that are planned and not yet eaten or skipped. */
+export function afterUnconsumedPlan(
+  targetCalories: number,
+  targetProtein: number,
+  eatenCalories: number,
+  eatenProtein: number,
+  planned: { name: string; calories: number; protein: number; skipped?: boolean }[],
+  eatenNames: string[],
+): { calories: number; protein: number } {
+  const eaten = new Set(eatenNames.map((name) => name.toLowerCase()))
+  const ahead = planned.filter((meal) => !meal.skipped && !eaten.has(meal.name.toLowerCase()))
+  return {
+    calories: Math.round(targetCalories - eatenCalories - ahead.reduce((sum, meal) => sum + meal.calories, 0)),
+    protein: Math.round((targetProtein - eatenProtein - ahead.reduce((sum, meal) => sum + meal.protein, 0)) * 10) / 10,
+  }
+}
+
 export function drinksForDay(drinks: DrinkEntry[]): DrinkEntry[] {
   return [...drinks].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
 }

@@ -329,6 +329,8 @@ export interface PlannedMeal {
   recipeId?: string
   tags?: string[]
   note?: string
+  /** Set when this planned meal was skipped. It is not eaten. */
+  skipped?: boolean
 }
 
 export interface ProgressPhoto {

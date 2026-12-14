@@ -112,6 +112,7 @@ export interface RallyApi extends RallyState {
   removeSleep: (id: string) => Promise<void>
   generateMeals: (weekStart: string) => Promise<void>
   swapMeal: (planId: string, mealId: string, recipeId: string) => Promise<void>
+  skipPlannedMeal: (planId: string, mealId: string) => Promise<void>
   logPlannedMeal: (planId: string, mealId: string) => Promise<void>
   saveHouseholdPlan: () => Promise<void>
   clearWeekPlan: (weekStart: string) => Promise<void>
@@ -797,6 +798,18 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ),
           }))
           await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+        }),
+      skipPlannedMeal: (planId, mealId) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const plan = data.mealPlans.find((item) => item.id === planId)
+          if (!plan) return
+          const days = plan.days.map((day) => ({
+            ...day,
+            meals: day.meals.map((meal) => meal.id === mealId ? { ...meal, skipped: !meal.skipped } : meal),
+          }))
+          await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+          return 'Planned meal updated'
         }),
       saveHouseholdPlan: () =>
         run(async (repo, db) => {

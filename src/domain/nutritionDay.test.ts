@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildNutritionDay, copyFoods, foodsByMeal, moveFoodMeal, plannedTotals } from './nutritionDay.ts'
+import { afterUnconsumedPlan, buildNutritionDay, copyFoods, foodsByMeal, moveFoodMeal, plannedTotals } from './nutritionDay.ts'
 import { sumEaten } from './food.ts'
 import type { DrinkEntry, FoodEntry, MealPlan, ProfileData } from './types.ts'
 
@@ -92,5 +92,13 @@ describe('nutrition day', () => {
     expect(copies[0]?.date).toBe('2026-12-15')
     expect(copies[0]?.nutritionSnapshot?.calories).toBe(165)
     expect(sumEaten([original], []).calories).toBe(165)
+  })
+
+  it('counts only planned meals that are not eaten or skipped', () => {
+    const left = afterUnconsumedPlan(2000, 150, 400, 30, [
+      { name: 'Bowl', calories: 600, protein: 40 },
+      { name: 'Snack', calories: 200, protein: 10, skipped: true },
+    ], ['Bowl'])
+    expect(left).toEqual({ calories: 1600, protein: 120 })
   })
 })

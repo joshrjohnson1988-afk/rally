@@ -26,6 +26,7 @@ vi.mock('../state/store.tsx', () => ({
     generateMeals: vi.fn(async () => undefined),
     clearWeekPlan: vi.fn(),
     logPlannedMeal: vi.fn(),
+    skipPlannedMeal: vi.fn(),
     swapMeal: vi.fn(),
   }),
 }))
