@@ -63,6 +63,12 @@ export function backupSummary(file: Pick<BackupFile, 'profiles' | 'settings' | '
   }
 }
 
+export function restoreSummaryText(before: Record<string, number>, after: Record<string, number>): string {
+  const names = Object.keys(before).filter((name) => (before[name] ?? 0) > 0 || (after[name] ?? 0) > 0)
+  const parts = names.map((name) => `${name} ${after[name] ?? 0}/${before[name] ?? 0}`)
+  return `Restored: ${parts.join(', ')}`
+}
+
 export async function checksumBackup(file: BackupFile): Promise<string> {
   const { checksum: _checksum, ...rest } = file
   void _checksum

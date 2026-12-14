@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, resolvedWeightKg, reviewCaptureDate, servingSummary, settleCaptureDate, settleFutureDate, showMealSelector } from './save.ts'
+import { basisFromText, captureFlags, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, macroMismatch, mergeScaleItems, missingCaptureFields, previewFit, resolvedWeightKg, reviewCaptureDate, servingSummary, settleCaptureDate, settleFutureDate, showMealSelector, summedCalories, totalsFromBase } from './save.ts'
 import type { CaptureItem } from './protocol.ts'
 
 const weight: CaptureItem = {
@@ -73,10 +73,32 @@ describe('capture save', () => {
   })
 
   it('states quantity times per-serving calories and hides meal for a scale', () => {
-    expect(servingSummary({ portion: '3 eggs', quantity: 3, perCalories: 73.333, calories: 220 })).toBe('3 servings × 73 cal = 220 cal (3 eggs)')
-    expect(servingSummary({ portion: 'about 3 eggs', quantity: 2, perCalories: 210, calories: 420 })).toBe('2 servings × 210 cal = 420 cal (about 3 eggs)')
+    expect(servingSummary({ portion: '3 eggs', quantity: 3, perCalories: 73.333, calories: 220, portionFor: 3 })).toBe('3 servings × 73 cal = 220 cal (3 eggs)')
+    expect(servingSummary({ portion: 'about 3 eggs', quantity: 2, perCalories: 210, calories: 420, portionFor: 1 })).toBe('2 servings × 210 cal = 420 cal (about 6 eggs)')
+    expect(servingSummary({ portion: 'a bowl', quantity: 2, perCalories: 200, calories: 400, portionFor: 1 })).toBe('2 servings × 200 cal = 400 cal')
+    expect(previewFit([{ recordType: 'food' }])).toBe('cover')
+    expect(previewFit([{ recordType: 'steps' }])).toBe('contain')
     expect(showMealSelector([{ recordType: 'weight' }, { recordType: 'measurement' }])).toBe(false)
     expect(showMealSelector([{ recordType: 'steps' }])).toBe(false)
     expect(showMealSelector([{ recordType: 'food' }])).toBe(true)
+  })
+
+  it('treats model calories for 3 eggs as a total, then scales from the per-serving base', () => {
+    const base = foodBaseFromTotal({ calories: 220, protein: 18, carbs: 2, fat: 15, quantity: 3 })
+    expect(base.perCalories).toBeCloseTo(220 / 3)
+    expect(totalsFromBase(base, 3).calories).toBe(220)
+    expect(totalsFromBase(base, 6).calories).toBe(440)
+    expect(totalsFromBase(base, 6).calories).not.toBe(1320)
+    const doubled = totalsFromBase(base, 2)
+    expect(summedCalories([doubled, { calories: 100 }])).toBe((doubled.calories ?? 0) + 100)
+  })
+
+  it('flags low confidence, disagreeing macros, and more than one date', () => {
+    expect(macroMismatch({ calories: 220, protein: 18, carbs: 2, fat: 15 })).toBe(false)
+    expect(macroMismatch({ calories: 500, protein: 1, carbs: 1, fat: 1 })).toBe(true)
+    expect(captureFlags([
+      { confidence: 0.4, date: '2026-12-14', recordType: 'food', calories: 500, protein: 1, carbs: 1, fat: 1 },
+      { confidence: 0.9, date: '2026-12-01', recordType: 'steps' },
+    ]).length).toBe(3)
   })
 })

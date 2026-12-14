@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom'
 import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
 import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
-import { basisFromText, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, reviewCaptureDate, servingSummary, showMealSelector } from '../capture/save.ts'
+import { basisFromText, captureFlags, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector } from '../capture/save.ts'
+import { formatFriendlyDate, formatShortDate } from '../domain/dates.ts'
 import { Icon } from '../components/Icon.tsx'
-import { Button } from '../components/ui.tsx'
+import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
 import type { MealType, MeasurementEntry, SleepEntry, WeightEntry, WorkoutType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 
 type Phase = 'landing' | 'consent' | 'analyzing' | 'review' | 'error'
-type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string; assumedToday?: boolean; needsDate?: boolean; fromScreenshot?: boolean; perCalories?: number; perProtein?: number; perCarbs?: number; perFat?: number; perLow?: number; perHigh?: number }
+type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string; assumedToday?: boolean; needsDate?: boolean; fromScreenshot?: boolean; portionFor?: number; perCalories?: number; perProtein?: number; perCarbs?: number; perFat?: number; perLow?: number; perHigh?: number }
 
 interface UndoPayload {
   foods: string[]
@@ -45,12 +46,12 @@ function stubPhoto(): string {
 const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   food: {
     format: 'rally-capture', kind: 'food', confidence: 0.62,
-    items: [{ recordType: 'food', name: 'Scrambled eggs', basis: 'estimate', confidence: 0.62, calories: 280, caloriesLow: 220, caloriesHigh: 340, protein: 18, carbs: 2, fat: 20, portion: '3 eggs', quantity: 1, meal: 'breakfast' }],
+    items: [{ recordType: 'food', name: 'Scrambled eggs', basis: 'estimate', confidence: 0.62, calories: 280, caloriesLow: 220, caloriesHigh: 340, protein: 18, carbs: 2, fat: 20, portion: 'about 3 eggs', quantity: 1, meal: 'breakfast' }],
   },
   scale: {
     format: 'rally-capture', kind: 'body', confidence: 0.9,
     items: [
-      { recordType: 'weight', name: 'Smart scale', basis: 'extracted', confidence: 0.9, weightLb: 160, bodyFatPct: 22.4, muscleLb: 120.4, waterPct: 55.1, boneLb: 6.2, visceralFat: 8, bmi: 24.1, date: '2026-12-14' },
+      { recordType: 'weight', name: 'Smart scale', basis: 'extracted', confidence: 0.9, weightLb: 158.8, bodyFatPct: 22.4, muscleLb: 120.4, waterPct: 55.1, boneLb: 6.2, visceralFat: 8, bmi: 24.1, date: '2026-12-14' },
     ],
   },
   steps: {
@@ -111,9 +112,14 @@ export function CaptureScreen() {
   const [liveCamera, setLiveCamera] = useState(false)
   const [tool, setTool] = useState<'none' | 'text' | 'barcode'>('none')
   const [expanded, setExpanded] = useState<number | null>(null)
+  const [zoom, setZoom] = useState(false)
   const [excluded, setExcluded] = useState<string[]>([])
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
+  useEffect(() => {
+    document.documentElement.dataset.capture = phase === 'landing' ? '' : 'active'
+    return () => { delete document.documentElement.dataset.capture }
+  }, [phase])
   useEffect(() => {
     if (phase !== 'landing') return
     let stream: MediaStream | undefined
@@ -202,6 +208,7 @@ export function CaptureScreen() {
     setItems(next.items.map((item) => {
       const reviewed = reviewCaptureDate(item, today, textSource)
       const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+      const food = foodBaseFromTotal(item)
       return {
         ...item,
         date: reviewed.date,
@@ -211,12 +218,13 @@ export function CaptureScreen() {
         assumedToday: reviewed.assumedToday,
         needsDate: reviewed.needsDate,
         fromScreenshot: reviewed.fromScreenshot,
-        perCalories: item.calories != null ? item.calories / quantity : undefined,
-        perProtein: item.protein != null ? item.protein / quantity : undefined,
-        perCarbs: item.carbs != null ? item.carbs / quantity : undefined,
-        perFat: item.fat != null ? item.fat / quantity : undefined,
-        perLow: item.caloriesLow != null ? item.caloriesLow / quantity : undefined,
-        perHigh: item.caloriesHigh != null ? item.caloriesHigh / quantity : undefined,
+        portionFor: food.portionFor,
+        perCalories: food.perCalories,
+        perProtein: food.perProtein,
+        perCarbs: food.perCarbs,
+        perFat: food.perFat,
+        perLow: food.perLow,
+        perHigh: food.perHigh,
       }
     }))
     setFixture(fromFixture)
@@ -295,6 +303,8 @@ export function CaptureScreen() {
     }
     sessionStorage.setItem(UNDO_KEY, JSON.stringify(undo))
     setUndoReady(true)
+    setPreview('')
+    setZoom(false)
     setPhase('landing')
     setResult(null)
     setItems([])
@@ -369,19 +379,26 @@ export function CaptureScreen() {
     const future = items.find((item) => item.futureDate)
     const stale = items.find((item) => item.staleDate)
     const dateBlocked = items.some((item) => item.futureDate || item.staleDate || item.needsDate)
+    const sheet = expanded == null ? undefined : items[expanded]
     const stepItem = items.find((item) => item.recordType === 'steps')
     const loggedSteps = stepItem?.date ? data.steps.find((entry) => entry.date === stepItem.date)?.steps : undefined
     return (
       <main className="page" data-testid="capture-review">
         <h1>Check before saving</h1>
         {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
-        {preview ? <img className="confirm-photo" src={preview} alt="What you captured" style={{ width: '100%', borderRadius: 16, maxHeight: 160, objectFit: 'cover' }} /> : null}
+        {preview ? <button type="button" className="preview-hit" onClick={() => setZoom(true)}><img className={previewFit(items) === 'cover' ? 'confirm-photo' : 'confirm-photo is-shot'} src={preview} alt="What you captured. Tap to view it full size." /></button> : null}
+        {zoom && preview ? <button type="button" className="lightbox" onClick={() => setZoom(false)}><img src={preview} alt="Full size capture" /></button> : null}
         {foods.length ? (
           <section className="hero-card" data-testid="food-summary">
-            <p className="kicker">Estimated total</p>
-            <p className="hero-number"><strong>{Math.round(total)}</strong></p>
-            <p className="muted">{Math.round(protein)}p · {Math.round(carbs)}c · {Math.round(fat)}f</p>
-            {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} cal</p> : null}
+            <p className="kicker">Estimated</p>
+            <p className="hero-number"><strong>{Math.round(total)}</strong> <span className="kcal">kcal</span></p>
+            <div className="macro-row">
+              <Macro label="Protein" grams={protein} max={Math.max(protein, carbs, fat, 1)} tone="pro" />
+              <Macro label="Carbs" grams={carbs} max={Math.max(protein, carbs, fat, 1)} tone="carb" />
+              <Macro label="Fat" grams={fat} max={Math.max(protein, carbs, fat, 1)} tone="fat" />
+            </div>
+            {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} kcal</p> : null}
+            {captureFlags(items).map((flag) => <p key={flag} className="error" data-testid="capture-flag">{flag}</p>)}
             <Button tone="ghost" onClick={() => setItems([...items, { recordType: 'food', name: 'Food', basis: 'estimate', confidence: 0.5, quantity: 1, meal: 'snack', date: sharedDate || todayIso(), assumedToday: !sharedDate }])}>Add food</Button>
           </section>
         ) : null}
@@ -407,8 +424,24 @@ export function CaptureScreen() {
           {items.some((item) => item.assumedToday) ? <span className="pill" data-testid="assumed-today">Assumed today</span> : null}
         </div>
         {items.some((item) => item.needsDate) ? <p className="error" data-testid="confirm-date">This screenshot has no date. Confirm the date before this record is saved.</p> : null}
-        {future ? <p className="error" data-testid="future-date">That date is {future.futureDate}, which is in the future. Confirm it before saving. <button type="button" className="text-btn" onClick={() => setItems(items.map((item) => ({ ...item, futureDate: undefined, staleDate: undefined })))}>Keep {future.futureDate}</button> <button type="button" className="text-btn" onClick={() => { const today = todayIso(); setItems(items.map((item) => ({ ...item, date: today, futureDate: undefined, staleDate: undefined, assumedToday: true, fromScreenshot: false, needsDate: false }))) }}>Use today</button></p> : null}
-        {stale ? <p className="error" data-testid="stale-date">This is from {stale.staleDate}. <button type="button" className="text-btn" onClick={() => setItems(items.map((item) => ({ ...item, futureDate: undefined, staleDate: undefined })))}>Keep it?</button> <button type="button" className="text-btn" onClick={() => { const today = todayIso(); setItems(items.map((item) => ({ ...item, date: today, futureDate: undefined, staleDate: undefined, assumedToday: true, fromScreenshot: false, needsDate: false }))) }}>Use today</button></p> : null}
+        {future ? (
+          <div className="date-choice" data-testid="future-date">
+            <p>This date is {formatFriendlyDate(future.futureDate ?? '')}, which is in the future.</p>
+            <div className="pair">
+              <Button onClick={() => setItems(items.map((item) => ({ ...item, futureDate: undefined, staleDate: undefined })))}>Keep {formatFriendlyDate(future.futureDate ?? '')}</Button>
+              <Button tone="soft" onClick={() => { const today = todayIso(); setItems(items.map((item) => ({ ...item, date: today, futureDate: undefined, staleDate: undefined, assumedToday: true, fromScreenshot: false, needsDate: false }))) }}>Use today</Button>
+            </div>
+          </div>
+        ) : null}
+        {stale ? (
+          <div className="date-choice" data-testid="stale-date">
+            <p>This is from {formatFriendlyDate(stale.staleDate ?? '')}.</p>
+            <div className="pair">
+              <Button onClick={() => setItems(items.map((item) => ({ ...item, futureDate: undefined, staleDate: undefined })))}>Keep {formatFriendlyDate(stale.staleDate ?? '')}</Button>
+              <Button tone="soft" onClick={() => { const today = todayIso(); setItems(items.map((item) => ({ ...item, date: today, futureDate: undefined, staleDate: undefined, assumedToday: true, fromScreenshot: false, needsDate: false }))) }}>Use today</Button>
+            </div>
+          </div>
+        ) : null}
         {items.some((item) => item.recordType === 'weight' || item.recordType === 'measurement') ? (
           <ScaleGrid items={items} units={data.profile.units} weights={data.weights} excluded={excluded} onExclude={(key) => setExcluded(excluded.includes(key) ? excluded.filter((item) => item !== key) : [...excluded, key])} onEdit={updateItem} />
         ) : null}
@@ -418,18 +451,19 @@ export function CaptureScreen() {
               <span className="summary-copy"><strong>{item.name}</strong><span className="muted">{item.recordType === 'food' ? servingSummary(item) : item.recordType === 'steps' && item.stepsAreDailyTotal ? 'Daily total' : item.recordType === 'workout' ? 'This workout' : (item.portion ?? item.recordType)}{item.recordType === 'food' ? '' : item.minutes != null ? ` · ${item.minutes} min` : ''}{item.distanceMi != null ? ` · ${item.distanceMi} mi` : ''}{item.activeCalories != null ? ` · ${item.activeCalories} cal` : ''}{item.steps != null ? ` · ${item.steps.toLocaleString('en-US')} steps` : ''}</span></span>
               <span>{expanded === index ? 'Hide' : 'Edit'}</span>
             </button>
-            {item.recordType === 'steps' && item.stepsAreDailyTotal && loggedSteps != null ? <p className="error" data-testid="replaces-steps">Replaces {loggedSteps.toLocaleString('en-US')} steps already logged {item.date === todayIso() ? 'today' : `on ${item.date}`}</p> : null}
+            {item.recordType === 'steps' && item.stepsAreDailyTotal && loggedSteps != null ? <p className="error" data-testid="replaces-steps">Replaces {loggedSteps.toLocaleString('en-US')} steps already logged {item.date === todayIso() ? 'today' : `on ${formatFriendlyDate(item.date ?? '')}`}</p> : null}
             {missingCaptureFields(item).length ? <p className="error" data-testid="capture-missing">Add {missingCaptureFields(item).join(', ')} before this record can be saved. Other ready records can still be logged.</p> : null}
-            {expanded === index ? (
-              <ItemEditor item={item} fromText={fromText} units={data.profile.units} onChange={(next) => updateItem(index, next)} />
-            ) : null}
             <Button tone="ghost" onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
           </article>
         ))}
         <div className="confirm-bar">
-          {unknown || dateBlocked || ready.length === 0 ? null : <Button testId="confirm-capture" onClick={() => void confirm()}>{ready.length < items.length ? 'Save ready records' : 'Confirm and log'}</Button>}
-          <Button tone="ghost" onClick={() => { setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
+          {unknown ? null : <Button testId="confirm-capture" disabled={dateBlocked || ready.length === 0} onClick={() => void confirm()}>{ready.length < items.length ? 'Save ready records' : 'Confirm and log'}</Button>}
+          {dateBlocked ? <p className="muted" data-testid="confirm-hint">Choose a date above before logging.</p> : null}
+          <Button tone="ghost" onClick={() => { setPreview(''); setZoom(false); setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
         </div>
+        <Sheet open={sheet != null} title={sheet?.name ?? 'Edit'} onClose={() => setExpanded(null)}>
+          {sheet && expanded != null ? <ItemEditor item={sheet} fromText={fromText} units={data.profile.units} onChange={(next) => updateItem(expanded, next)} /> : null}
+        </Sheet>
       </main>
     )
   }
@@ -443,13 +477,13 @@ export function CaptureScreen() {
         {liveCamera ? <div className="scanline" aria-hidden="true" /> : null}
       </div>
       <div className="pair">
-        <label className="btn" data-testid="take-photo">Camera
+        <label className="btn" data-testid="take-photo"><Icon name="camera" size={18} /> Camera
           <input className="file" type="file" accept="image/*" capture="environment" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) begin(() => sendFile(file))
           }} />
         </label>
-        <label className="btn btn-soft" data-testid="photo-library">Library
+        <label className="btn btn-soft" data-testid="photo-library"><Icon name="library" size={18} /> Library
           <input className="file" type="file" accept="image/*" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) begin(() => sendFile(file))
@@ -457,9 +491,9 @@ export function CaptureScreen() {
         </label>
       </div>
       <div className="capture-tools">
-        <Button tone="soft" onClick={() => setTool(tool === 'barcode' ? 'none' : 'barcode')}>Barcode</Button>
-        <Button tone="soft" onClick={() => begin(listen)}>Voice</Button>
-        <Button tone="soft" onClick={() => setTool(tool === 'text' ? 'none' : 'text')}>Text</Button>
+        <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'barcode' ? 'none' : 'barcode') }}><Icon name="barcode" size={16} /> Barcode</Button>
+        <Button tone="soft" onClick={() => { setPreview(''); begin(listen) }}><Icon name="voice" size={16} /> Voice</Button>
+        <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'text' ? 'none' : 'text') }}><Icon name="text" size={16} /> Text</Button>
       </div>
       {tool === 'barcode' ? (
         <div>
@@ -480,13 +514,13 @@ export function CaptureScreen() {
           <Button onClick={() => text.trim() && begin(() => sendText(text.trim()))}>Send text</Button>
         </div>
       ) : null}
-      <p className="fine">Voice uses the Web Speech API. iOS Safari usually does not provide it. Barcode uses the camera when it can, otherwise type the number here.</p>
+      <p className="fine">Voice works in Chrome. On iPhone, type the note. If the barcode camera fails, type the number.</p>
       <nav className="menu-list">
         <Link to="/eat">Manual food or drink</Link>
         <Link to="/move">Manual workout</Link>
         <Link to="/body">Manual weight</Link>
       </nav>
-      {undoReady ? <Button tone="ghost" testId="undo-capture" onClick={() => void undo()}>Undo last save</Button> : null}
+      {undoReady ? <div className="toast" data-testid="capture-toast" role="status"><Icon name="check" /><span>Logged</span><button type="button" data-testid="undo-capture" onClick={() => void undo()}>Undo</button></div> : null}
       {import.meta.env.DEV ? (
         <details>
           <summary>Test stubs</summary>
@@ -565,6 +599,26 @@ interface SpeechRec {
   onerror: () => void
 }
 
+function Macro({ label, grams, max, tone }: { label: string; grams: number; max: number; tone: 'pro' | 'carb' | 'fat' }) {
+  const width = Math.max(8, Math.round((grams / max) * 100))
+  return (
+    <div className={`macro ${tone}`}>
+      <span>{label}</span>
+      <strong>{Math.round(grams)} g</strong>
+      <i aria-hidden="true"><span style={{ width: `${width}%` }} /></i>
+    </div>
+  )
+}
+
+function metricDelta(current: number, previous: number, suffix: string, date: string): string {
+  const diff = Math.round((current - previous) * 10) / 10
+  const when = formatShortDate(date)
+  if (Math.abs(diff) < 0.05) return `No change since ${when}`
+  const sign = diff > 0 ? '+' : '−'
+  const unit = suffix ? ` ${suffix}` : ''
+  return `${sign}${Math.abs(diff).toFixed(1)}${unit} since ${when}`
+}
+
 function atLocalNoon(date?: string): string | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
   if (!match) return undefined
@@ -593,19 +647,32 @@ function ScaleGrid({ items, units, weights, excluded, onExclude, onEdit }: {
   const delta = currentDisplay != null && priorDisplay != null && !excluded.includes('weight') ? currentDisplay - priorDisplay : undefined
   const unit = units === 'us' ? 'lb' : 'kg'
   const number = (value: string) => value.trim() === '' ? undefined : Number(value)
-  const cells: { key: string; label: string; value?: number; suffix: string }[] = [
-    { key: 'weight', label: 'Weight', value: currentDisplay, suffix: unit },
-    { key: 'bodyFat', label: 'Body fat', value: weight?.bodyFatPct ?? measure?.bodyFatPct, suffix: '%' },
-    { key: 'muscle', label: 'Muscle', value: units === 'us' ? weight?.muscleLb : (weight?.muscleLb != null ? weight.muscleLb / 2.2046226218 : undefined), suffix: unit },
-    { key: 'water', label: 'Water', value: weight?.waterPct ?? measure?.waterPct, suffix: '%' },
-    { key: 'bone', label: 'Bone', value: units === 'us' ? weight?.boneLb : (weight?.boneLb != null ? weight.boneLb / 2.2046226218 : undefined), suffix: unit },
-    { key: 'visceral', label: 'Visceral fat', value: weight?.visceralFat ?? measure?.visceralFat, suffix: '' },
-    { key: 'bmi', label: 'BMI', value: weight?.bmi ?? measure?.bmi, suffix: '' },
+  const toDisplay = (kg?: number) => kg != null && kg > 0 ? (units === 'us' ? kg * 2.2046226218 : kg) : undefined
+  const earlier = (pick: (entry: WeightEntry) => number | undefined) => {
+    const found = weights.filter((entry) => (!date || entry.date < date) && (pick(entry) ?? 0) > 0).sort((a, b) => b.date.localeCompare(a.date))[0]
+    const value = found ? pick(found) : undefined
+    return found && value != null ? { value, date: found.date } : undefined
+  }
+  const withDelta = (value: number | undefined, previous: { value: number; date: string } | undefined, suffix: string) => previous && value != null ? metricDelta(value, previous.value, suffix, previous.date) : undefined
+  const fatNow = weight?.bodyFatPct ?? measure?.bodyFatPct
+  const muscleNow = units === 'us' ? weight?.muscleLb : (weight?.muscleLb != null ? weight.muscleLb / 2.2046226218 : undefined)
+  const waterNow = weight?.waterPct ?? measure?.waterPct
+  const boneNow = units === 'us' ? weight?.boneLb : (weight?.boneLb != null ? weight.boneLb / 2.2046226218 : undefined)
+  const visceralNow = weight?.visceralFat ?? measure?.visceralFat
+  const bmiNow = weight?.bmi ?? measure?.bmi
+  const cells: { key: string; label: string; value?: number; suffix: string; delta?: string }[] = [
+    { key: 'weight', label: 'Weight', value: currentDisplay, suffix: unit, delta: withDelta(currentDisplay, earlier((entry) => toDisplay(entry.weightKg)), unit) },
+    { key: 'bodyFat', label: 'Body fat', value: fatNow, suffix: '%', delta: withDelta(fatNow, earlier((entry) => entry.bodyFatPct), '%') },
+    { key: 'muscle', label: 'Muscle', value: muscleNow, suffix: unit, delta: withDelta(muscleNow, earlier((entry) => toDisplay(entry.muscleKg)), unit) },
+    { key: 'water', label: 'Water', value: waterNow, suffix: '%', delta: withDelta(waterNow, earlier((entry) => entry.waterPct), '%') },
+    { key: 'bone', label: 'Bone', value: boneNow, suffix: unit, delta: withDelta(boneNow, earlier((entry) => toDisplay(entry.boneKg)), unit) },
+    { key: 'visceral', label: 'Visceral fat', value: visceralNow, suffix: '', delta: withDelta(visceralNow, earlier((entry) => entry.visceralFat), '') },
+    { key: 'bmi', label: 'BMI', value: bmiNow, suffix: '', delta: withDelta(bmiNow, earlier((entry) => entry.bmi), '') },
   ].filter((cell) => cell.value != null)
   return (
     <section className="hero-card" data-testid="scale-grid">
       <p className="kicker">Smart scale</p>
-      {delta == null ? <p data-testid="weight-change">No earlier weigh-in on this phone.</p> : <p data-testid="weight-change">{Math.abs(delta) < 0.05 ? 'No change' : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta).toFixed(1)} ${unit}`} since {prior?.date}</p>}
+      {delta == null ? <p data-testid="weight-change">No earlier weigh-in on this phone.</p> : <p data-testid="weight-change">{metricDelta(currentDisplay ?? 0, priorDisplay ?? 0, unit, prior?.date ?? '')}</p>}
       <div className="scale-grid">
         {cells.map((cell) => (
           <label key={cell.key} className={cell.key === 'weight' ? 'field scale-current' : 'field'}>
@@ -624,6 +691,7 @@ function ScaleGrid({ items, units, weights, excluded, onExclude, onEdit }: {
             }} />
             {cell.suffix ? <span className="scale-unit">{cell.suffix}</span> : null}
             </span>
+            {cell.delta ? <span className="muted scale-delta">{cell.delta}</span> : null}
             <button type="button" className="text-btn" onClick={() => onExclude(cell.key)}>{excluded.includes(cell.key) ? 'Include' : 'Exclude'}</button>
             {excluded.includes(cell.key) ? <span className="muted">Excluded. The saved value stays.</span> : null}
           </label>
@@ -642,14 +710,6 @@ function ItemEditor({ item, fromText, units, onChange }: { item: ReviewItem; fro
     <article className="hero-card" data-testid={`capture-item-${item.recordType}`}>
       <header className="row-head"><strong>{item.name}</strong><span className="pill">{label}</span></header>
       {missing.length ? <p className="error" data-testid="capture-missing">Add {missing.join(', ')} before this can be saved.</p> : null}
-      {item.futureDate ? (
-        <p className="error">That date is in the future, so this will save as today.
-          <button type="button" className="text-btn" onClick={() => patch({ date: item.futureDate, futureDate: undefined })}>Keep {item.futureDate}</button>
-        </p>
-      ) : null}
-      {item.staleDate ? (
-        <p className="error" data-testid="stale-date">This is from {item.staleDate}. <button type="button" className="text-btn" onClick={() => patch({ date: item.staleDate, staleDate: undefined })}>Keep it?</button></p>
-      ) : null}
       <label className="field">Name<input value={item.name} onChange={(event) => patch({ name: event.target.value })} /></label>
       <label className="field">Date<input type="date" value={item.date ?? ''} onChange={(event) => patch({ date: event.target.value, futureDate: undefined, staleDate: undefined })} /></label>
       {item.recordType === 'food' || item.recordType === 'drink' ? (

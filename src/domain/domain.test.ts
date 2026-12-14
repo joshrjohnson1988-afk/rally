@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bedtimeMinutes, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
+import { bedtimeMinutes, formatFriendlyDate, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
 import { isNightSnack } from './food.ts'
 import { deriveWeekGoals, evaluateWeekGoal } from './goals.ts'
 import { suggestCalories, suggestProtein, suggestWaterMl } from './nutrition.ts'
@@ -77,6 +77,11 @@ describe('dates', () => {
     expect(weekStart('2027-01-01', 1)).toBe('2026-12-28')
     expect(programWeekIndex('2026-12-14', '2026-12-16', 1)).toBe(1)
     expect(programWeekIndex('2026-12-14', '2026-12-21', 1)).toBe(2)
+  })
+
+  it('formats a calendar date without using an ISO string', () => {
+    expect(formatFriendlyDate('2026-12-14')).toBe('Dec 14, 2026')
+    expect(formatFriendlyDate('2026-12-05T12:00:00.000Z')).toBe('Dec 5, 2026')
   })
 
   it('treats after-midnight bedtimes as later than 10:30 PM', () => {

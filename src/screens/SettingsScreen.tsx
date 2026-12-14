@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { ACTIVITY_LEVELS, suggestCalories } from '../domain/nutrition.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { formatWeight, mlToOz, ozToMl } from '../domain/units.ts'
-import { captureUrl, exchangePassphrase, readUsage, revokeSessions } from '../capture/client.ts'
+import { averageCaptureCost, captureUrl, exchangePassphrase, readUsage, revokeSessions } from '../capture/client.ts'
+import { formatFriendlyDate } from '../domain/dates.ts'
+import { Icon } from '../components/Icon.tsx'
+import type { IconName } from '../components/Icon.tsx'
 import type { UsageReport } from '../capture/client.ts'
 import { backupSummary } from '../data/backup.ts'
 import { Button, Field } from '../components/ui.tsx'
@@ -164,7 +167,7 @@ export function SettingsScreen() {
       </section>
       <section className="card">
         <h2>AI Capture</h2>
-        <p className="muted">The worker URL is not a secret. The passphrase unlocks a short-lived token. The model key stays on the worker.</p>
+        <p className="muted">Your passphrase stays on the worker. This phone only keeps a short login.</p>
         <Field label="Worker URL">
           <input value={workerUrl} placeholder="https://rally-capture.example.workers.dev" onChange={(event) => setWorkerUrl(event.target.value)} onBlur={() => localStorage.setItem('rally-capture-url', workerUrl.trim())} />
         </Field>
@@ -174,24 +177,58 @@ export function SettingsScreen() {
         <div className="pair">
           <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => setCaptureNote('Connected for 12 hours.')).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
           <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setSpent(report ? '' : 'No usage yet.') }).catch(() => setSpent('Could not read usage.'))}>Usage</Button>
-          <Button tone="ghost" onClick={() => void revokeSessions().then(() => setCaptureNote('Signed out on every device. Connect again on this phone.'))}>Sign out all devices</Button>
+        </div>
+        <div className="signout-row">
+          <Button tone="danger" onClick={() => void revokeSessions().then(() => setCaptureNote('Signed out on every device. Connect again on this phone.'))}>Sign out all devices</Button>
         </div>
         {captureNote ? <p className={captureNote.includes("isn't set up") ? 'error' : 'muted'} data-testid="capture-note">{captureNote}</p> : null}
         {spent ? <p className="muted">{spent}</p> : null}
-        {usage ? (
-          <div data-testid="ai-usage">
-            <p className="kicker">Estimate only. This is not the Google invoice.</p>
-            <p>This month ${usage.spentUsd.toFixed(2)} of ${usage.capUsd.toFixed(0)}</p>
-            <p>Remaining ${ (usage.remainingUsd ?? Math.max(0, usage.capUsd - usage.spentUsd)).toFixed(2) }</p>
-            <p>{usage.captures ?? 0} captures</p>
-            {(usage.recent ?? []).map((row) => {
-              const category = row.category ?? (row.note === 'photo' || row.note === 'text' || row.note === 'voice' || row.note === 'barcode' ? row.note : 'text')
-              return <p key={`${row.at}-${category}`} className="muted">{category}{row.tokens ? ` · ${row.tokens} tokens` : ''}: ${row.usd.toFixed(4)}</p>
-            })}
-          </div>
-        ) : null}
+        {usage ? <UsageDash usage={usage} /> : null}
       </section>
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>
     </main>
   )
+}
+
+const CATEGORY_ICON: Record<string, IconName> = { photo: 'camera', text: 'text', voice: 'voice', barcode: 'barcode' }
+
+function UsageDash({ usage }: { usage: UsageReport }) {
+  const remaining = usage.remainingUsd ?? Math.max(0, usage.capUsd - usage.spentUsd)
+  const captures = usage.captures ?? 0
+  const average = averageCaptureCost(usage.spentUsd, captures)
+  const width = Math.min(100, usage.capUsd > 0 ? (usage.spentUsd / usage.capUsd) * 100 : 0)
+  return (
+    <div data-testid="ai-usage" className="usage-dash">
+      <p className="kicker">Estimate only, not the Google invoice.</p>
+      <p>${usage.spentUsd.toFixed(2)} of ${usage.capUsd.toFixed(0)}</p>
+      <div className="meter" data-testid="spend-bar" aria-hidden="true"><span style={{ width: `${width}%` }} /></div>
+      <div className="usage-stats">
+        <span>Remaining ${remaining.toFixed(2)}</span>
+        <span>{captures} captures this month</span>
+        <span>{average == null ? 'No average yet' : `Avg $${average.toFixed(4)}`}</span>
+      </div>
+      <ul className="usage-recent">
+        {(usage.recent ?? []).map((row) => {
+          const category = row.category ?? (row.note === 'photo' || row.note === 'text' || row.note === 'voice' || row.note === 'barcode' ? row.note : 'text')
+          return (
+            <li key={`${row.at}-${category}`}>
+              <Icon name={CATEGORY_ICON[category] ?? 'text'} size={16} />
+              <span>{category}</span>
+              <span className="muted">{formatUsageWhen(row.at)}</span>
+              <strong>${row.usd.toFixed(4)}</strong>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+function formatUsageWhen(iso: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(iso)
+  if (!match) return formatFriendlyDate(iso)
+  const hour = Number(match[2])
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const shown = hour % 12 || 12
+  return `${formatFriendlyDate(match[1])} ${shown}:${match[3]} ${suffix}`
 }

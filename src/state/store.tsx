@@ -60,6 +60,8 @@ interface RallyState {
   backup: BackupFile | null
   backupError: string | null
   restoreSummary: { before: Record<string, number>; after: Record<string, number> } | null
+  /** When true, show the restore counts before the app opens. */
+  restoreHold: boolean
 }
 
 export interface RallyApi extends RallyState {
@@ -109,7 +111,8 @@ export interface RallyApi extends RallyState {
   logPlannedMeal: (planId: string, mealId: string) => Promise<void>
   downloadBackup: () => Promise<void>
   stageBackupText: (raw: string) => void
-  applyBackup: (mode: 'merge' | 'replace') => Promise<void>
+  applyBackup: (mode: 'merge' | 'replace', hold?: boolean) => Promise<void>
+  dismissRestore: () => void
   clearBackup: () => void
 }
 
@@ -185,6 +188,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
     backup: null,
     backupError: null,
     restoreSummary: null,
+    restoreHold: false,
   })
 
   useEffect(() => {
@@ -810,15 +814,16 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           setState((current) => ({ ...current, backupError: 'Could not read that backup file.', backup: null }))
         }
       },
-      applyBackup: (mode) =>
+      applyBackup: (mode, hold = false) =>
         run(async (repo) => {
           if (!state.backup) return
           const before = state.backup.summary ?? backupSummary(state.backup)
           await repo.importBackup(state.backup, mode)
           const after = backupSummary(await repo.exportBackup())
-          setState((current) => ({ ...current, backup: null, backupError: null, creating: false, restoreSummary: { before, after } }))
+          setState((current) => ({ ...current, backup: null, backupError: null, creating: false, restoreSummary: { before, after }, restoreHold: hold }))
           return mode === 'replace' ? 'Backup restored' : 'Backup merged'
         }),
+      dismissRestore: () => setState((current) => ({ ...current, restoreHold: false })),
       clearBackup: () => setState((current) => ({ ...current, backup: null, backupError: null })),
     }
   }, [state, bundle])

@@ -6,8 +6,13 @@ import { passphrasesMatch } from '../../worker/src/index.ts'
 describe('capture config', () => {
   it('migrates the household object as a sqlite class for the free plan', () => {
     const text = readFileSync(new URL('../../worker/wrangler.toml', import.meta.url), 'utf8')
+    expect(text).toContain('https://rally-staging.joshrjohnson.workers.dev')
     expect(text.match(/new_sqlite_classes/g)?.length).toBe(2)
     expect(text).not.toMatch(/new_classes\s*=/)
+    const site = readFileSync(new URL('../../wrangler.assets.toml', import.meta.url), 'utf8')
+    expect(site).toContain('name = "rally-staging"')
+    expect(site).toContain('directory = "./dist"')
+    expect(site).not.toContain('rally-capture')
   })
 
   it('replaces a stored sentence with a category', () => {

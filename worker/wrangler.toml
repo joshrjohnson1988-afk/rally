@@ -24,7 +24,7 @@ name = "rally-capture-staging"
 
 [env.staging.vars]
 GEMINI_MODEL = "gemini-3.5-flash-lite"
-ALLOWED_ORIGIN = "https://rally-staging.pages.dev"
+ALLOWED_ORIGIN = "https://rally-staging.joshrjohnson.workers.dev"
 REQUIRE_BUDGET = "1"
 
 [[env.staging.durable_objects.bindings]]

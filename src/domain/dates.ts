@@ -92,8 +92,22 @@ export function formatPrettyDate(iso: string): string {
   })
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** Calendar date as "Dec 14, 2026", independent of the browser locale. */
+export function formatFriendlyDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  if (!match) return iso
+  const month = MONTHS[Number(match[2]) - 1]
+  if (!month) return iso
+  return `${month} ${Number(match[3])}, ${match[1]}`
+}
+
 export function formatShortDate(iso: string): string {
-  return parseISODate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  if (!match) return parseISODate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const month = MONTHS[Number(match[2]) - 1]
+  return month ? `${month} ${Number(match[3])}` : iso
 }
 
 export function formatTimeLabel(hhmm: string): string {

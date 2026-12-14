@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Icon } from '../components/Icon.tsx'
 import { Button, Field, Sheet } from '../components/ui.tsx'
@@ -30,6 +30,7 @@ export function BodyScreen() {
   const [thigh, setThigh] = useState('')
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
+  const photoInput = useRef<HTMLInputElement>(null)
   const [checkInError, setCheckInError] = useState('')
   const [confirm, setConfirm] = useState<{ calorieTarget: number; proteinTarget: number; rationale: string } | null>(null)
   const [shareNote, setShareNote] = useState('')
@@ -92,10 +93,9 @@ export function BodyScreen() {
       note: note || undefined,
       photos: files,
     })
-    if (!hasWeight) {
-      setPhotos([])
-      return
-    }
+    setPhotos([])
+    if (photoInput.current) photoInput.current.value = ''
+    if (!hasWeight) return
     const weightKg = units === 'us' ? Number(weight) * 0.45359237 : Number(weight)
     const next = targetsFromMeasurement({
       sex: data!.profile.sex,
@@ -108,7 +108,6 @@ export function BodyScreen() {
       weeks: goal?.horizonWeeks ?? data!.program?.lengthWeeks,
     })
     if (targetsDiffer(data!.settings, next)) setConfirm(next)
-    setPhotos([])
   }
 
   async function share() {
@@ -180,7 +179,7 @@ export function BodyScreen() {
           </div>
         </details>
         <Field label="Progress photos" hint="Stored only on this phone.">
-          <input type="file" accept="image/*" multiple onChange={(event) => setPhotos([...(event.target.files ?? [])])} />
+          <input ref={photoInput} type="file" accept="image/*" multiple onChange={(event) => setPhotos([...(event.target.files ?? [])])} />
         </Field>
         <Field label="Note"><input value={note} onChange={(event) => setNote(event.target.value)} /></Field>
         {checkInError ? <p className="error" data-testid="checkin-error">{checkInError}</p> : null}

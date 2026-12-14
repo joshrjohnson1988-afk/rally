@@ -23,13 +23,91 @@ export function settleFutureDate(item: CaptureItem, today: string): { item: Capt
   return { item: settled.item, futureDate: settled.futureDate }
 }
 
-export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number }): string {
+/** Scale a leading count ("about 3 eggs") by quantity. Drop the text when it has no count to scale. */
+export function scalePortion(portion: string | undefined, quantity: number, portionFor = 1): string | undefined {
+  const text = portion?.trim()
+  if (!text) return undefined
+  const base = portionFor > 0 ? portionFor : 1
+  const match = /^(about\s+)?(\d+(?:\.\d+)?)(\s+\S.*)$/i.exec(text)
+  if (!match) return Math.abs(quantity - base) < 0.001 ? text : undefined
+  const scaled = Number(match[2]) * (quantity / base)
+  const shown = Number.isInteger(scaled) ? String(scaled) : String(Math.round(scaled * 10) / 10)
+  return `${match[1] ?? ''}${shown}${match[3]}`
+}
+
+export function servingSummary(item: { portion?: string; quantity?: number; calories?: number; perCalories?: number; portionFor?: number }): string {
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
-  if (item.perCalories == null || item.calories == null) return item.portion ?? ''
+  if (item.perCalories == null || item.calories == null) return scalePortion(item.portion, quantity, item.portionFor ?? quantity) ?? ''
   const count = Number.isInteger(quantity) ? String(quantity) : String(Math.round(quantity * 10) / 10)
   const noun = quantity === 1 ? 'serving' : 'servings'
-  const portion = item.portion?.trim()
+  const portion = scalePortion(item.portion, quantity, item.portionFor ?? 1)
   return `${count} ${noun} × ${Math.round(item.perCalories)} cal = ${Math.round(item.calories)} cal${portion ? ` (${portion})` : ''}`
+}
+
+/** A plate photo fills the frame. A screenshot must stay fully visible. */
+export function previewFit(items: { recordType: string }[]): 'cover' | 'contain' {
+  return items.length > 0 && items.every((item) => item.recordType === 'food' || item.recordType === 'drink') ? 'cover' : 'contain'
+}
+
+export interface FoodBase {
+  quantity: number
+  portionFor: number
+  perCalories?: number
+  perProtein?: number
+  perCarbs?: number
+  perFat?: number
+  perLow?: number
+  perHigh?: number
+}
+
+/** Model calories are the total for the stated quantity, not a per-serving number to multiply again. */
+export function foodBaseFromTotal(item: { calories?: number; protein?: number; carbs?: number; fat?: number; caloriesLow?: number; caloriesHigh?: number; quantity?: number }): FoodBase {
+  const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const per = (value?: number) => value == null ? undefined : value / quantity
+  return {
+    quantity,
+    portionFor: quantity,
+    perCalories: per(item.calories),
+    perProtein: per(item.protein),
+    perCarbs: per(item.carbs),
+    perFat: per(item.fat),
+    perLow: per(item.caloriesLow),
+    perHigh: per(item.caloriesHigh),
+  }
+}
+
+export function totalsFromBase(base: FoodBase, quantity: number): { quantity: number; calories?: number; protein?: number; carbs?: number; fat?: number; caloriesLow?: number; caloriesHigh?: number } {
+  const scale = (value?: number) => value == null ? undefined : Math.round(value * quantity * 10) / 10
+  return {
+    quantity,
+    calories: scale(base.perCalories),
+    protein: scale(base.perProtein),
+    carbs: scale(base.perCarbs),
+    fat: scale(base.perFat),
+    caloriesLow: scale(base.perLow),
+    caloriesHigh: scale(base.perHigh),
+  }
+}
+
+export function summedCalories(items: { calories?: number }[]): number {
+  return Math.round(items.reduce((sum, item) => sum + (item.calories ?? 0), 0) * 10) / 10
+}
+
+/** Protein/carb/fat calories disagree with the stated calories by more than 15%. */
+export function macroMismatch(item: { calories?: number; protein?: number; carbs?: number; fat?: number }): boolean {
+  if (item.calories == null || item.calories <= 0) return false
+  if (item.protein == null && item.carbs == null && item.fat == null) return false
+  const fromMacros = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
+  return Math.abs(item.calories - fromMacros) / item.calories > 0.15
+}
+
+export function captureFlags(items: { confidence?: number; date?: string; recordType?: string; calories?: number; protein?: number; carbs?: number; fat?: number }[]): string[] {
+  const flags: string[] = []
+  if (items.some((item) => (item.confidence ?? 1) < 0.5)) flags.push('Low confidence. Check this before logging.')
+  const dates = new Set(items.map((item) => item.date).filter((date): date is string => Boolean(date)))
+  if (dates.size > 1) flags.push('More than one date. Pick the one you want.')
+  if (items.some((item) => item.recordType === 'food' && macroMismatch(item))) flags.push('Calories and macros do not agree. Correct one of them.')
+  return flags
 }
 
 export function showMealSelector(items: { recordType: string }[]): boolean {

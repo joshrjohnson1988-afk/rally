@@ -31,25 +31,17 @@ Do this after the staging worker exists. The one-command script in section 6 cre
 
 Production secrets, if you add them later, go on the worker named `rally-capture`, not on the staging worker. Do not deploy that worker until staging looks right.
 
-## 4. Connect GitHub for the website, rally only
+## 4. The staging website is a Worker, not Pages
 
-1. Workers & Pages → **Create** → **Pages** → **Connect to Git**.
-2. If GitHub asks which repositories Cloudflare may see, choose **Only select repositories** and select **rally** (`joshrjohnson1988-afk/rally`). Do not choose All repositories.
-3. Project name: `rally-staging`.
-4. Production branch: set this to a branch you do not push, or turn **automatic production deployments** off if the screen offers that. Preview deployments are what you want until you decide to go live.
-5. Framework preset: None.
-6. Build command: `npm run build`
-7. Build output directory: `dist`
-8. Environment variable: do **not** set `VITE_BASE`. Leave it empty so the site is served from `/`. (The github.io site uses `/rally/` and is a different build.)
-9. Save. Do not add `GEMINI_API_KEY` as a Pages environment variable. Pages only serves the website. The key stays on the Worker.
+This Cloudflare account cannot use the Pages API. The staging site is a Worker named `rally-staging` that serves the built files as static assets. Its address is `https://rally-staging.joshrjohnson.workers.dev`.
 
-The worker can stay a manual Wrangler deploy. If a screen offers to build the worker from GitHub, set the root directory to `worker`, select only this repository, and leave automatic production deploys off.
+You do not connect GitHub in Pages, and you do not turn on automatic production deploys. `npm run deploy:staging` publishes that site. The site worker has no secrets. The Gemini key stays on `rally-capture-staging`.
 
 ## 5. Point the phone app at the worker
 
-1. Open the staging site (the `rally-staging.pages.dev` URL Cloudflare shows).
+1. Open `https://rally-staging.joshrjohnson.workers.dev`.
 2. Settings → AI Capture.
-3. Worker URL: the staging worker URL, like `https://rally-capture-staging.<your-subdomain>.workers.dev`. That URL is not a secret.
+3. Worker URL: `https://rally-capture-staging.joshrjohnson.workers.dev`. That URL is not a secret.
 4. Household passphrase: the same value as `ACCESS_PASSPHRASE`.
 5. Tap Connect. The phone keeps a 12-hour token in `sessionStorage`.
 
@@ -63,9 +55,9 @@ From the rally folder, after `npx wrangler login` has been done once on that mac
 npm run deploy:staging
 ```
 
-That builds the site with `VITE_BASE=/`, scans `dist/` for keys and private data, deploys the **staging** worker, and uploads the site to the Pages project `rally-staging` on the `staging` branch (a preview, not production). It does not deploy `rally-capture`, it does not change GitHub Pages, and it does not print secret values. Add the three secrets in the dashboard (section 3) before you expect captures to succeed. The script cannot invent those secrets.
+That builds the site with `VITE_BASE=/`, scans `dist/` for keys and private data, deploys the **staging** capture worker, and deploys the site worker `rally-staging` with Workers static assets. It does not deploy `rally-capture`, it does not use Pages, and it does not print secret values. Add the secrets in the dashboard (section 3) before you expect captures to succeed. The script cannot invent those secrets.
 
-`worker/wrangler.toml` already has the staging environment: worker name `rally-capture-staging`, its own Durable Object, and `ALLOWED_ORIGIN` set to `https://rally-staging.pages.dev`. If the Pages hostname is different, change that one origin in the staging block and run the script again. Do not leave production `ALLOWED_ORIGIN` empty.
+`worker/wrangler.toml` already has the staging environment: worker name `rally-capture-staging`, its own Durable Object, and `ALLOWED_ORIGIN` set to `https://rally-staging.joshrjohnson.workers.dev`. Do not leave production `ALLOWED_ORIGIN` empty.
 
 ## 7. Local check on a machine that has the key
 

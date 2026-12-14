@@ -1,0 +1,16 @@
+# Staging website only. Workers static assets, because this account cannot use the Pages API.
+# npm run deploy:staging is the only command that publishes this. It does not deploy production.
+name = "rally-staging"
+main = "worker/src/gate.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Optional. Set APP_GATE = "1" in the dashboard, plus TOKEN_SECRET and ACCESS_PASSPHRASE,
+# to require the household passphrase before the site shell loads. Leave it unset to keep the shell open.
+# [vars]
+# APP_GATE = "1"

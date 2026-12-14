@@ -32,6 +32,11 @@ export interface UsageReport {
   recent?: { at: string; usd: number; tokens?: number; category?: 'photo' | 'text' | 'voice' | 'barcode'; note?: string }[]
 }
 
+export function averageCaptureCost(spentUsd: number, captures: number): number | null {
+  if (!captures) return null
+  return spentUsd / captures
+}
+
 export async function readUsage(): Promise<UsageReport | null> {
   const base = captureUrl()
   const token = captureToken()

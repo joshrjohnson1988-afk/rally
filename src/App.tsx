@@ -10,7 +10,7 @@ import { ImportScreen } from './screens/ImportScreen.tsx'
 import { CaptureScreen } from './screens/CaptureScreen.tsx'
 import { ProgressScreen } from './screens/ProgressScreen.tsx'
 import { MoveScreen } from './screens/MoveScreen.tsx'
-import { OnboardingScreen } from './screens/OnboardingScreen.tsx'
+import { OnboardingScreen, RestoreDone } from './screens/OnboardingScreen.tsx'
 import { PlanScreen } from './screens/PlanScreen.tsx'
 import { SettingsScreen } from './screens/SettingsScreen.tsx'
 import { SleepScreen } from './screens/SleepScreen.tsx'
@@ -36,6 +36,7 @@ export default function App() {
       </main>
     )
   }
+  if (rally.restoreHold && rally.restoreSummary) return <RestoreDone />
   if (rally.pending) return <ImportScreen />
   if (!rally.bundle) return <OnboardingScreen />
   return (

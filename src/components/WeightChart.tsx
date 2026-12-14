@@ -42,7 +42,7 @@ export function WeightChart({
           </g>
         )
       })}
-      <path d={path} className="chart-line" />
+      {points.length > 1 ? <path d={path} className="chart-line" /> : null}
       {coords.map((point) => (
         <circle key={point.date} cx={point.x} cy={point.y} r="3.5" className="chart-dot">
           <title>{`${formatShortDate(point.date)}: ${formatWeightValue(point.kg, units)}`}</title>
@@ -51,10 +51,13 @@ export function WeightChart({
       <text x={pad} y={height - 2} className="chart-label">
         {formatShortDate(points[0]?.date ?? '')}
       </text>
-      <text x={width - pad} y={height - 2} textAnchor="end" className="chart-label">
-        {formatShortDate(points.at(-1)?.date ?? '')}
-      </text>
+      {points.length > 1 ? (
+        <text x={width - pad} y={height - 2} textAnchor="end" className="chart-label">
+          {formatShortDate(points.at(-1)?.date ?? '')}
+        </text>
+      ) : null}
     </svg>
+    {points.length === 1 ? <p className="muted" data-testid="chart-hint">Log another weigh-in to see a trend.</p> : null}
     <table className="sr-only">
       <caption>Weight entries</caption>
       <thead><tr><th>Date</th><th>Weight</th></tr></thead>
