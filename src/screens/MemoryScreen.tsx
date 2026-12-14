@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Button, Empty, Field } from '../components/ui.tsx'
 import { readPortionMemory, writePortionMemory } from '../nutrition/engine.ts'
 import type { UsualPortion } from '../nutrition/engine.ts'
+import { mealCalories, readSavedMeals, scaleSavedMeal, writeSavedMeals } from '../nutrition/savedMeals.ts'
+import type { SavedMeal } from '../nutrition/savedMeals.ts'
 import { useRally } from '../state/store.tsx'
 
 export function MemoryScreen() {
   const rally = useRally()
   const data = rally.bundle
   const [memory, setMemory] = useState(() => data ? readPortionMemory(data.profile.id) : { profileId: '', usual: [] })
+  const [meals, setMeals] = useState<SavedMeal[]>(() => data ? readSavedMeals(data.profile.id) : [])
   const [match, setMatch] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [unit, setUnit] = useState('cup')
@@ -39,6 +42,19 @@ export function MemoryScreen() {
           <Field label="Unit"><input value={unit} onChange={(event) => setUnit(event.target.value)} /></Field>
         </div>
         <Button onClick={() => { if (!match.trim()) return; save([...memory.usual, { match: match.trim(), quantity: Number(quantity) || 1, unit: unit.trim() || 'each' }]); setMatch('') }}>Save portion</Button>
+      </section>
+      <section className="stack">
+        <h2>Saved meals</h2>
+        {meals.length ? meals.map((meal) => (
+          <article key={meal.id} className="stack">
+            <div><strong>{meal.name}</strong><p>{mealCalories(scaleSavedMeal(meal, 1))} cal · {meal.items.length} ingredients · {meal.yieldServings} serving</p></div>
+            <div className="pair">
+              <Button tone="soft" onClick={() => { for (const item of scaleSavedMeal(meal, 1)) void rally.addFood({ name: item.name, calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, quantity: item.quantity, servingLabel: `${item.quantity} ${item.unit}`, meal: 'breakfast', source: item.source, externalId: item.externalId }) }}>Log 1</Button>
+              <Button tone="ghost" onClick={() => { for (const item of scaleSavedMeal(meal, meal.yieldServings / 2)) void rally.addFood({ name: item.name, calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, quantity: item.quantity, servingLabel: `${item.quantity} ${item.unit}`, meal: 'breakfast', source: item.source, externalId: item.externalId }) }}>Log half</Button>
+              <button type="button" className="text-btn" onClick={() => { const next = meals.filter((item) => item.id !== meal.id); writeSavedMeals(profile.id, next); setMeals(next) }}>Delete</button>
+            </div>
+          </article>
+        )) : <Empty title="No saved meals" body="Save a breakfast, lunch, dinner, or snack from Eat." />}
       </section>
       <section className="stack">
         <h2>Saved foods</h2>
