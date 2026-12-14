@@ -323,6 +323,10 @@ export function CaptureScreen() {
     setUndoReady(true)
     setPreview('')
     setZoom(false)
+    if (fromText) {
+      setText('')
+      setTool('none')
+    }
     setPhase('landing')
     setResult(null)
     setItems([])
@@ -383,12 +387,12 @@ export function CaptureScreen() {
           <>
             <Button testId="capture-retry" onClick={() => { const action = lastAction.current; if (action) run(action); else setPhase('landing') }}>Retry</Button>
             <Button tone="ghost" testId="capture-another" onClick={() => { setPreview(''); setZoom(false); setResult(null); setItems([]); setError(''); setPhase('landing') }}>Try another</Button>
-            <Link to="/eat" data-testid="capture-manual">Log manually</Link>
+            <Link className="text-link" to="/eat" data-testid="capture-manual">Log manually</Link>
           </>
         ) : (
           <>
             <Button testId="capture-retry" onClick={() => setPhase('landing')}>Try again</Button>
-            <Link to="/eat">Log it yourself</Link>
+            <Link className="text-link" to="/eat">Log it yourself</Link>
           </>
         )}
       </main>
@@ -422,7 +426,7 @@ export function CaptureScreen() {
           <section className="hero-card" data-testid="food-summary">
             <p className="kicker">Estimated</p>
             <p className="hero-number"><strong>{Math.round(total)}</strong> <span className="kcal">kcal</span></p>
-            <div className="macro-row">
+            <div className="capture-macros">
               <Macro label="Protein" grams={protein} max={Math.max(protein, carbs, fat, 1)} tone="pro" />
               <Macro label="Carbs" grams={carbs} max={Math.max(protein, carbs, fat, 1)} tone="carb" />
               <Macro label="Fat" grams={fat} max={Math.max(protein, carbs, fat, 1)} tone="fat" />

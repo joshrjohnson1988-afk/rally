@@ -21,11 +21,13 @@ export function FoodSearch({
   onMeal,
   favorites,
   recent,
+  onCustom,
 }: {
   meal: MealType
   onMeal: (meal: MealType) => void
   favorites: FavoriteFood[]
   recent: FoodEntry[]
+  onCustom: () => void
 }) {
   const rally = useRally()
   const [query, setQuery] = useState('')
@@ -234,7 +236,13 @@ export function FoodSearch({
           <Icon name="chevron" />
         </button>
       ))}
-      {query.trim().length >= 2 && result && result.groups.length === 0 ? <Button tone="soft" testId="estimate-food" onClick={() => void estimate()}>Estimate with AI</Button> : null}
+      {query.trim().length >= 2 && result && result.groups.length === 0 && localFavorites.length === 0 && localRecent.length === 0 ? (
+        <div className="stack" data-testid="food-empty">
+          <p>Nothing matched.</p>
+          <Button tone="soft" testId="estimate-food" onClick={() => void estimate()}>Estimate with AI</Button>
+          <Button tone="ghost" testId="add-custom-food" onClick={onCustom}>Add custom food</Button>
+        </div>
+      ) : null}
       <div className="food-barcode">
         <Button tone="soft" onClick={() => void scan()}><Icon name="barcode" size={16} /> Scan barcode</Button>
         <Field label="Barcode number">

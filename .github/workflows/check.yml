@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:overflow
       - run: npm run lint
       - run: npm run build
       - run: npm run scan:dist

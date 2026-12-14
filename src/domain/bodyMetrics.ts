@@ -108,5 +108,5 @@ export function targetsDiffer(
   current: { calorieTarget: number; proteinTargetG: number },
   next: { calorieTarget: number; proteinTarget: number },
 ): boolean {
-  return Math.abs(current.calorieTarget - next.calorieTarget) >= 10 || Math.abs(current.proteinTargetG - next.proteinTarget) >= 5
+  return Math.abs(current.calorieTarget - next.calorieTarget) > 150
 }

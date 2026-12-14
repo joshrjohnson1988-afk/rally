@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readUsage } from './client.ts'
+import { formatSpendUsd, readUsage } from './client.ts'
 
 function memoryStorage() {
   const data = new Map<string, string>()
@@ -13,6 +13,14 @@ function memoryStorage() {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('spend display', () => {
+  it('keeps sub-cent amounts instead of rounding them to $0.00', () => {
+    expect(formatSpendUsd(0.0092)).toBe('$0.0092')
+    expect(formatSpendUsd(0)).toBe('$0.00')
+    expect(formatSpendUsd(1.2)).toBe('$1.20')
+  })
 })
 
 describe('usage read', () => {

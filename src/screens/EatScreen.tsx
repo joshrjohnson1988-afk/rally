@@ -5,7 +5,7 @@ import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
 import { isNightSnack, recentFoods } from '../domain/food.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
 import { MEAL_LABEL } from '../domain/types.ts'
-import type { MealType } from '../domain/types.ts'
+import type { FoodEntry, MealType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 import { FoodSearch } from './FoodSearch.tsx'
 
@@ -15,7 +15,8 @@ export function EatScreen() {
   const [tab, setTab] = useState<'food' | 'drinks'>('food')
   const [meal, setMeal] = useState<MealType>(defaultMealForHour(new Date().getHours()))
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', favorite: true })
+  const [draft, setDraft] = useState({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
+  const [undoFood, setUndoFood] = useState<FoodEntry | null>(null)
   const foods = (data?.foods ?? []).filter((food) => food.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const drinks = (data?.drinks ?? []).filter((drink) => drink.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const favorites = [...(data?.favorites ?? [])].sort((a, b) => b.useCount - a.useCount || b.lastUsedAt.localeCompare(a.lastUsedAt))
@@ -24,7 +25,23 @@ export function EatScreen() {
   const water = drinks.filter((drink) => drink.kind === 'water').reduce((sum, drink) => sum + drink.amountMl, 0)
 
   function openNew() {
-    setDraft({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', favorite: true })
+    setDraft({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
+    setOpen(true)
+  }
+
+  function openEdit(food: FoodEntry) {
+    setDraft({
+      id: food.id,
+      name: food.name,
+      calories: String(food.calories),
+      protein: food.protein != null ? String(food.protein) : '',
+      carbs: food.carbs != null ? String(food.carbs) : '',
+      fat: food.fat != null ? String(food.fat) : '',
+      quantity: String(food.quantity ?? 1),
+      serving: food.servingLabel ?? '',
+      favorite: false,
+    })
+    setMeal(food.meal)
     setOpen(true)
   }
 
@@ -37,6 +54,8 @@ export function EatScreen() {
       protein: draft.protein ? Number(draft.protein) : undefined,
       carbs: draft.carbs ? Number(draft.carbs) : undefined,
       fat: draft.fat ? Number(draft.fat) : undefined,
+      quantity: Number(draft.quantity) || 1,
+      servingLabel: draft.serving || undefined,
       meal,
       saveFavorite: draft.favorite && !draft.id,
     })
@@ -55,18 +74,18 @@ export function EatScreen() {
       />
       {tab === 'food' ? (
         <>
-          <FoodSearch meal={meal} onMeal={setMeal} favorites={favorites} recent={recent} />
+          <FoodSearch meal={meal} onMeal={setMeal} favorites={favorites} recent={recent} onCustom={openNew} />
           <Button testId="add-food" onClick={openNew}>Add {MEAL_LABEL[meal].toLowerCase()}</Button>
           <section className="stack">
             {foods.length ? foods.map((food) => {
               const late = isNightSnack(food, data.settings.nightSnackHour)
               return (
                 <article key={food.id} className="row">
-                  <div>
+                  <button type="button" className="food-hit" onClick={() => openEdit(food)}>
                     <strong>{food.name}</strong>
-                    <p>{MEAL_LABEL[food.meal]} · {food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{late ? ' · night snack' : ''}</p>
-                  </div>
-                  <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => void rally.removeFood(food.id)}><Icon name="trash" /></button>
+                    <p>{MEAL_LABEL[food.meal]}{food.servingLabel ? ` · ${food.servingLabel}` : ''}{food.quantity != null && food.quantity !== 1 ? ` · ×${food.quantity}` : ''} · {food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{late ? ' · night snack' : ''}</p>
+                  </button>
+                  <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => { setUndoFood(food); void rally.removeFood(food.id) }}><Icon name="trash" /></button>
                 </article>
               )
             }) : <Empty title="Nothing logged" body="Tap a favorite or add something from the list." />}
@@ -77,6 +96,8 @@ export function EatScreen() {
       )}
       <Sheet open={open} title={draft.id ? 'Edit food' : `Add ${MEAL_LABEL[meal].toLowerCase()}`} onClose={() => setOpen(false)}>
         <Field label="Name"><input data-testid="food-name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
+        <Field label="Serving"><input data-testid="food-serving" value={draft.serving} onChange={(event) => setDraft({ ...draft, serving: event.target.value })} /></Field>
+        <Field label="Quantity"><input inputMode="decimal" data-testid="food-edit-quantity" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} /></Field>
         <Field label="Calories"><input inputMode="numeric" data-testid="food-calories" value={draft.calories} onChange={(event) => setDraft({ ...draft, calories: event.target.value })} /></Field>
         <div className="split">
           <Field label="Protein"><input inputMode="decimal" data-testid="food-protein" value={draft.protein} onChange={(event) => setDraft({ ...draft, protein: event.target.value })} /></Field>
@@ -91,6 +112,12 @@ export function EatScreen() {
         ) : null}
         <Button testId="save-food" onClick={() => void saveFood()}>Log it</Button>
       </Sheet>
+      {undoFood ? (
+        <div className="toast" data-testid="food-undo" role="status">
+          <span>Removed</span>
+          <button type="button" onClick={() => { void rally.addFood({ id: undoFood.id, name: undoFood.name, calories: undoFood.calories, protein: undoFood.protein, carbs: undoFood.carbs, fat: undoFood.fat, quantity: undoFood.quantity, servingLabel: undoFood.servingLabel, meal: undoFood.meal, source: undoFood.source, externalId: undoFood.externalId, servingId: undoFood.servingId, date: undoFood.date }); setUndoFood(null) }}>Undo</button>
+        </div>
+      ) : null}
     </main>
   )
 }

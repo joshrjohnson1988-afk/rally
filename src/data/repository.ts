@@ -137,7 +137,7 @@ export interface Repository {
   setActiveProfile(id: string | null): Promise<void>
   exportBackup(): Promise<BackupFile>
   exportChangesSince(sinceIso: string): Promise<BackupFile>
-  importBackup(file: BackupFile, mode: 'merge' | 'replace'): Promise<void>
+  importBackup(file: BackupFile, mode: 'merge' | 'replace'): Promise<{ photosFailed: boolean }>
   close(): void
 }
 
@@ -255,10 +255,18 @@ export function createRepository(name = 'rally'): Repository {
       for (const row of backup.sleep) await tx.objectStore('sleep').put(row)
       for (const row of backup.steps) await tx.objectStore('steps').put(row)
       for (const row of backup.mealPlans) await tx.objectStore('mealPlans').put(row)
-      for (const row of photos) await tx.objectStore('photos').put(row)
       const active = backup.profiles.find((profile) => !profile.deletedAt)?.id
       if (mode === 'replace' && active) await tx.objectStore('meta').put({ key: 'activeProfileId', value: active })
       await tx.done
+      if (!photos.length) return { photosFailed: false }
+      try {
+        const photoTx = database.transaction('photos', 'readwrite')
+        for (const row of photos) await photoTx.objectStore('photos').put(row)
+        await photoTx.done
+        return { photosFailed: false }
+      } catch {
+        return { photosFailed: true }
+      }
     },
     close() {
       void db().then((database) => database.close())

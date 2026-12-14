@@ -41,6 +41,13 @@ export interface UsageReport {
   recent?: { at: string; usd: number; tokens?: number; category?: 'photo' | 'text' | 'voice' | 'barcode'; note?: string }[]
 }
 
+/** Sub-cent spend stays visible. $0.0092 is not rounded to $0.00. */
+export function formatSpendUsd(usd: number): string {
+  if (!Number.isFinite(usd) || usd <= 0) return '$0.00'
+  if (usd < 0.01) return `$${usd.toFixed(4)}`
+  return `$${usd.toFixed(2)}`
+}
+
 export function averageCaptureCost(spentUsd: number, captures: number): number | null {
   if (!captures) return null
   return spentUsd / captures

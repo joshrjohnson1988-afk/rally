@@ -169,6 +169,8 @@ export interface FoodEntry {
   protein?: number
   carbs?: number
   fat?: number
+  quantity?: number
+  servingLabel?: string
   loggedAt: string
   /** When the meal was eaten, if known. loggedAt is when it was entered. */
   occurredAt?: string

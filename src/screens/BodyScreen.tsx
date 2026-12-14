@@ -5,7 +5,7 @@ import { Button, Field, Sheet } from '../components/ui.tsx'
 import { WeightChart } from '../components/WeightChart.tsx'
 import { bodyMassIndex, navyBodyFatPercent, targetsDiffer, targetsFromMeasurement } from '../domain/bodyMetrics.ts'
 import { coachSummary, mergeCheckIns } from '../domain/coachSummary.ts'
-import { todayIso } from '../domain/dates.ts'
+import { daysBetween, todayIso } from '../domain/dates.ts'
 import type { CheckInRow } from '../domain/coachSummary.ts'
 import { checkInBlockReason } from '../domain/checkInSave.ts'
 import { formatLength, formatWeight, lengthUnit, weightUnit } from '../domain/units.ts'
@@ -75,7 +75,7 @@ export function BodyScreen() {
     setCheckInError('')
     const hasWeight = Number(weight) > 0
     const files = await Promise.all(photos.map(async (file) => ({ mime: file.type || 'image/jpeg', blob: file })))
-    await rally.saveBodyCheckIn({
+    const saved = await rally.saveBodyCheckIn({
       date,
       weight: hasWeight ? Number(weight) : undefined,
       bodyFatPct: num(fat),
@@ -95,6 +95,7 @@ export function BodyScreen() {
     })
     setPhotos([])
     if (photoInput.current) photoInput.current.value = ''
+    if (typeof saved === 'string' && saved.includes('photo')) setCheckInError(saved)
     if (!hasWeight) return
     const weightKg = units === 'us' ? Number(weight) * 0.45359237 : Number(weight)
     const next = targetsFromMeasurement({
@@ -107,7 +108,12 @@ export function BodyScreen() {
       direction: goal?.direction,
       weeks: goal?.horizonWeeks ?? data!.program?.lengthWeeks,
     })
-    if (targetsDiffer(data!.settings, next)) setConfirm(next)
+    const today = todayIso()
+    const lastPrompt = localStorage.getItem('rally-target-prompt')
+    if (targetsDiffer(data!.settings, next) && (!lastPrompt || daysBetween(lastPrompt, today) >= 7)) {
+      localStorage.setItem('rally-target-prompt', today)
+      setConfirm(next)
+    }
   }
 
   async function share() {

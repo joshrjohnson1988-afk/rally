@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ACTIVITY_LEVELS, suggestCalories } from '../domain/nutrition.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { formatWeight, mlToOz, ozToMl } from '../domain/units.ts'
-import { averageCaptureCost, captureUrl, exchangePassphrase, readUsage, revokeSessions } from '../capture/client.ts'
+import { averageCaptureCost, captureUrl, exchangePassphrase, formatSpendUsd, readUsage, revokeSessions } from '../capture/client.ts'
 import { formatLocalDateTime } from '../domain/dates.ts'
 import { Icon } from '../components/Icon.tsx'
 import type { IconName } from '../components/Icon.tsx'
@@ -202,7 +202,7 @@ function UsageDash({ usage }: { usage: UsageReport }) {
   return (
     <div data-testid="ai-usage" className="usage-dash">
       <p className="kicker">Estimate only, not the Google invoice.</p>
-      <p>${usage.spentUsd.toFixed(2)} of ${usage.capUsd.toFixed(0)}</p>
+      <p>{formatSpendUsd(usage.spentUsd)} of ${usage.capUsd.toFixed(0)}</p>
       <div className="meter" data-testid="spend-bar" aria-hidden="true"><span style={{ width: `${width}%` }} /></div>
       <div className="usage-stats">
         <span>Remaining ${remaining.toFixed(2)}</span>

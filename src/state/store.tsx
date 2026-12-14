@@ -100,7 +100,7 @@ export interface RallyApi extends RallyState {
   restoreSteps: (date: string, steps: number | null) => Promise<void>
   restoreWeight: (id: string, previous: WeightEntry | null) => Promise<void>
   restoreMeasurement: (id: string, previous: MeasurementEntry | null) => Promise<void>
-  saveBodyCheckIn: (input: CheckInInput) => Promise<void>
+  saveBodyCheckIn: (input: CheckInInput) => Promise<string | void>
   removePhoto: (id: string) => Promise<void>
   addMeasurement: (input: MeasurementInput) => Promise<void>
   saveSleep: (input: { id?: string; date: string; bedtime: string; wakeDate?: string; wakeTime?: string; occurredAt?: string }) => Promise<void>
@@ -123,6 +123,8 @@ interface FoodInput {
   protein?: number
   carbs?: number
   fat?: number
+  quantity?: number
+  servingLabel?: string
   meal: MealType
   saveFavorite?: boolean
   recipeId?: string
@@ -241,6 +243,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
   }, [bundle?.settings.theme])
 
   const api = useMemo<RallyApi>(() => {
+    let noted: string | void
     const run = (task: (repo: Repository, db: LoadedDatabase) => Promise<string | void>) => {
       const job = queue.current.then(async () => {
         const repo = repoRef.current
@@ -248,6 +251,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         try {
           const db = await repo.load()
           const message = await task(repo, db)
+          noted = message
           const next = await repo.load()
           setState((current) => ({
             ...current,
@@ -256,14 +260,19 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             celebration: message ? { id: crypto.randomUUID(), title: message } : current.celebration,
           }))
         } catch (error) {
+          noted = undefined
           setState((current) => ({
             ...current,
             storageError: error instanceof Error ? error.message : 'Could not save that.',
           }))
         }
       })
-      queue.current = job
+      queue.current = job.then(() => undefined, () => undefined)
       return job
+    }
+    const runNoted = async (task: (repo: Repository, db: LoadedDatabase) => Promise<string | void>) => {
+      await run(task)
+      return noted
     }
 
     const requireBundle = (db: LoadedDatabase) => {
@@ -456,6 +465,8 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             protein: input.protein,
             carbs: input.carbs,
             fat: input.fat,
+            quantity: input.quantity ?? existing?.quantity,
+            servingLabel: input.servingLabel ?? existing?.servingLabel,
             loggedAt: input.loggedAt ?? existing?.loggedAt ?? iso,
             occurredAt: input.occurredAt ?? existing?.occurredAt,
             recipeId: input.recipeId ?? existing?.recipeId,
@@ -596,7 +607,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         }),
       removeWeight: (id) => run(async (repo) => { await repo.softDelete('weights', id) }),
       saveBodyCheckIn: (input) =>
-        run(async (repo, db) => {
+        runNoted(async (repo, db) => {
           const data = requireBundle(db)
           const iso = new Date().toISOString()
           const units = data.profile.units
@@ -648,10 +659,18 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             updatedAt: iso,
           }))
           const hasMeasure = [input.waist, input.chest, input.hips, input.neck, input.arm, input.thigh].some((value) => value != null)
-          const writes: Write[] = [...photos.map((photo) => write('photos', photo))]
+          const writes: Write[] = []
           if (weight) writes.push(write('weights', weight))
           if (hasMeasure || existingMeasure) writes.push(write('measurements', measurement))
           if (writes.length) await repo.putMany(writes)
+          if (!photos.length) return 'Check-in saved'
+          try {
+            await repo.putMany(photos.map((photo) => write('photos', photo)))
+          } catch {
+            return weight || hasMeasure
+              ? 'The photo couldn’t be stored. The weight was saved.'
+              : 'The photo couldn’t be stored.'
+          }
           return 'Check-in saved'
         }),
       restoreSteps: (date, steps) =>
@@ -825,9 +844,10 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         run(async (repo) => {
           if (!state.backup) return
           const before = state.backup.summary ?? backupSummary(state.backup)
-          await repo.importBackup(state.backup, mode)
+          const imported = await repo.importBackup(state.backup, mode)
           const after = backupSummary(await repo.exportBackup())
-          setState((current) => ({ ...current, backup: null, backupError: null, creating: false, restoreSummary: { before, after }, restoreHold: hold }))
+          setState((current) => ({ ...current, backup: null, backupError: imported.photosFailed ? 'The photos couldn’t be stored. The rest of the backup was restored.' : null, creating: false, restoreSummary: { before, after }, restoreHold: hold }))
+          if (imported.photosFailed) return 'Backup restored. The photos couldn’t be stored.'
           return mode === 'replace' ? 'Backup restored' : 'Backup merged'
         }),
       dismissRestore: () => setState((current) => ({ ...current, restoreHold: false })),
@@ -895,9 +915,19 @@ async function repairZeroWeights(repo: Repository, db: LoadedDatabase): Promise<
   return repo.load()
 }
 
+let stopThemeListener: (() => void) | null = null
+
 function applyTheme(theme: ProfileSettings['theme']) {
-  const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101410' : '#f3efe4')
+  stopThemeListener?.()
+  stopThemeListener = null
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const paint = () => {
+    const dark = theme === 'dark' || (theme !== 'light' && media.matches)
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101410' : '#f3efe4')
+  }
+  paint()
   localStorage.setItem('rally-theme', theme)
+  media.addEventListener('change', paint)
+  stopThemeListener = () => media.removeEventListener('change', paint)
 }
