@@ -1,20 +1,20 @@
 {
   "version": 1,
   "profile": {
-    "name": "Josh",
-    "sex": "male",
-    "age": 38,
-    "heightIn": 71,
-    "weightLb": 213.6,
-    "activityLevel": "light",
+    "name": "Demo",
+    "sex": "other",
+    "age": 30,
+    "heightIn": 66,
+    "weightLb": 160,
+    "activityLevel": "moderate",
     "units": "us",
-    "dietaryNeeds": ["gluten-free"],
+    "dietaryNeeds": [],
     "allergies": "",
-    "foodPreferences": "Gluten-free household. Simple food. Protein at every meal."
+    "foodPreferences": "Simple meals for a sample profile."
   },
   "settings": {
-    "calorieTarget": 2050,
-    "proteinTargetG": 170,
+    "calorieTarget": 1900,
+    "proteinTargetG": 120,
     "waterTargetOz": 64,
     "nightSnackHour": 20,
     "weekStartsOn": 1,
@@ -24,43 +24,43 @@
     "workoutMinimum": 3
   },
   "program": {
-    "name": "8-week challenge",
+    "name": "Sample 8-week challenge",
     "lengthWeeks": 8,
-    "startDate": "2026-12-14"
+    "startDate": "2026-06-01"
   },
   "goals": [
     {
       "kind": "weight",
-      "title": "Lose 12-15 lb",
+      "title": "Sample weight",
       "direction": "decrease",
-      "target": 200,
+      "target": 150,
       "unit": "lb",
-      "start": 213.6,
+      "start": 160,
       "horizonWeeks": 8,
-      "notes": "Starting at 213.6 lb. Eight-week target is about 200 lb, a loss of 12-15 lb. Long-term target is 190 lb."
+      "notes": "Synthetic example. Eight-week target is 150 lb from 160 lb."
     },
     {
       "kind": "weight",
       "title": "Long-term weight",
       "direction": "decrease",
-      "target": 190,
+      "target": 145,
       "unit": "lb",
-      "start": 213.6,
+      "start": 160,
       "horizonWeeks": 30,
-      "notes": "Long-term target is 190 lb. The longer horizon keeps the first week from demanding the whole change."
+      "notes": "Synthetic long-term target. The longer horizon keeps week 1 from demanding the whole change."
     },
     {
       "kind": "no_soda",
       "title": "No soda",
       "strict": false,
-      "notes": "Eight-week goal is no regular soda. Diet soda does not count. Week 1 cuts regular soda from 4-6 a day to at most 2; the rest is diet soda or water."
+      "notes": "Sample goal: no regular soda. Diet soda does not count."
     },
     {
       "kind": "workouts_per_week",
       "title": "Workouts",
       "target": 4,
       "minimum": 3,
-      "notes": "Work out 3-4 days a week. Week 1 is three sessions: two 30-minute walks and one beginner strength session (push-ups, squats, and planks)."
+      "notes": "Sample target of 3-4 workouts a week. Week 1 is three sessions: two 30-minute walks and one beginner strength session (push-ups, squats, and planks)."
     },
     {
       "kind": "water",
@@ -96,7 +96,7 @@
       "kind": "custom",
       "title": "Soda cap",
       "manual": true,
-      "notes": "Cut regular soda from 4-6 a day to at most 2. The rest is diet soda or water."
+      "notes": "Sample week: at most 1 regular soda. The rest is diet soda or water."
     },
     {
       "kind": "night_snacks",
@@ -121,13 +121,13 @@
     }
   ],
   "bodyCheckIn": {
-    "date": "2026-12-13",
-    "weightLb": 213.6,
-    "waistIn": 42,
-    "chestIn": 43.5,
-    "hipsIn": 45,
-    "neckIn": 15.5,
-    "armIn": 14,
-    "thighIn": 24
+    "date": "2026-06-01",
+    "weightLb": 160,
+    "waistIn": 30,
+    "chestIn": 36,
+    "hipsIn": 38,
+    "neckIn": 13,
+    "armIn": 11,
+    "thighIn": 20
   }
 }

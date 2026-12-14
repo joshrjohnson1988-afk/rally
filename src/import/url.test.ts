@@ -4,7 +4,7 @@ import { encodePayload } from './payload.ts'
 import { parseSetup } from './setup.ts'
 import { setupTextToPayload } from './url.ts'
 
-const example = JSON.parse(readFileSync(new URL('../../examples/josh-family-challenge.json', import.meta.url), 'utf8')) as { profile: { name: string } }
+const example = JSON.parse(readFileSync(new URL('../../examples/demo-challenge.json', import.meta.url), 'utf8')) as { profile: { name: string } }
 
 describe('pasted setup codes', () => {
   const payload = encodePayload(example)
@@ -17,7 +17,7 @@ describe('pasted setup codes', () => {
     expect(extracted).toBe(payload)
     const parsed = parseSetup(extracted)
     expect(parsed.ok).toBe(true)
-    if (parsed.ok) expect(parsed.value.profile.name).toBe('Josh')
+    if (parsed.ok) expect(parsed.value.profile.name).toBe('Demo')
   })
 
   it('reads a full URL that contains #import=', () => {
@@ -28,18 +28,18 @@ describe('pasted setup codes', () => {
     const parsed = parseSetup(extracted)
     expect(parsed.ok).toBe(true)
     if (parsed.ok) {
-      expect(parsed.value.profile.name).toBe('Josh')
-      expect(parsed.value.bodyCheckIn?.date).toBe('2026-12-13')
+      expect(parsed.value.profile.name).toBe('Demo')
+      expect(parsed.value.bodyCheckIn?.date).toBe('2026-06-01')
     }
   })
 
   it('reads a ?import= URL and leaves JSON spaces intact', () => {
     const query = setupTextToPayload(`${origin}?import=${payload}`)
     expect(query).toBe(payload)
-    const json = '{\n  "version": 1,\n  "profile": { "name": "Josh Smith", "sex": "male", "age": 38, "heightIn": 71, "weightLb": 213.6, "activityLevel": "light" }\n}'
+    const json = '{\n  "version": 1,\n  "profile": { "name": "Sample Person", "sex": "other", "age": 30, "heightIn": 66, "weightLb": 160, "activityLevel": "moderate" }\n}'
     expect(setupTextToPayload(json)).toBe(json.trim())
     const parsed = parseSetup(setupTextToPayload(json))
     expect(parsed.ok).toBe(true)
-    if (parsed.ok) expect(parsed.value.profile.name).toBe('Josh Smith')
+    if (parsed.ok) expect(parsed.value.profile.name).toBe('Sample Person')
   })
 })

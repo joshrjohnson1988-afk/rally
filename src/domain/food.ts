@@ -46,7 +46,12 @@ export function sumEaten(foods: FoodEntry[], drinks: DrinkEntry[]): {
     carbs += food.carbs ?? 0
     fat += food.fat ?? 0
   }
-  for (const drink of drinks) calories += drink.calories
+  for (const drink of drinks) {
+    calories += drink.calories
+    protein += drink.protein ?? 0
+    carbs += drink.carbs ?? 0
+    fat += drink.fat ?? 0
+  }
   return { calories, protein, carbs, fat }
 }
 

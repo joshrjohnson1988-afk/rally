@@ -2,7 +2,7 @@
 
 Rally is a private, goal-driven health tracker. It runs as an installable web app on an iPhone, stores everything on the device, and is built so a second profile — or a future account system — does not require a rewrite.
 
-There is no account and no server in v1. The first-run flow asks who you are and what you are aiming at. Josh's 8-week challenge is an example import file, not a hard-coded mode.
+There is no account and no server in v1. The first-run flow asks who you are and what you are aiming at. `examples/demo-challenge.json` is a synthetic sample, not a hard-coded mode.
 
 ## Run it locally
 
@@ -70,12 +70,12 @@ https://your-host/?import=<base64url of the JSON>
 Generate a link from a file:
 
 ```bash
-node scripts/encode-setup.mjs examples/josh-family-challenge.json https://your-host/
+node scripts/encode-setup.mjs examples/demo-challenge.json https://your-host/
 ```
 
 Confirming **Save as a new profile** keeps any existing profiles. **Update current profile** replaces that profile's goals, targets, and active program. Food, workout, and weight logs stay.
 
-`examples/josh-family-challenge.json` is Josh's ready-to-import 8-week setup: 5'11", male, 38, gluten-free household, lose 12–15 lb from 213.6 lb to about 200 lb (long-term 190 lb), no regular soda, and 3–4 workouts a week. Week 1 is three workouts (two 30-minute walks and one beginner strength session of push-ups, squats, and planks), at most 2 regular sodas a day with the rest diet or water, no eating after 8 PM, protein at every meal, and at least 64 oz of water. Daily targets are **2,050 calories**, **170 g protein**, and **64 oz** water. A body check-in on 2026-12-13 is the Body-tab baseline. The file has no meal plan. The app does not load it unless you import it. Leave `calorieTarget` out and Rally computes one.
+`examples/demo-challenge.json` is a synthetic 8-week setup (name Demo, not a real person). It has no meal plan. The app does not load it unless you import it. Leave `calorieTarget` out and Rally computes one. This file sets **1,900 calories**, **120 g protein**, and **64 oz** water.
 
 ### Setup JSON
 
@@ -169,10 +169,10 @@ Send a week in the setup JSON:
 
 `slot` is `breakfast`, `lunch`, `dinner`, or `snack` (`snacks` is accepted and stored as `snack`). `weekStart` defaults to the week containing the first day. Importing again with the same `weekStart` replaces that week only. Other weeks and every log stay. Omit `goals` on a later link if you only want to add a meal plan.
 
-`examples/josh-family-challenge.json` has no meal plan yet. Add `mealPlan` when the real week is ready. Generate a link:
+`examples/demo-challenge.json` has no meal plan. Add `mealPlan` when a week is ready. Generate a link:
 
 ```bash
-node scripts/encode-setup.mjs examples/josh-family-challenge.json https://joshrjohnson1988-afk.github.io/rally/
+node scripts/encode-setup.mjs examples/demo-challenge.json https://joshrjohnson1988-afk.github.io/rally/
 ```
 
 The script prints `#import=` and `?import=` URLs. Payloads longer than 1,500 characters are raw-deflated and prefixed with `z.`. Both forms open the confirm screen.

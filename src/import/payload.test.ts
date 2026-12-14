@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { decodePayload, encodePayload } from './payload.ts'
 import { parseSetup } from './setup.ts'
 
-const example = JSON.parse(readFileSync(new URL('../../examples/josh-family-challenge.json', import.meta.url), 'utf8')) as unknown
+const example = JSON.parse(readFileSync(new URL('../../examples/demo-challenge.json', import.meta.url), 'utf8')) as unknown
 
 describe('import payloads', () => {
   it('round-trips a meal plan and compresses a long one', () => {
@@ -12,7 +12,7 @@ describe('import payloads', () => {
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     expect(parsed.value.mealPlan).toBeUndefined()
-    expect(parsed.value.profile.name).toBe('Josh')
+    expect(parsed.value.profile.name).toBe('Demo')
 
     const withPlan = {
       version: 1 as const,
@@ -88,7 +88,7 @@ describe('import payloads', () => {
   })
 
   it('matches the encode script', () => {
-    const output = execFileSync('node', ['scripts/encode-setup.mjs', 'examples/josh-family-challenge.json', 'https://joshrjohnson1988-afk.github.io/rally/'], {
+    const output = execFileSync('node', ['scripts/encode-setup.mjs', 'examples/demo-challenge.json', 'https://joshrjohnson1988-afk.github.io/rally/'], {
       encoding: 'utf8',
     })
     const link = output.split('\n').find((line) => line.startsWith('https://'))
@@ -96,6 +96,6 @@ describe('import payloads', () => {
     const payload = new URL(link ?? '').hash.replace('#import=', '')
     const parsed = parseSetup(decodeURIComponent(payload))
     expect(parsed.ok).toBe(true)
-    if (parsed.ok) expect(parsed.value.profile.name).toBe('Josh')
+    if (parsed.ok) expect(parsed.value.profile.name).toBe('Demo')
   })
 })

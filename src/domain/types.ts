@@ -197,6 +197,9 @@ export interface DrinkEntry {
   name: string
   amountMl: number
   calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
   loggedAt: string
   updatedAt: string
   deletedAt?: string

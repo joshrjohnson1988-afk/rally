@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { Icon } from './Icon.tsx'
 
 function cx(...parts: (string | false | null | undefined)[]): string {
@@ -161,22 +161,33 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
 }
 
 const NAV = [
-  { to: '/', end: true, testId: 'tab-today', icon: 'today', label: 'Today' },
-  { to: '/eat', end: false, testId: 'tab-eat', icon: 'eat', label: 'Eat' },
-  { to: '/move', end: false, testId: 'tab-move', icon: 'move', label: 'Move' },
-  { to: '/week', end: false, testId: 'tab-week', icon: 'week', label: 'Week' },
-  { to: '/more', end: false, testId: 'tab-more', icon: 'more', label: 'More' },
-] as const
+  { to: '/', testId: 'tab-today', icon: 'today' as const, label: 'Today', match: (path: string) => path === '/' },
+  { to: '/eat', testId: 'tab-eat', icon: 'eat' as const, label: 'Nutrition', match: (path: string) => path === '/eat' || path === '/nutrition' },
+  { to: '/capture', testId: 'tab-capture', icon: 'camera' as const, label: 'Capture', match: (path: string) => path === '/capture', center: true },
+  { to: '/move', testId: 'tab-move', icon: 'move' as const, label: 'Training', match: (path: string) => path === '/move' || path === '/training' },
+  { to: '/progress', testId: 'tab-progress', icon: 'week' as const, label: 'Progress', match: (path: string) => path === '/progress' || path === '/body' || path === '/week' },
+]
 
 export function BottomNav() {
+  const { pathname } = useLocation()
   return (
     <nav className="tabbar" aria-label="Primary">
-      {NAV.map((item) => (
-        <NavLink key={item.to} to={item.to} end={item.end} data-testid={item.testId}>
-          <Icon name={item.icon} />
-          <span>{item.label}</span>
-        </NavLink>
-      ))}
+      {NAV.map((item) => {
+        const on = item.match(pathname)
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            data-testid={item.testId}
+            className={[on ? 'active' : '', item.center ? 'tab-capture' : ''].filter(Boolean).join(' ')}
+            aria-current={on ? 'page' : undefined}
+          >
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+          </NavLink>
+        )
+      })}
     </nav>
   )
 }
