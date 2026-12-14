@@ -181,8 +181,23 @@ export interface FoodEntry {
   /** Upstream serving id. FatSecret allows this to be kept. */
   servingId?: string
   source?: RecordSource
+  /** Numbers confirmed when this row was logged. A later database change does not rewrite them. */
+  nutritionSnapshot?: NutritionSnapshot
   updatedAt: string
   deletedAt?: string
+}
+
+export interface NutritionSnapshot {
+  calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
+  quantity?: number
+  servingLabel?: string
+  source?: RecordSource
+  externalId?: string
+  servingId?: string
+  status: 'verified' | 'estimate'
 }
 
 export interface FavoriteFood {

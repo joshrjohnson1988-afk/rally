@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sumEaten } from './food.ts'
+import { confirmFoodSnapshot, loggedNutrition, sumEaten } from './food.ts'
 import { buildToday } from './today.ts'
 import type { DrinkEntry, FoodEntry, ProfileData, WorkoutEntry } from './types.ts'
 import { lbToKg } from './units.ts'
@@ -63,6 +63,19 @@ describe('today dashboard', () => {
     expect(filled.eaten.protein).toBe(70)
     expect(filled.remainingCalories).toBe(1900 - 660)
     expect(filled.timeline.map((event) => event.id)).toEqual(['d', 'f'])
+  })
+
+  it('uses the confirmed snapshot instead of a later catalog value', () => {
+    const snapshot = confirmFoodSnapshot({ calories: 165, protein: 31, quantity: 1, servingLabel: '1 breast', source: 'usda', externalId: '171077' })
+    const food: FoodEntry = {
+      id: 'f', profileId: 'p', date: '2026-06-03', meal: 'lunch', name: 'Chicken breast',
+      calories: 400, protein: 10, loggedAt: at(3, 12), updatedAt: at(3, 12), nutritionSnapshot: snapshot,
+    }
+    expect(loggedNutrition(food)).toEqual(snapshot)
+    expect(sumEaten([food], []).calories).toBe(165)
+    expect(sumEaten([food], []).protein).toBe(31)
+    expect(confirmFoodSnapshot({ calories: 200, source: 'ai-estimate' }).status).toBe('estimate')
+    expect(snapshot.status).toBe('verified')
   })
 
   it('covers a challenge that has not started, one weigh-in, and a completed day', () => {

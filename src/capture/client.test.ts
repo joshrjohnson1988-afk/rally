@@ -15,6 +15,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('offline logging', () => {
+  it('sends the user to manual logging when AI capture has no internet', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('localStorage', memoryStorage())
+    vi.stubGlobal('location', { origin: 'https://rally-staging.joshrjohnson.workers.dev' })
+    await expect(analyzeCapture({ text: 'eggs' })).rejects.toThrow(/Manual logging still works/)
+  })
+})
+
 describe('spend display', () => {
   it('keeps sub-cent amounts instead of rounding them to $0.00', () => {
     expect(formatSpendUsd(0.0092)).toBe('$0.0092')

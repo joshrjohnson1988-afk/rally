@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon.tsx'
 import { SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
@@ -9,6 +9,7 @@ import type { FoodEntry, MealType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 import { rescaleLoggedQuantity } from '../food/model.ts'
 import { loggedFoodAmount } from '../nutrition/engine.ts'
+import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 import { FoodSearch } from './FoodSearch.tsx'
 
 export function EatScreen() {
@@ -16,26 +17,35 @@ export function EatScreen() {
   const data = rally.bundle
   const [tab, setTab] = useState<'food' | 'drinks'>('food')
   const [meal, setMeal] = useState<MealType>(defaultMealForHour(new Date().getHours(), new Date().getMinutes()))
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
+  const savedFood = readOpenDrafts().foodEdit
+  const [open, setOpen] = useState(Boolean(savedFood?.open))
+  const [draft, setDraft] = useState(savedFood ?? { open: false, id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
   const [undoFood, setUndoFood] = useState<FoodEntry | null>(null)
   const [basis, setBasis] = useState<{ calories: number; protein?: number; carbs?: number; fat?: number; quantity?: number } | null>(null)
   const foods = (data?.foods ?? []).filter((food) => food.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const drinks = (data?.drinks ?? []).filter((drink) => drink.date === rally.viewDate).sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   const favorites = [...(data?.favorites ?? [])].sort((a, b) => b.useCount - a.useCount || b.lastUsedAt.localeCompare(a.lastUsedAt))
   const recent = recentFoods(data?.foods ?? [])
+  useEffect(() => {
+    if (!open) {
+      clearOpenDraft('foodEdit')
+      return
+    }
+    saveOpenDrafts({ foodEdit: { ...draft, open: true } })
+  }, [open, draft])
   if (!data) return null
   const water = drinks.filter((drink) => drink.kind === 'water').reduce((sum, drink) => sum + drink.amountMl, 0)
 
   function openNew() {
     setBasis(null)
-    setDraft({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
+    setDraft({ open: true, id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
     setOpen(true)
   }
 
   function openEdit(food: FoodEntry) {
     setBasis({ calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat, quantity: food.quantity ?? 1 })
     setDraft({
+      open: true,
       id: food.id,
       name: food.name,
       calories: String(food.calories),

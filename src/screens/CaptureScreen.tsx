@@ -14,6 +14,7 @@ import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
 import type { MealType, MeasurementEntry, SleepEntry, WeightEntry, WorkoutType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
+import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 
 type Phase = 'landing' | 'consent' | 'analyzing' | 'review' | 'error'
 type ReviewItem = CaptureItem & { futureDate?: string; staleDate?: string; assumedToday?: boolean; needsDate?: boolean; fromScreenshot?: boolean; portionFor?: number; perCalories?: number; perProtein?: number; perCarbs?: number; perFat?: number; perLow?: number; perHigh?: number }
@@ -117,14 +118,15 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
 export function CaptureScreen() {
   const rally = useRally()
   const data = rally.bundle
-  const [phase, setPhase] = useState<Phase>('landing')
+  const savedCapture = readOpenDrafts().capture
+  const [phase, setPhase] = useState<Phase>(savedCapture && savedCapture.items.length ? 'review' : 'landing')
   const [error, setError] = useState('')
   const [phrase, setPhrase] = useState('')
   const [result, setResult] = useState<CaptureResult | null>(null)
-  const [items, setItems] = useState<ReviewItem[]>([])
+  const [items, setItems] = useState<ReviewItem[]>(savedCapture && savedCapture.items.length ? savedCapture.items as ReviewItem[] : [])
   const [fixture, setFixture] = useState(false)
   const [fromText, setFromText] = useState(false)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(savedCapture?.text ?? '')
   const [barcode, setBarcode] = useState('')
   const [pendingHash, setPendingHash] = useState('')
   const [duplicate, setDuplicate] = useState(false)
@@ -145,6 +147,10 @@ export function CaptureScreen() {
     document.documentElement.dataset.capture = phase === 'landing' ? '' : 'active'
     return () => { delete document.documentElement.dataset.capture }
   }, [phase])
+  useEffect(() => {
+    if (phase === 'review' && items.length) saveOpenDrafts({ capture: { phase: 'review', text, items } })
+    else if (phase === 'landing') clearOpenDraft('capture')
+  }, [phase, items, text])
   useEffect(() => {
     if (phase !== 'review') return
     let cancel = false

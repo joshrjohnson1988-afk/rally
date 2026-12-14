@@ -1,5 +1,39 @@
 import { addDays, formatISODate } from './dates.ts'
-import type { DrinkEntry, DrinkKind, FoodEntry, MealType } from './types.ts'
+import type { DrinkEntry, DrinkKind, FoodEntry, MealType, NutritionSnapshot, RecordSource } from './types.ts'
+
+const VERIFIED_SOURCES: RecordSource[] = ['usda', 'fatsecret', 'open-food-facts', 'manual']
+
+/** The values the user confirmed. Callers store this on the row and do not look the food up again. */
+export function confirmFoodSnapshot(input: {
+  calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
+  quantity?: number
+  servingLabel?: string
+  source?: RecordSource
+  externalId?: string
+  servingId?: string
+}): NutritionSnapshot {
+  return {
+    calories: Math.round(input.calories),
+    protein: input.protein,
+    carbs: input.carbs,
+    fat: input.fat,
+    quantity: input.quantity,
+    servingLabel: input.servingLabel,
+    source: input.source,
+    externalId: input.externalId,
+    servingId: input.servingId,
+    status: input.source && VERIFIED_SOURCES.includes(input.source) ? 'verified' : 'estimate',
+  }
+}
+
+/** Logged totals come from the snapshot on the row, never from a fresh database lookup. */
+export function loggedNutrition(entry: Pick<FoodEntry, 'calories' | 'protein' | 'carbs' | 'fat' | 'quantity' | 'servingLabel' | 'source' | 'externalId' | 'servingId' | 'nutritionSnapshot'>): NutritionSnapshot {
+  if (entry.nutritionSnapshot) return entry.nutritionSnapshot
+  return confirmFoodSnapshot(entry)
+}
 
 export function isNightSnack(entry: Pick<FoodEntry, 'date' | 'loggedAt' | 'meal'>, cutoffHour: number): boolean {
   const logged = new Date(entry.loggedAt)
@@ -41,10 +75,11 @@ export function sumEaten(foods: FoodEntry[], drinks: DrinkEntry[]): {
   let carbs = 0
   let fat = 0
   for (const food of foods) {
-    calories += food.calories
-    protein += food.protein ?? 0
-    carbs += food.carbs ?? 0
-    fat += food.fat ?? 0
+    const saved = loggedNutrition(food)
+    calories += saved.calories
+    protein += saved.protein ?? 0
+    carbs += saved.carbs ?? 0
+    fat += saved.fat ?? 0
   }
   for (const drink of drinks) {
     calories += drink.calories

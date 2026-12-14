@@ -6,7 +6,7 @@ import { backupSummary, validateBackup } from '../data/backup.ts'
 import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
-import { loggedAtForMeal, perServingFood, waterMl } from '../domain/food.ts'
+import { confirmFoodSnapshot, loggedAtForMeal, perServingFood, waterMl } from '../domain/food.ts'
 import { householdMealPlans } from '../nutrition/householdPlan.ts'
 import { suggestedPlanIds } from '../nutrition/planActions.ts'
 import { activeTargets } from '../domain/goals.ts'
@@ -43,6 +43,7 @@ import type { SetupFile } from '../import/setup.ts'
 import { getRecipe } from '../meals/library.ts'
 import { ruleBasedGenerator } from '../meals/generate.ts'
 import { EMPTY_DB, profileBundle } from './select.ts'
+import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 
 type StoreValue = Profile | ProfileSettings | Program | Goal | WeekPlan | FoodEntry | FavoriteFood | DrinkEntry | WorkoutEntry | WeightEntry | MeasurementEntry | SleepEntry | StepsEntry | MealPlan | ProgressPhoto
 
@@ -214,6 +215,8 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const parsed = parseSetup(initialImport)
           if (parsed.ok) pending = parsed.value
           else setupError = parsed.error
+        } else {
+          pending = readOpenDrafts().setup ?? null
         }
         const repaired = await repairZeroWeights(repo, db)
         if (!active) return
@@ -233,6 +236,12 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       window.setTimeout(() => repo.close(), 0)
     }
   }, [initialImport])
+
+  useEffect(() => {
+    if (!state.ready) return
+    if (state.pending) saveOpenDrafts({ setup: state.pending })
+    else clearOpenDraft('setup')
+  }, [state.ready, state.pending])
 
   useEffect(() => {
     if (!state.celebration) return
@@ -478,6 +487,17 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             source: input.source ?? existing?.source,
             externalId: input.externalId ?? existing?.externalId,
             servingId: input.servingId ?? existing?.servingId,
+            nutritionSnapshot: confirmFoodSnapshot({
+              calories: Math.round(input.calories),
+              protein: input.protein,
+              carbs: input.carbs,
+              fat: input.fat,
+              quantity: input.quantity ?? existing?.quantity,
+              servingLabel: input.servingLabel ?? existing?.servingLabel,
+              source: input.source ?? existing?.source,
+              externalId: input.externalId ?? existing?.externalId,
+              servingId: input.servingId ?? existing?.servingId,
+            }),
             updatedAt: iso,
           }
           const writes: Write[] = [write('foods', entry)]
