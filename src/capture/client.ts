@@ -15,21 +15,36 @@ export function captureUrl(): string {
   return resolveCaptureUrl(saved, import.meta.env.VITE_CAPTURE_URL, pageOrigin)
 }
 
-export function captureToken(): string {
-  return sessionStorage.getItem('rally-capture-token') || ''
+const READABLE_TOKEN = 'rally-capture-token'
+
+/** Shown once on the capture or search screen. The passphrase is not stored. */
+export const PASSPHRASE_PROMPT = 'Enter the household passphrase to continue.'
+
+/** Drop a token left in JS storage by an older build. The session cookie is HttpOnly. */
+function forgetReadableToken(): void {
+  try {
+    localStorage.removeItem(READABLE_TOKEN)
+    sessionStorage.removeItem(READABLE_TOKEN)
+  } catch {
+    /* Private mode can block storage. The cookie is what signs the request. */
+  }
+}
+
+function captureFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, credentials: 'include' })
 }
 
 export async function exchangePassphrase(passphrase: string): Promise<void> {
   const base = captureUrl()
   if (!base) throw new Error('Add the capture worker URL in Settings first.')
-  const response = await fetch(`${base}/v1/session`, {
+  const response = await captureFetch(`${base}/v1/session`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ passphrase }),
   })
-  const body = await response.json().catch(() => ({})) as { token?: string; error?: string }
-  if (!response.ok || !body.token) throw new Error(body.error || 'The passphrase was not accepted.')
-  sessionStorage.setItem('rally-capture-token', body.token)
+  const body = await response.json().catch(() => ({})) as { error?: string }
+  if (!response.ok) throw new Error(body.error || 'The passphrase was not accepted.')
+  forgetReadableToken()
 }
 
 export interface UsageReport {
@@ -55,9 +70,9 @@ export function averageCaptureCost(spentUsd: number, captures: number): number |
 
 export async function readUsage(): Promise<UsageReport | null> {
   const base = captureUrl()
-  const token = captureToken()
-  if (!base || !token) return null
-  const response = await fetch(`${base}/v1/usage`, { headers: { authorization: `Bearer ${token}` } })
+  if (!base) return null
+  const response = await captureFetch(`${base}/v1/usage`)
+  if (response.status === 401) throw new Error(PASSPHRASE_PROMPT)
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { error?: string }
     throw new Error(body.error || 'Could not read usage.')
@@ -67,10 +82,9 @@ export async function readUsage(): Promise<UsageReport | null> {
 
 export async function revokeSessions(): Promise<void> {
   const base = captureUrl()
-  const token = captureToken()
-  if (!base || !token) return
-  await fetch(`${base}/v1/revoke`, { method: 'POST', headers: { authorization: `Bearer ${token}` } })
-  sessionStorage.removeItem('rally-capture-token')
+  if (!base) return
+  await captureFetch(`${base}/v1/revoke`, { method: 'POST' })
+  forgetReadableToken()
 }
 
 export async function analyzeCapture(input: { text?: string; imageBase64?: string; mime?: string; channel?: 'photo' | 'text' | 'voice' | 'barcode' }): Promise<CaptureResult> {
@@ -79,17 +93,19 @@ export async function analyzeCapture(input: { text?: string; imageBase64?: strin
   }
   const base = captureUrl()
   if (!base) throw new Error('Add the capture worker URL in Settings. Manual logging still works.')
-  const token = captureToken()
-  if (!token) throw new Error('Enter the household passphrase in Settings before sending a capture.')
   let response: Response
   try {
-    response = await fetch(`${base}/v1/analyze`, {
+    response = await captureFetch(`${base}/v1/analyze`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...input, today: todayIso() }),
     })
   } catch {
     throw new Error('AI Capture needs internet. Manual logging still works.')
+  }
+  if (response.status === 401) {
+    forgetReadableToken()
+    throw new Error(PASSPHRASE_PROMPT)
   }
   const body = await response.json().catch(() => ({})) as { result?: unknown; error?: string }
   if (!response.ok) throw new Error(body.error || 'The capture service failed. Nothing was saved.')

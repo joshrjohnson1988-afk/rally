@@ -8,6 +8,7 @@ import { MEAL_LABEL } from '../domain/types.ts'
 import type { FoodEntry, MealType } from '../domain/types.ts'
 import { useRally } from '../state/store.tsx'
 import { rescaleLoggedQuantity } from '../food/model.ts'
+import { loggedFoodAmount } from '../nutrition/engine.ts'
 import { FoodSearch } from './FoodSearch.tsx'
 
 export function EatScreen() {
@@ -108,11 +109,12 @@ export function EatScreen() {
           <section className="stack">
             {foods.length ? foods.map((food) => {
               const late = isNightSnack(food, data.settings.nightSnackHour)
+              const amount = loggedFoodAmount(food.quantity, food.servingLabel)
               return (
                 <article key={food.id} className="row">
                   <button type="button" className="food-hit" onClick={() => openEdit(food)}>
                     <strong>{food.name}</strong>
-                    <p>{MEAL_LABEL[food.meal]}{food.servingLabel ? ` · ${food.servingLabel}` : ''}{food.quantity != null && food.quantity !== 1 ? ` · ×${food.quantity}` : ''} · {food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{late ? ' · night snack' : ''}</p>
+                    <p>{MEAL_LABEL[food.meal]}{amount ? ` · ${amount}` : ''} · {food.calories} cal{food.protein != null ? ` · ${food.protein}p` : ''}{late ? ' · night snack' : ''}</p>
                   </button>
                   <button type="button" className="icon-btn" aria-label={`Remove ${food.name}`} onClick={() => { setUndoFood(food); void rally.removeFood(food.id) }}><Icon name="trash" /></button>
                 </article>

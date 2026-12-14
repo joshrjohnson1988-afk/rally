@@ -84,6 +84,29 @@ export function formatQuantity(quantity: number, unit: string): string {
   return `${shown} ${unit}${plural ? 's' : ''}`
 }
 
+function leadingAmount(label: string): { amount: number; unit: string } | null {
+  const mixed = label.match(/^(\d+)\s+(\d+)\/(\d+)\s+(.+)$/)
+  if (mixed) return { amount: Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]), unit: mixed[4] }
+  const fraction = label.match(/^(\d+)\/(\d+)\s+(.+)$/)
+  if (fraction) return { amount: Number(fraction[1]) / Number(fraction[2]), unit: fraction[3] }
+  const whole = label.match(/^(\d+(?:\.\d+)?)\s+(.+)$/)
+  if (whole) return { amount: Number(whole[1]), unit: whole[2] }
+  return null
+}
+
+/** A logged row shows "2 tbsp" or "1/8 cup", not a ×0.125 multiplier. */
+export function loggedFoodAmount(quantity: number | undefined, servingLabel?: string): string {
+  const label = servingLabel?.trim() ?? ''
+  const parsed = label ? leadingAmount(label) : null
+  if (parsed && quantity != null && quantity > 0) {
+    const alreadyTotal = Math.abs(parsed.amount - quantity) < 0.02 || quantity === 1
+    return formatQuantity(alreadyTotal ? parsed.amount : parsed.amount * quantity, parsed.unit)
+  }
+  if (label) return label
+  if (quantity != null && quantity !== 1) return formatQuantity(quantity, 'serving')
+  return ''
+}
+
 function round1(value: number): number {
   return Math.round(value * 10) / 10
 }

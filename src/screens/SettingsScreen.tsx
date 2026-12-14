@@ -170,7 +170,7 @@ export function SettingsScreen() {
       </section>
       <section className="card">
         <h2>AI Capture</h2>
-        <p className="muted">Your passphrase stays on the worker. This phone only keeps a short login.</p>
+        <p className="muted">Your passphrase stays on the worker. This browser keeps an HttpOnly session cookie, not the passphrase.</p>
         <Field label="Worker URL">
           <input value={workerUrl} placeholder="https://rally-capture.example.workers.dev" onChange={(event) => setWorkerUrl(event.target.value)} onBlur={() => localStorage.setItem('rally-capture-url', workerUrl.trim())} />
         </Field>
@@ -178,7 +178,7 @@ export function SettingsScreen() {
           <input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="current-password" />
         </Field>
         <div className="pair">
-          <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => setCaptureNote('Connected for 12 hours.')).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
+          <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => { setPassphrase(''); setCaptureNote('Connected.') }).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
           <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setUsageError(''); setSpent(report ? '' : 'No usage yet.') }).catch((error: Error) => { setUsage(null); setSpent(''); setUsageError(error.message || 'Could not read usage.') })}>Usage</Button>
         </div>
         <div className="signout-row">

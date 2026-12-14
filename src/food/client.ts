@@ -1,21 +1,21 @@
-import { captureToken, captureUrl } from '../capture/client.ts'
+import { PASSPHRASE_PROMPT, captureUrl } from '../capture/client.ts'
 import type { FoodHit, FoodSearchPayload, FoodSource } from './model.ts'
 
 async function postFood<T>(path: string, body: Record<string, string>): Promise<T> {
   const base = captureUrl()
   if (!base) throw new Error('Add the capture worker URL in Settings first.')
-  const token = captureToken()
-  if (!token) throw new Error('Enter the household passphrase in Settings before searching foods.')
   let response: Response
   try {
     response = await fetch(`${base}${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
   } catch {
     throw new Error('Food search needs internet. Recent foods on this phone still work.')
   }
+  if (response.status === 401) throw new Error(PASSPHRASE_PROMPT)
   const payload = await response.json().catch(() => ({})) as T & { error?: string }
   if (!response.ok) throw new Error(payload.error || 'Food search failed.')
   return payload

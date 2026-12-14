@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { analyzeCapture } from '../capture/client.ts'
+import { PASSPHRASE_PROMPT, analyzeCapture, exchangePassphrase } from '../capture/client.ts'
 import { foodBaseFromTotal } from '../capture/save.ts'
 import { lookupBarcode, loadFoodItem, searchFoods } from '../food/client.ts'
 import { foodSourceLabel, totalsForQuantity } from '../food/model.ts'
@@ -33,6 +33,7 @@ export function FoodSearch({
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<FoodSearchPayload | null>(null)
   const [note, setNote] = useState('')
+  const [phrase, setPhrase] = useState('')
   const [group, setGroup] = useState<string | null>(null)
   const [barcode, setBarcode] = useState('')
   const [custom, setCustom] = useState('')
@@ -223,6 +224,19 @@ export function FoodSearch({
         </div>
       ) : null}
       {note ? <p className="error" data-testid="food-note">{note}</p> : null}
+      {note === PASSPHRASE_PROMPT || /passphrase was not accepted/i.test(note) ? (
+        <form className="stack" onSubmit={(event) => {
+          event.preventDefault()
+          const value = phrase
+          setPhrase('')
+          void exchangePassphrase(value).then(() => setNote('')).catch((error: Error) => setNote(error.message))
+        }}>
+          <Field label="Household passphrase">
+            <input type="password" autoComplete="current-password" data-testid="food-passphrase" value={phrase} onChange={(event) => setPhrase(event.target.value)} />
+          </Field>
+          <Button type="submit" testId="food-connect">Continue</Button>
+        </form>
+      ) : null}
       {result?.unavailable.map((source) => <p key={source} className="muted" data-testid={`food-unavailable-${source}`}>{UNAVAILABLE[source]}</p>)}
       {selected ? (
         <div className="stack">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
+import { PASSPHRASE_PROMPT, analyzeCapture, compressImage, consentKey, exchangePassphrase } from '../capture/client.ts'
 import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
@@ -119,6 +119,7 @@ export function CaptureScreen() {
   const data = rally.bundle
   const [phase, setPhase] = useState<Phase>('landing')
   const [error, setError] = useState('')
+  const [phrase, setPhrase] = useState('')
   const [result, setResult] = useState<CaptureResult | null>(null)
   const [items, setItems] = useState<ReviewItem[]>([])
   const [fixture, setFixture] = useState(false)
@@ -423,7 +424,23 @@ export function CaptureScreen() {
         {preview ? <img className="confirm-photo" src={preview} alt="The photo is still here" /> : null}
         {fixture ? <p className="pill" data-testid="fixture-label">Test fixture, not a live model</p> : null}
         <p className="error">{error}</p>
-        {unrecognized ? (
+        {error === PASSPHRASE_PROMPT || /passphrase was not accepted/i.test(error) ? (
+          <form className="stack" onSubmit={(event) => {
+            event.preventDefault()
+            const value = phrase
+            setPhrase('')
+            void exchangePassphrase(value).then(() => {
+              const action = lastAction.current
+              if (action) run(action)
+              else setPhase('landing')
+            }).catch((caught: Error) => setError(caught.message))
+          }}>
+            <label className="field">Household passphrase
+              <input type="password" autoComplete="current-password" data-testid="capture-passphrase" value={phrase} onChange={(event) => setPhrase(event.target.value)} />
+            </label>
+            <Button type="submit" testId="capture-connect">Continue</Button>
+          </form>
+        ) : unrecognized ? (
           <>
             <Button testId="capture-retry" onClick={() => { const action = lastAction.current; if (action) run(action); else setPhase('landing') }}>Retry</Button>
             <Button tone="ghost" testId="capture-another" onClick={() => { setPreview(''); setZoom(false); setResult(null); setItems([]); setError(''); setPhase('landing') }}>Try another</Button>

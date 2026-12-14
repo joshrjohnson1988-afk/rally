@@ -122,8 +122,13 @@ async function session() {
     body: JSON.stringify({ passphrase }),
   })
   const body = await response.json()
-  if (!response.ok || !body.token) throw new Error(body.error || 'session failed')
-  return body.token
+  const match = /rally-gate=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')
+  if (!response.ok || !match?.[1]) throw new Error(body.error || 'session failed')
+  return match[1]
+}
+
+function authHeaders(cookie) {
+  return { 'content-type': 'application/json', cookie: `rally-gate=${cookie}` }
 }
 
 function localToday() {
@@ -136,7 +141,7 @@ function localToday() {
 async function analyze(token, payload) {
   const response = await fetch(`${base}/v1/analyze`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
     body: JSON.stringify({ ...payload, today: localToday() }),
   })
   const body = await response.json().catch(() => ({}))
@@ -277,7 +282,7 @@ try {
 
   const seeded = await fetch(`${base}/v1/test/seed-spend`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
     body: JSON.stringify({ spentUsd: 10 }),
   })
   const capped = await analyze(token, { text: 'I walked for 30 minutes' })
@@ -286,7 +291,7 @@ try {
   else record('spend-cap', 'pass', capped.body.error || 'capped', null)
   await fetch(`${base}/v1/test/seed-spend`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
     body: JSON.stringify({ spentUsd: 0 }),
   })
 } catch (error) {
@@ -296,7 +301,7 @@ try {
   if (token) {
     await fetch(`${base}/v1/test/seed-spend`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: authHeaders(token),
       body: JSON.stringify({ spentUsd: 0 }),
     }).catch(() => undefined)
   }

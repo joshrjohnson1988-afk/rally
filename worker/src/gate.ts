@@ -1,4 +1,7 @@
 import { passphrasesMatch } from './index.ts'
+import { GATE_COOKIE, SESSION_MS, readCookie, sessionCookie, signGate, verifyGate } from './cookie.ts'
+
+export { signGate, verifyGate }
 
 export interface GateEnv {
   APP_GATE?: string
@@ -7,9 +10,6 @@ export interface GateEnv {
   HOUSEHOLD?: { idFromName(name: string): unknown; get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> } }
   ASSETS?: { fetch(input: Request): Promise<Response> }
 }
-
-const COOKIE = 'rally-gate'
-const MONTH_MS = 30 * 24 * 60 * 60 * 1000
 
 /** Manifest and icons stay reachable so a home-screen install can finish after unlock. The app itself does not. */
 export function isGateExempt(pathname: string): boolean {
@@ -52,48 +52,21 @@ async function submitGate(request: Request, env: GateEnv): Promise<Response> {
   await budget(env, { op: 'authOk', ip })
   const epoch = await currentEpoch(env)
   if (epoch == null) return html(gatePageHtml('The household lock is not configured.'), 503)
-  const token = await signGate(env.TOKEN_SECRET, Date.now() + MONTH_MS, epoch)
+  const token = await signGate(env.TOKEN_SECRET, Date.now() + SESSION_MS, epoch)
   const headers = new Headers({ location: '/', 'cache-control': 'no-store' })
-  headers.append('set-cookie', `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${MONTH_MS / 1000}`)
+  headers.append('set-cookie', sessionCookie(token))
   return new Response(null, { status: 302, headers })
 }
 
 async function cookieOk(request: Request, env: GateEnv): Promise<boolean> {
   if (!env.TOKEN_SECRET || !env.HOUSEHOLD) return false
-  const token = readCookie(request.headers.get('cookie') ?? '', COOKIE)
+  const token = readCookie(request.headers.get('cookie') ?? '', GATE_COOKIE)
   if (!token) return false
   const payload = await verifyGate(env.TOKEN_SECRET, token)
   if (!payload || payload.exp < Date.now()) return false
   const epoch = await currentEpoch(env)
   if (epoch == null) return false
   return payload.epoch === epoch
-}
-
-export async function signGate(secret: string, exp: number, epoch: number): Promise<string> {
-  const body = `${exp}.${epoch}`
-  const mac = await hmac(secret, body)
-  return `${btoa(body).replace(/=+$/, '')}.${mac}`
-}
-
-export async function verifyGate(secret: string, token: string): Promise<{ exp: number; epoch: number } | null> {
-  const [encoded, mac] = token.split('.')
-  if (!encoded || !mac) return null
-  let body = ''
-  try { body = atob(encoded) } catch { return null }
-  const expected = await hmac(secret, body)
-  if (expected !== mac) return null
-  const [expRaw, epochRaw] = body.split('.')
-  const exp = Number(expRaw)
-  const epoch = Number(epochRaw)
-  if (!Number.isFinite(exp) || !Number.isFinite(epoch)) return null
-  return { exp, epoch }
-}
-
-async function hmac(secret: string, value: string): Promise<string> {
-  const encoder = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const signed = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(value)))
-  return [...signed].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 async function currentEpoch(env: GateEnv): Promise<number | null> {
@@ -114,12 +87,6 @@ async function budget(env: GateEnv, body: Record<string, unknown>): Promise<Reco
   const id = env.HOUSEHOLD.idFromName('household')
   const response = await env.HOUSEHOLD.get(id).fetch('https://budget.internal/', { method: 'POST', body: JSON.stringify(body) })
   return response.json() as Promise<Record<string, unknown>>
-}
-
-function readCookie(header: string, name: string): string {
-  const parts = header.split(';').map((part) => part.trim())
-  const found = parts.find((part) => part.startsWith(`${name}=`))
-  return found ? decodeURIComponent(found.slice(name.length + 1)) : ''
 }
 
 function html(body: string, status = 200): Response {

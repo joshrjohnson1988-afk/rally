@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { signGate } from '../../worker/src/cookie.ts'
 import worker from '../../worker/src/index.ts'
-import { signToken } from './protocol.ts'
 
 const env = { TOKEN_SECRET: 'secret', ACCESS_PASSPHRASE: 'household-pass' }
+
+function cookieHeader(response: Response): string {
+  const raw = response.headers.get('set-cookie') ?? ''
+  const match = /rally-gate=([^;]+)/.exec(raw)
+  if (!match?.[1]) throw new Error('missing session cookie')
+  return `rally-gate=${match[1]}`
+}
 
 describe('capture worker', () => {
   it('rejects a bad passphrase and refuses analysis without a provider key', async () => {
@@ -19,12 +26,16 @@ describe('capture worker', () => {
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), env)
     expect(session.status).toBe(200)
-    const token = (await session.json() as { token: string }).token
-    expect(await signToken(env.TOKEN_SECRET, Date.now() + 1000)).toBeTruthy()
+    const issued = await session.json() as { token?: string }
+    expect(issued.token).toBeUndefined()
+    expect(session.headers.get('set-cookie')).toMatch(/HttpOnly/)
+    expect(session.headers.get('set-cookie')).toMatch(/Secure/)
+    expect(session.headers.get('set-cookie')).toMatch(/SameSite=Strict/)
+    const cookie = cookieHeader(session)
 
     const missing = await worker.fetch(new Request('https://capture.test/v1/analyze', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ text: 'I walked for 30 minutes' }),
     }), env)
     expect(missing.status).toBe(503)
@@ -38,7 +49,7 @@ describe('capture worker', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
-    const token = (await session.json() as { token: string }).token
+    const cookie = cookieHeader(session)
     const original = globalThis.fetch
     globalThis.fetch = async () => new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: 'not-json' }] } }],
@@ -46,7 +57,7 @@ describe('capture worker', () => {
     try {
       const response = await worker.fetch(new Request('https://capture.test/v1/analyze', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', cookie },
         body: JSON.stringify({ text: 'I ate three scrambled eggs' }),
       }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
       expect(response.status).toBe(502)
@@ -67,17 +78,17 @@ describe('capture worker', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, E2E_SPEND_SEED: '1' })
-    const token = (await session.json() as { token: string }).token
+    const cookie = cookieHeader(session)
     const seeded = await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ spentUsd: 10 }),
     }), { ...env, E2E_SPEND_SEED: '1' })
     expect(seeded.status).toBe(200)
 
     const blocked = await worker.fetch(new Request('https://capture.test/v1/analyze', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ text: 'I walked for 30 minutes' }),
     }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
     expect(blocked.status).toBe(429)
@@ -91,10 +102,10 @@ describe('capture worker', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
-    const token = (await session.json() as { token: string }).token
+    const cookie = cookieHeader(session)
     await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ spentUsd: 0 }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real', E2E_SPEND_SEED: '1' })
     const original = globalThis.fetch
@@ -118,7 +129,7 @@ describe('capture worker', () => {
     try {
       const response = await worker.fetch(new Request('https://capture.test/v1/analyze', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', cookie },
         body: JSON.stringify({ text: 'I ate three scrambled eggs and then walked for 30 minutes', today: '2026-12-14' }),
       }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
       expect(response.status).toBe(200)
@@ -139,10 +150,10 @@ describe('capture worker', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
-    const token = (await session.json() as { token: string }).token
+    const cookie = cookieHeader(session)
     await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ spentUsd: 0 }),
     }), { ...env, GEMINI_API_KEY: 'test-key-not-real', E2E_SPEND_SEED: '1' })
     const original = globalThis.fetch
@@ -153,7 +164,7 @@ describe('capture worker', () => {
     try {
       const busy = await worker.fetch(new Request('https://capture.test/v1/analyze', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', cookie },
         body: JSON.stringify({ text: 'I walked for 30 minutes' }),
       }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
       expect(busy.status).toBe(429)
@@ -168,7 +179,7 @@ describe('capture worker', () => {
     try {
       const down = await worker.fetch(new Request('https://capture.test/v1/analyze', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', cookie },
         body: JSON.stringify({ text: 'I walked for 30 minutes' }),
       }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
       expect(down.status).toBe(503)
@@ -203,10 +214,10 @@ describe('capture worker', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ passphrase: 'household-pass' }),
     }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
-    const token = (await session.json() as { token: string }).token
+    const cookie = cookieHeader(session)
     const seeded = await worker.fetch(new Request('https://capture.test/v1/test/seed-spend', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ spentUsd: 0, recent: [{ at: '2026-12-01T00:00:00.000Z', usd: 0.01, note: 'I ate three eggs for breakfast' }] }),
     }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
     expect(seeded.status).toBe(200)
@@ -218,12 +229,12 @@ describe('capture worker', () => {
     try {
       const analyzed = await worker.fetch(new Request('https://capture.test/v1/analyze', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', cookie },
         body: JSON.stringify({ text: 'I walked for 30 minutes', channel: 'voice' }),
       }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
       expect(analyzed.status).toBe(200)
       const usage = await worker.fetch(new Request('https://capture.test/v1/usage', {
-        headers: { authorization: `Bearer ${token}` },
+        headers: { cookie },
       }), { ...env, E2E_SPEND_SEED: '1', GEMINI_API_KEY: 'test-key-not-real' })
       const body = await usage.json() as { recent: { category: string; note?: string; tokens: number }[] }
       expect(JSON.stringify(body.recent)).not.toMatch(/eggs|walked/)
@@ -250,5 +261,49 @@ describe('capture worker', () => {
       headers: { 'sec-fetch-site': 'cross-site' },
     }), staging)
     expect(otherHost.status).toBe(403)
+  })
+
+  it('keeps the session cookie across a later request and refreshes it before expiry', async () => {
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), env)
+    const cookie = cookieHeader(session)
+    const again = await worker.fetch(new Request('https://capture.test/v1/usage', { headers: { cookie } }), env)
+    expect(again.status).toBe(200)
+    expect(again.headers.get('set-cookie')).toBeNull()
+
+    const soon = await signGate(env.TOKEN_SECRET, Date.now() + 60 * 60 * 1000, 0)
+    const refreshed = await worker.fetch(new Request('https://capture.test/v1/usage', {
+      headers: { cookie: `rally-gate=${soon}` },
+    }), env)
+    expect(refreshed.status).toBe(200)
+    expect(refreshed.headers.get('set-cookie')).toMatch(/HttpOnly; Secure; SameSite=Strict/)
+  })
+
+  it('rejects an expired or revoked session cookie', async () => {
+    const expired = await signGate(env.TOKEN_SECRET, Date.now() - 1000, 0)
+    const stale = await worker.fetch(new Request('https://capture.test/v1/analyze', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: `rally-gate=${expired}` },
+      body: JSON.stringify({ text: 'eggs' }),
+    }), env)
+    expect(stale.status).toBe(401)
+
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), env)
+    const cookie = cookieHeader(session)
+    const revoked = await worker.fetch(new Request('https://capture.test/v1/revoke', {
+      method: 'POST',
+      headers: { cookie },
+    }), env)
+    expect(revoked.status).toBe(200)
+    expect(revoked.headers.get('set-cookie')).toMatch(/Max-Age=0/)
+    const after = await worker.fetch(new Request('https://capture.test/v1/usage', { headers: { cookie } }), env)
+    expect(after.status).toBe(401)
   })
 })

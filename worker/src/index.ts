@@ -5,7 +5,6 @@ import {
   estimateCostUsd,
   maxCaptureCostUsd,
   MONTHLY_CAP_USD,
-  signToken,
   tokenEpoch,
   validateCapture,
   verifyToken,
@@ -13,6 +12,7 @@ import {
 import type { CaptureResult } from '../../src/capture/protocol.ts'
 import { releaseModelNutrition } from '../../src/nutrition/engine.ts'
 import { HouseholdBudget, runBudget } from './budget.ts'
+import { GATE_COOKIE, SESSION_MS, clearSessionCookie, readCookie, sessionCookie, signGate, verifyGate } from './cookie.ts'
 import { foodBarcode, foodItem, searchFoods } from './food.ts'
 import { generateCapture, ProviderError } from './provider.ts'
 
@@ -76,14 +76,14 @@ async function session(request: Request, env: Env, origin: string): Promise<Resp
   }
   await budget(env, { op: 'authOk', ip })
   const epoch = ((await budget(env, { op: 'epoch' })) as { epoch?: number }).epoch ?? 0
-  const token = await signToken(env.TOKEN_SECRET, Date.now() + 12 * 60 * 60 * 1000, epoch)
-  return json({ token, expiresInSeconds: 12 * 60 * 60 }, 200, env, origin)
+  const token = await signGate(env.TOKEN_SECRET, Date.now() + SESSION_MS, epoch)
+  return json({ ok: true, expiresInSeconds: SESSION_MS / 1000 }, 200, env, origin, { 'set-cookie': sessionCookie(token) })
 }
 
 async function analyze(request: Request, env: Env, origin: string): Promise<Response> {
-  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
-  const device = await authorize(request, env)
-  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  if (!cookieWriteAllowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const auth = await authorize(request, env)
+  if (!auth) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   const body = await request.json().catch(() => null) as { text?: string; imageBase64?: string; mime?: string; today?: string; channel?: string } | null
   if (!body || (!body.text && !body.imageBase64)) return json({ error: 'Send a photo or some text.' }, 400, env, origin)
   if (body.imageBase64 && body.imageBase64.length > 2_200_000) return json({ error: 'That image is too large. It should be compressed first.' }, 413, env, origin)
@@ -93,18 +93,18 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
   // The app and live e2e send the device's local YYYY-MM-DD. This fallback is UTC, so a caller that omits today can be a day off near midnight UTC.
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10)
   const first = await modelCall(env, origin, { ...body, today })
-  if (!first.ok) return first.response
+  if (!first.ok) return respond(first.response, auth)
   const gaps = calorieGaps(first.value)
-  if (!gaps.length) return json({ result: first.value, usage: first.usage }, 200, env, origin)
+  if (!gaps.length) return respond(json({ result: first.value, usage: first.usage }, 200, env, origin), auth)
   const second = await modelCall(env, origin, { ...body, today, extra: gaps.join(' ') })
-  if (!second.ok) return json({ result: first.value, usage: first.usage }, 200, env, origin)
+  if (!second.ok) return respond(json({ result: first.value, usage: first.usage }, 200, env, origin), auth)
   const better = completeness(second.value) >= completeness(first.value) ? second : first
   const usage = {
     inputTokens: first.usage.inputTokens + second.usage.inputTokens,
     outputTokens: first.usage.outputTokens + second.usage.outputTokens,
     estimatedUsd: round(first.usage.estimatedUsd + second.usage.estimatedUsd),
   }
-  return json({ result: better.value, usage }, 200, env, origin)
+  return respond(json({ result: better.value, usage }, 200, env, origin), auth)
 }
 
 async function generateOnce(env: Env, input: Parameters<typeof generateCapture>[1]) {
@@ -198,9 +198,9 @@ function providerResponse(error: ProviderError, env: Env, origin: string): Respo
 
 async function seedSpend(request: Request, env: Env, origin: string): Promise<Response> {
   if (env.E2E_SPEND_SEED !== '1') return json({ error: 'Not found' }, 404, env, origin)
-  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
-  const device = await authorize(request, env)
-  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  if (!cookieWriteAllowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const auth = await authorize(request, env)
+  if (!auth) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   const body = await request.json().catch(() => null) as { spentUsd?: number; captures?: number; recent?: { at: string; usd: number; note: string }[] } | null
   const seeded = await budget(env, {
     op: 'seed',
@@ -208,34 +208,35 @@ async function seedSpend(request: Request, env: Env, origin: string): Promise<Re
     captures: body?.captures,
     recent: body?.recent,
   })
-  return json(seeded, 200, env, origin)
+  return respond(json(seeded, 200, env, origin), auth)
 }
 
 async function foodRoute(request: Request, env: Env, origin: string): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Not found' }, 404, env, origin)
-  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
-  const device = await authorize(request, env)
-  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  if (!cookieWriteAllowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const auth = await authorize(request, env)
+  if (!auth) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  const device = auth.id
   const body = await request.json().catch(() => null) as { query?: string; code?: string; source?: string; id?: string } | null
   const url = new URL(request.url)
   try {
     if (url.pathname === '/v1/food/search') {
       const query = body?.query?.trim() ?? ''
-      if (query.length < 2) return json({ groups: [], unavailable: [] }, 200, env, origin)
-      return json(await searchFoods(env, query, device), 200, env, origin)
+      if (query.length < 2) return respond(json({ groups: [], unavailable: [] }, 200, env, origin), auth)
+      return respond(json(await searchFoods(env, query, device), 200, env, origin), auth)
     }
     if (url.pathname === '/v1/food/item') {
       const source = body?.source ?? ''
       const id = body?.id?.trim() ?? ''
       if (!id || (source !== 'usda' && source !== 'fatsecret')) return json({ error: 'Send a food id.' }, 400, env, origin)
-      return json(await foodItem(env, source, id, device), 200, env, origin)
+      return respond(json(await foodItem(env, source, id, device), 200, env, origin), auth)
     }
     if (url.pathname === '/v1/food/barcode') {
       const code = body?.code?.trim() ?? ''
       if (!/^\d{8,14}$/.test(code)) return json({ error: 'Type the barcode number.' }, 400, env, origin)
       const item = await foodBarcode(code, device)
       if (!item) return json({ error: 'No product was found for that barcode.' }, 404, env, origin)
-      return json({ item }, 200, env, origin)
+      return respond(json({ item }, 200, env, origin), auth)
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'FoodLimit') return json({ error: 'Too many food lookups. Wait a bit and try again.' }, 429, env, origin)
@@ -247,26 +248,45 @@ async function foodRoute(request: Request, env: Env, origin: string): Promise<Re
 
 async function usage(request: Request, env: Env, origin: string): Promise<Response> {
   if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
-  const device = await authorize(request, env)
-  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
-  return json(await budget(env, { op: 'usage' }), 200, env, origin)
+  const auth = await authorize(request, env)
+  if (!auth) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  return respond(json(await budget(env, { op: 'usage' }), 200, env, origin), auth)
 }
 
 async function revoke(request: Request, env: Env, origin: string): Promise<Response> {
-  if (!allowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
-  const device = await authorize(request, env)
-  if (!device) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  if (!cookieWriteAllowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const auth = await authorize(request, env)
+  if (!auth) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
   const rotated = await budget(env, { op: 'rotate' })
-  return json(rotated, 200, env, origin)
+  return json(rotated, 200, env, origin, { 'set-cookie': clearSessionCookie() })
 }
 
-async function authorize(request: Request, env: Env): Promise<string | null> {
+interface SessionAuth {
+  id: string
+  setCookie?: string
+}
+
+async function authorize(request: Request, env: Env): Promise<SessionAuth | null> {
   const header = request.headers.get('Authorization') ?? ''
-  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-  if (!token || !(await verifyToken(env.TOKEN_SECRET, token))) return null
+  const bearer = header.startsWith('Bearer ') ? header.slice(7) : ''
   const current = ((await budget(env, { op: 'epoch' })) as { epoch?: number }).epoch ?? 0
-  if (tokenEpoch(token) !== current) return null
-  return token.slice(-16)
+  if (bearer && await verifyToken(env.TOKEN_SECRET, bearer) && tokenEpoch(bearer) === current) {
+    return { id: bearer.slice(-16) }
+  }
+  const cookie = readCookie(request.headers.get('cookie') ?? '', GATE_COOKIE)
+  if (!cookie) return null
+  const payload = await verifyGate(env.TOKEN_SECRET, cookie)
+  if (!payload || payload.exp <= Date.now() || payload.epoch !== current) return null
+  const setCookie = payload.exp - Date.now() < SESSION_MS / 2
+    ? sessionCookie(await signGate(env.TOKEN_SECRET, Date.now() + SESSION_MS, current))
+    : undefined
+  return { id: cookie.slice(-16), setCookie }
+}
+
+/** SameSite=Strict plus the origin check. A cross-site POST cannot use the session cookie. */
+function cookieWriteAllowed(env: Env, request: Request): boolean {
+  if (!allowed(env, request)) return false
+  return request.headers.get('Sec-Fetch-Site') !== 'cross-site'
 }
 
 const memoryBudget = new Map<string, unknown>()
@@ -308,8 +328,16 @@ function cors(env: Env, origin: string): HeadersInit {
     'access-control-allow-origin': allow,
     'access-control-allow-headers': 'authorization,content-type',
     'access-control-allow-methods': 'GET,POST,OPTIONS',
+    ...(allow === '*' ? {} : { 'access-control-allow-credentials': 'true' }),
     vary: 'Origin',
   }
+}
+
+function respond(response: Response, auth: SessionAuth | null): Response {
+  if (!auth?.setCookie) return response
+  const headers = new Headers(response.headers)
+  headers.append('set-cookie', auth.setCookie)
+  return new Response(response.body, { status: response.status, headers })
 }
 
 interface Usage {

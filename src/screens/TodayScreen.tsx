@@ -267,7 +267,7 @@ function PlannedToday({ data, date, onEat }: { data: ProfileData; date: string; 
   if (!meals.length) return null
   return (
     <section className="hero-card">
-      <header className="row-head"><h2>Planned meals</h2><Link to="/plan">Plan</Link></header>
+      <header className="row-head"><h2>Planned meals</h2><Link className="text-link" to="/plan">Plan</Link></header>
       {meals.map((meal) => {
         const eaten = data.foods.some((food) => food.date === date && food.name === meal.name)
         return (
