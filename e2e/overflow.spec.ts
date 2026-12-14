@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 
-const routes = ['/', '/eat', '/capture', '/move', '/progress', '/week', '/plan', '/body', '/sleep', '/goals', '/settings', '/more']
+const routes = ['/', '/eat', '/capture', '/move', '/progress', '/week', '/plan', '/memory', '/body', '/sleep', '/goals', '/settings', '/more']
 const widths = [375, 393, 430]
 
 test('every route stays within the viewport', async ({ page }) => {

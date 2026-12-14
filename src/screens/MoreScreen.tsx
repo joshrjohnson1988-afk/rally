@@ -5,6 +5,7 @@ import { useRally } from '../state/store.tsx'
 
 const LINKS = [
   { to: '/plan', label: 'Meal plan', hint: 'The imported family week, plus an optional suggestion', icon: 'eat' },
+  { to: '/memory', label: 'Memory', hint: 'Usual portions and saved foods for this profile', icon: 'star' },
   { to: '/body', label: 'Body', hint: 'Check-in, photos, and targets', icon: 'scale' },
   { to: '/sleep', label: 'Sleep', hint: 'Bedtime against your target', icon: 'bed' },
   { to: '/goals', label: 'Goals', hint: 'The challenge and overall progress', icon: 'check' },

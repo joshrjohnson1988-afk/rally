@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import type { CaptureItem } from '../capture/protocol.ts'
+import { defaultMealForHour } from '../domain/dates.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, planOverlap, releaseModelNutrition, resolveCaptureItem, sourceHonesty, validateMeal } from './engine.ts'
+import { householdMealPlans } from './householdPlan.ts'
+import type { FoodHit } from '../food/model.ts'
+
+function food(partial: Partial<CaptureItem> & { name: string }): CaptureItem {
+  return { recordType: 'food', basis: 'estimate', confidence: 0.6, quantity: 1, ...partial }
+}
+
+const bowl: CaptureItem[] = [
+  food({ name: 'strawberries', quantity: 1, unit: 'cup', visibility: 'visible' }),
+  food({ name: 'granola', quantity: 0.25, unit: 'cup', visibility: 'visible' }),
+  food({ name: 'peanut butter', quantity: 1, unit: 'tbsp', visibility: 'visible' }),
+  food({ name: 'Greek yogurt', quantity: 2, unit: 'tbsp', visibility: 'hidden_possible', form: 'base', calories: 40, protein: 4 }),
+]
+
+describe('nutrition engine', () => {
+  it('drops model calories and rebuilds a yogurt bowl from the hidden base', () => {
+    const stripped = releaseModelNutrition({
+      format: 'rally-capture', kind: 'food', confidence: 0.4,
+      items: [food({ name: 'Greek yogurt bowl', calories: 250, protein: 18, carbs: 20, fat: 8 })],
+    })
+    expect(stripped.items[0]?.calories).toBeUndefined()
+    const resolved = bowl.map((item) => resolveCaptureItem(item))
+    expect(resolved.find((item) => /yogurt/i.test(item.name))?.quantity).toBe(1)
+    expect(resolved.find((item) => /yogurt/i.test(item.name))?.unit).toBe('cup')
+    expect(mealKcal(resolved)).toBeGreaterThan(350)
+    expect(mealKcal(resolved)).not.toBe(250)
+    const remembered = bowl.map((item) => resolveCaptureItem(item, {
+      profileId: 'a',
+      usual: [{ match: 'greek yogurt', quantity: 1.5, unit: 'cup', slot: 'breakfast' }],
+    }, 'breakfast'))
+    expect(remembered.find((item) => /yogurt/i.test(item.name))?.quantity).toBe(1.5)
+    expect(mealProtein(remembered)).toBeGreaterThan(35)
+    const other = bowl.map((item) => resolveCaptureItem(item, { profileId: 'b', usual: [] }, 'breakfast'))
+    expect(other.find((item) => /yogurt/i.test(item.name))?.quantity).toBe(1)
+  })
+
+  it('asks about oil and dressing only when the calories would move', () => {
+    const oil = materialQuestions([food({ name: 'chicken skillet', unit: 'oz', quantity: 6 })])
+    expect(oil.some((question) => /oil|butter/i.test(question))).toBe(true)
+    const salad = materialQuestions([food({ name: 'greens', unit: 'cup', quantity: 2 })])
+    expect(salad.some((question) => /dressing|oil/i.test(question))).toBe(true)
+    const dressed = materialQuestions([food({ name: 'greens', unit: 'cup' }), food({ name: 'dressing', unit: 'tbsp', quantity: 1 })])
+    expect(dressed.some((question) => /dressing/i.test(question))).toBe(false)
+  })
+
+  it('prefers a branded powder over a generic line and keeps a confirmed label', () => {
+    const generic = resolveCaptureItem(food({ name: 'protein powder', quantity: 1, unit: 'scoop' }))
+    const hit: FoodHit = {
+      source: 'fatsecret', externalId: 'p1', name: 'Whey Isolate', brand: 'Example Brand',
+      servings: [{ id: 's', label: '1 scoop', calories: 110, protein: 25, carbs: 2, fat: 1 }],
+    }
+    const branded = applyDatabaseHit(generic, hit)
+    expect(branded.nutritionSource).toBe('brand')
+    expect(branded.calories).toBe(110)
+    expect(sourceHonesty('brand')).toMatch(/Third-party/)
+    expect(sourceHonesty('estimate')).toMatch(/Not a verified/)
+    const label = resolveCaptureItem({ recordType: 'food', name: 'Greek yogurt', basis: 'extracted', confidence: 0.95, calories: 90, protein: 15, carbs: 4, fat: 0, quantity: 1 })
+    expect(label.nutritionSource).toBe('label')
+    expect(applyDatabaseHit(label, hit).calories).toBe(90)
+  })
+
+  it('rescales a serving in code and flags a bad estimate without rewriting a label', () => {
+    const yogurt = resolveCaptureItem(food({ name: 'Greek yogurt', quantity: 1, unit: 'cup', visibility: 'visible' }))
+    const doubled = applyPortion(yogurt, 2)
+    expect(doubled.calories).toBe((yogurt.calories ?? 0) * 2)
+    const flags = validateMeal([{ ...yogurt, calories: 250, protein: 43, carbs: 40, fat: 16, nutritionSource: 'estimate', confirmedLabel: false }], 250)
+    expect(flags.some((flag) => /disagree|add to/i.test(flag))).toBe(true)
+    const label = validateMeal([{ ...yogurt, calories: 90, protein: 15, carbs: 4, fat: 0, nutritionSource: 'label', confirmedLabel: true }])
+    expect(label.some((flag) => /was not changed/i.test(flag))).toBe(false)
+    const shares = macroEnergyShares(43, 40, 16)
+    expect(shares.protein + shares.carbs + shares.fat).toBe(100)
+  })
+
+  it('edits the open draft instead of adding a second record', () => {
+    let items = bowl.map((item) => resolveCaptureItem(item))
+    const eggs = applyCorrection('Actually I had four eggs', items)
+    expect(eggs.items.filter((item) => /egg/i.test(item.name))).toHaveLength(1)
+    expect(eggs.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(4)
+    items = eggs.items
+    const peanut = applyCorrection('two tablespoons of peanut butter', items)
+    expect(peanut.items.filter((item) => /peanut/i.test(item.name))).toHaveLength(1)
+    expect(peanut.items.find((item) => /peanut/i.test(item.name))?.quantity).toBe(2)
+    const removed = applyCorrection('remove the granola', peanut.items)
+    expect(removed.items.some((item) => /granola/i.test(item.name))).toBe(false)
+    const half = applyCorrection('I only ate half', removed.items)
+    expect(half.items[0]?.quantity).toBe((removed.items[0]?.quantity ?? 1) / 2)
+    const moved = applyCorrection("this was yesterday's dinner", half.items, null, '2026-12-14')
+    expect(moved.items[0]?.date).toBe('2026-12-13')
+    expect(moved.items[0]?.meal).toBe('dinner')
+    const drink = applyCorrection('add a Coke Zero', moved.items)
+    expect(drink.items.filter((item) => item.recordType === 'drink')).toHaveLength(1)
+    expect(drink.items.find((item) => item.recordType === 'drink')?.calories).toBe(0)
+    const powder = applyCorrection('use my usual protein powder', drink.items, { profileId: 'a', usual: [{ match: 'protein powder', quantity: 1, unit: 'scoop' }] })
+    expect(powder.items.filter((item) => /protein powder/i.test(item.name))).toHaveLength(1)
+    expect(powder.items.find((item) => /protein powder/i.test(item.name))?.nutritionSource).toBe('saved')
+  })
+
+  it('recognizes a repeated plan meal and keeps another profile’s plan separate', () => {
+    expect(planOverlap(['greek yogurt', 'strawberries', 'granola'], 'Greek Yogurt Bowl with Strawberries, Granola and Peanut Butter')).toBeGreaterThan(0.4)
+    const first = householdMealPlans('profile-a', 1, '2026-12-14T00:00:00.000Z')
+    const second = householdMealPlans('profile-b', 1, '2026-12-14T00:00:00.000Z')
+    expect(first[0]?.profileId).toBe('profile-a')
+    expect(second[0]?.profileId).toBe('profile-b')
+    expect(first[0]?.id).not.toBe(second[0]?.id)
+    const breakfast = first.flatMap((plan) => plan.days).find((day) => day.date === '2026-12-14')?.meals[0]
+    expect(breakfast?.calories).toBeGreaterThan(400)
+    expect(breakfast?.note).toMatch(/Not eaten until you confirm/)
+    expect(first.every((plan) => plan.days.every((day) => day.date >= '2026-12-14' && day.date <= '2026-12-24'))).toBe(true)
+  })
+
+  it('picks the meal from the clock', () => {
+    expect(defaultMealForHour(8, 0)).toBe('breakfast')
+    expect(defaultMealForHour(10, 29)).toBe('breakfast')
+    expect(defaultMealForHour(10, 30)).toBe('lunch')
+    expect(defaultMealForHour(14, 59)).toBe('lunch')
+    expect(defaultMealForHour(15, 0)).toBe('snack')
+    expect(defaultMealForHour(16, 29)).toBe('snack')
+    expect(defaultMealForHour(16, 30)).toBe('dinner')
+  })
+})

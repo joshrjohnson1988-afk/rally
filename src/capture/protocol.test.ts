@@ -56,7 +56,12 @@ describe('capture protocol', () => {
       format: 'rally-capture', kind: 'multiple', confidence: 0.6,
       items: [{ recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.6, quantity: 3 }],
     })
-    expect(thin.ok && calorieGaps(thin.value).length).toBe(1)
+    expect(thin.ok && calorieGaps(thin.value).length).toBe(0)
+    const label = validateCapture({
+      format: 'rally-capture', kind: 'label', confidence: 0.9,
+      items: [{ recordType: 'food', name: 'Yogurt', basis: 'extracted', confidence: 0.9 }],
+    })
+    expect(label.ok && calorieGaps(label.value).length).toBe(1)
     const full = validateCapture({
       format: 'rally-capture', kind: 'food', confidence: 0.8,
       items: [{ ...food, protein: 12, carbs: 1, fat: 10 }],

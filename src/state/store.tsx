@@ -7,6 +7,7 @@ import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
 import { loggedAtForMeal, perServingFood, waterMl } from '../domain/food.ts'
+import { householdMealPlans } from '../nutrition/householdPlan.ts'
 import { activeTargets } from '../domain/goals.ts'
 import type {
   BackupFile,
@@ -109,6 +110,7 @@ export interface RallyApi extends RallyState {
   generateMeals: (weekStart: string) => Promise<void>
   swapMeal: (planId: string, mealId: string, recipeId: string) => Promise<void>
   logPlannedMeal: (planId: string, mealId: string) => Promise<void>
+  saveHouseholdPlan: () => Promise<void>
   downloadBackup: () => Promise<void>
   stageBackupText: (raw: string) => void
   applyBackup: (mode: 'merge' | 'replace', hold?: boolean) => Promise<void>
@@ -795,6 +797,17 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ),
           }))
           await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+        }),
+      saveHouseholdPlan: () =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const iso = new Date().toISOString()
+          const plans = householdMealPlans(data.profile.id, data.settings.weekStartsOn, iso)
+          for (const plan of plans) {
+            const existing = data.mealPlans.find((item) => item.generatorId === 'household-dec-2026' && item.weekStart === plan.weekStart && item.profileId === data.profile.id)
+            await repo.put('mealPlans', { ...plan, id: existing?.id ?? plan.id, createdAt: existing?.createdAt ?? iso })
+          }
+          return 'Household plan saved on this profile'
         }),
       logPlannedMeal: (planId, mealId) =>
         run(async (repo, db) => {

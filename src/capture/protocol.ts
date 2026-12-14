@@ -21,6 +21,22 @@ export interface CaptureItem {
   fat?: number
   portion?: string
   quantity?: number
+  /** Recognition fields. The model may describe a portion. It does not own the calorie total. */
+  brand?: string
+  form?: string
+  unit?: string
+  qtyLow?: number
+  qtyHigh?: number
+  visibility?: 'visible' | 'hidden_possible'
+  questions?: string
+  nutritionSource?: 'label' | 'saved' | 'restaurant' | 'brand' | 'usda' | 'estimate'
+  confirmedLabel?: boolean
+  portionLocked?: boolean
+  perCalories?: number
+  perProtein?: number
+  perCarbs?: number
+  perFat?: number
+  externalId?: string
   basis: CaptureBasis
   confidence: number
   drinkKind?: 'soda' | 'soda-zero' | 'water' | 'other'
@@ -76,12 +92,13 @@ export function validateCapture(input: unknown): { ok: true; value: CaptureResul
   return { ok: true, value: { format: CAPTURE_FORMAT, kind: raw.kind as CaptureResult['kind'], confidence: raw.confidence, question: raw.question as string | undefined, items } }
 }
 
-/** Food, and drinks that have calories, must carry a numeric calorie count. Water and zero-sugar soda do not. */
+/** A printed label or a calorie drink needs numbers. A photo estimate does not: code fills those from a database. */
 export function calorieGaps(result: CaptureResult): string[] {
   const gaps: string[] = []
   result.items.forEach((item, index) => {
     const zeroCalorieDrink = item.recordType === 'drink' && (item.drinkKind === 'water' || item.drinkKind === 'soda-zero')
-    const needsCalories = item.recordType === 'food' || (item.recordType === 'drink' && !zeroCalorieDrink)
+    const estimateFood = item.recordType === 'food' && item.basis === 'estimate'
+    const needsCalories = !estimateFood && (item.recordType === 'food' || (item.recordType === 'drink' && !zeroCalorieDrink))
     if (!needsCalories || (typeof item.calories === 'number' && Number.isFinite(item.calories))) return
     const fields = ['calories']
     if (item.recordType === 'food') {
@@ -101,7 +118,9 @@ function validateItem(input: unknown): CaptureItem | string {
   if (typeof item.name !== 'string' || !item.name.trim()) return 'Each item needs a name.'
   if (item.basis !== 'estimate' && item.basis !== 'extracted') return 'Each item must be an estimate or an extraction.'
   if (typeof item.confidence !== 'number' || item.confidence < 0 || item.confidence > 1) return 'Item confidence is invalid.'
-  for (const key of ['calories', 'protein', 'carbs', 'fat', 'quantity', 'amountMl', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn'] as const) {
+  if (item.visibility != null && item.visibility !== 'visible' && item.visibility !== 'hidden_possible') return 'Visibility must be visible or hidden_possible.'
+  if (item.questions != null && typeof item.questions !== 'string') return 'Questions must be text.'
+  for (const key of ['calories', 'protein', 'carbs', 'fat', 'quantity', 'qtyLow', 'qtyHigh', 'perCalories', 'perProtein', 'perCarbs', 'perFat', 'amountMl', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn'] as const) {
     if (item[key] != null && (typeof item[key] !== 'number' || !Number.isFinite(item[key] as number) || (item[key] as number) < 0)) {
       return `${key} must be a positive number.`
     }

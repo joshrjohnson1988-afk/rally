@@ -14,7 +14,7 @@ export function EatScreen() {
   const rally = useRally()
   const data = rally.bundle
   const [tab, setTab] = useState<'food' | 'drinks'>('food')
-  const [meal, setMeal] = useState<MealType>(defaultMealForHour(new Date().getHours()))
+  const [meal, setMeal] = useState<MealType>(defaultMealForHour(new Date().getHours(), new Date().getMinutes()))
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState({ id: '', name: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', serving: '', favorite: true })
   const [undoFood, setUndoFood] = useState<FoodEntry | null>(null)

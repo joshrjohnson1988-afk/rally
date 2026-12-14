@@ -6,6 +6,7 @@ import { Sheet } from './ui.tsx'
 const LINKS: { to: string; label: string; hint: string; icon: IconName }[] = [
   { to: '/settings', label: 'Settings', hint: 'Targets, backup, theme, profiles, setup code', icon: 'more' },
   { to: '/plan', label: 'Meal plan', hint: 'Imported week and suggestions', icon: 'eat' },
+  { to: '/memory', label: 'Memory', hint: 'Usual portions and saved foods for this profile', icon: 'star' },
   { to: '/goals', label: 'Goals', hint: 'Challenge and overall progress', icon: 'check' },
   { to: '/sleep', label: 'Sleep', hint: 'Bedtime against the saved target', icon: 'bed' },
   { to: '/body', label: 'Body', hint: 'Check-in, photos, and targets', icon: 'scale' },

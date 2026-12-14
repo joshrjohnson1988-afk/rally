@@ -4,6 +4,7 @@ import { addDays, formatShortDate, todayIso, weekStart } from '../domain/dates.t
 import { MEAL_LABEL } from '../domain/types.ts'
 import { mealAlternatives } from '../meals/generate.ts'
 import type { Recipe } from '../meals/types.ts'
+import { DEFAULT_USUAL, writePortionMemory } from '../nutrition/engine.ts'
 import { useRally } from '../state/store.tsx'
 
 export function PlanScreen() {
@@ -64,6 +65,8 @@ export function PlanScreen() {
           })}
         </section>
       ))}
+      <Button testId="household-plan" onClick={() => { writePortionMemory({ profileId: data.profile.id, usual: DEFAULT_USUAL }); void rally.saveHouseholdPlan() }}>Add the Dec 14–24 plan to this profile</Button>
+      <Button tone="ghost" testId="household-targets" onClick={() => void rally.saveSettings({ calorieTarget: 2050, proteinTargetG: 170 })}>Use 2,050 kcal and 170 g protein on this profile</Button>
       <Button tone="ghost" testId="generate-plan" onClick={() => { setSuggesting(true); void rally.generateMeals(start).finally(() => setSuggesting(false)) }}>
         {suggesting ? 'Suggesting…' : plan && !imported ? 'Suggest again' : 'Suggest meals'}
       </Button>

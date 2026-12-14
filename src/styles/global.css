@@ -342,6 +342,9 @@ textarea { min-height: 84px; resize: vertical; }
 .food-barcode input { width: 100%; }
 .attr-row { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 0.82rem; }
 .attr-row a { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; }
+.portion-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.portion-chips button { min-height: 44px; min-width: 44px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); color: inherit; }
+.portion-chips button.is-on { border-color: var(--accent, currentColor); }
 .mini {
   min-width: 140px;
   text-align: left;

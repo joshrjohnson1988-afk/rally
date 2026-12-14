@@ -11,6 +11,7 @@ import {
   verifyToken,
 } from '../../src/capture/protocol.ts'
 import type { CaptureResult } from '../../src/capture/protocol.ts'
+import { releaseModelNutrition } from '../../src/nutrition/engine.ts'
 import { HouseholdBudget, runBudget } from './budget.ts'
 import { foodBarcode, foodItem, searchFoods } from './food.ts'
 import { generateCapture, ProviderError } from './provider.ts'
@@ -134,7 +135,7 @@ async function modelCall(
   }
   const validated = validateCapture(parsed)
   if (!validated.ok) return { ok: false, response: json({ error: validated.error }, 502, env, origin) }
-  return { ok: true, value: validated.value, usage }
+  return { ok: true, value: releaseModelNutrition(validated.value), usage }
 }
 
 export async function passphrasesMatch(secret: string, given: string, expected: string): Promise<boolean> {

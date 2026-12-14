@@ -87,7 +87,7 @@ function buildPrompt(today: string | undefined, extra: string | undefined): stri
 Today is ${day}. If a date shows no year, use the most recent such month and day on or before today. A date up to two days after today still belongs to this year.
 Copy the date shown on any screenshot, including the year when it is printed. Leave date empty only when no date is visible.
 A smart scale may also show body fat percent, muscle, body water percent, bone, visceral fat, and BMI. Put muscle in muscleLb and bone in boneLb when the unit is pounds. Include every value you can see.
-Every food item in a multiple result must carry numeric calories, protein, carbs, and fat. Do not leave a named food with only quantity and notes.
+Do not invent calories for a photo of food. A nutrition label's printed numbers are the only food calories you may return.
 ${extra ?? ''}`
 }
 
@@ -96,19 +96,19 @@ Shape: {"format":"rally-capture","kind":"...","confidence":0-1,"question":"optio
 kind is one of: food, drink, label, workout, steps, sleep, body, multiple, unknown.
 Each item needs recordType (food, drink, workout, steps, sleep, weight, measurement), name, basis, confidence.
 basis is "estimate" for a photo of food or a guessed portion. basis is "extracted" when the number is printed on a label or screenshot.
-Every food item must include numeric calories (best single estimate), protein, carbs and fat in grams, a portion text (for example "about 1 cup, 3 eggs"), and quantity (a number of servings or pieces). Photo food also includes caloriesLow and caloriesHigh around calories. Never present a photo guess as exact.
-A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout). Each of those food items still needs calories, protein, carbs, and fat.
-A nutrition label's printed calories are extracted, not estimated.
+For food, identify each ingredient. Do not calculate calories, protein, carbs, or fat. Include quantity, unit (cup, tbsp, oz, each, slice, scoop), brand when you can see it, form (for example "base" or "topping"), qtyLow and qtyHigh when the portion is a range, visibility "visible" or "hidden_possible" when food may be under toppings, and questions as one short string separated by semicolons. List a likely hidden base, such as yogurt under fruit, instead of only the sliver you can see. Ask about oil, butter, sauce, or dressing only when the photo cannot rule them out.
+A plate with several foods but one meal is kind "food" and lists each food as its own item. Use "multiple" only when different record types appear (for example food plus a workout).
+A nutrition label's printed calories, protein, carbs, and fat are extracted. Copy those numbers. Do not adjust them.
 If several records are visible, kind is "multiple" and items lists each one.
 A daily step total sets stepsAreDailyTotal true. A single walk or run with a duration is a workout, not steps added onto a day.
 "16-ounce Coke Zero" is recordType drink, drinkKind "soda-zero". Regular Coke is drinkKind "soda".
 Weight in pounds uses weightLb. Keep the unit you can see.
 If you cannot tell what it is, kind is "unknown", items is [], and question asks the person. Do not invent a record.
-Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, distanceMi, activeCalories, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, muscleLb, waterPct, boneLb, visceralFat, bmi, waistIn, bedtime, notes.
+Use ONLY these item field names (omit what you cannot see): recordType, name, basis, confidence, date (YYYY-MM-DD), meal (breakfast|lunch|dinner|snack), calories, caloriesLow, caloriesHigh, protein, carbs, fat, portion (text), quantity (number), brand, form, unit, qtyLow, qtyHigh, visibility, questions, drinkKind (soda|soda-zero|water|other), amountMl, workoutType (walk|run|gym|bike|hike|swim|sport|home|yoga|other), minutes, distanceMi, activeCalories, steps, stepsAreDailyTotal, weightLb, weightKg, bodyFatPct, muscleLb, waterPct, boneLb, visceralFat, bmi, waistIn, bedtime, notes.
 Workout length is minutes, never duration. Distance in miles is distanceMi. Active calories for a workout are activeCalories, not the food calories field. A step count goes in steps, never count. Body fat percent is bodyFatPct. Muscle mass in pounds is muscleLb. Body water percent is waterPct. Omit any measurement you cannot see. Do not write 0 for a missing measurement.
 Do not include image bytes.`
 
-const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn', 'bedtime', 'notes']
+const ITEM_FIELDS = ['recordType', 'name', 'basis', 'confidence', 'date', 'meal', 'calories', 'caloriesLow', 'caloriesHigh', 'protein', 'carbs', 'fat', 'portion', 'quantity', 'brand', 'form', 'unit', 'qtyLow', 'qtyHigh', 'visibility', 'questions', 'drinkKind', 'amountMl', 'workoutType', 'minutes', 'distanceMi', 'activeCalories', 'steps', 'stepsAreDailyTotal', 'weightLb', 'weightKg', 'bodyFatPct', 'muscleLb', 'waterPct', 'boneLb', 'visceralFat', 'bmi', 'waistIn', 'bedtime', 'notes']
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -132,14 +132,21 @@ const RESPONSE_SCHEMA = {
           confidence: { type: 'NUMBER' },
           date: { type: 'STRING', description: 'YYYY-MM-DD shown on the screenshot or stated in the note. If the year is missing, use the most recent such date on or before today, allowing up to two days after today. Omit only when no date is visible.' },
           meal: { type: 'STRING', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
-          calories: { type: 'NUMBER', description: 'Required numeric kilocalories on every food item and every non-water drink, including each food inside a multiple result.' },
+          calories: { type: 'NUMBER', description: 'Only when printed on a nutrition label. Omit for a photo of food.' },
           caloriesLow: { type: 'NUMBER' },
           caloriesHigh: { type: 'NUMBER' },
-          protein: { type: 'NUMBER', description: 'Grams. Required on every food item, including each food inside a multiple result.' },
-          carbs: { type: 'NUMBER', description: 'Grams. Required on every food item, including each food inside a multiple result.' },
-          fat: { type: 'NUMBER', description: 'Grams. Required on every food item, including each food inside a multiple result.' },
+          protein: { type: 'NUMBER', description: 'Grams, only when printed on a label.' },
+          carbs: { type: 'NUMBER', description: 'Grams, only when printed on a label.' },
+          fat: { type: 'NUMBER', description: 'Grams, only when printed on a label.' },
           portion: { type: 'STRING' },
           quantity: { type: 'NUMBER' },
+          brand: { type: 'STRING' },
+          form: { type: 'STRING' },
+          unit: { type: 'STRING', description: 'cup, tbsp, oz, each, slice, or scoop.' },
+          qtyLow: { type: 'NUMBER' },
+          qtyHigh: { type: 'NUMBER' },
+          visibility: { type: 'STRING', enum: ['visible', 'hidden_possible'] },
+          questions: { type: 'STRING', description: 'Short clarification questions separated by semicolons. Omit when nothing material is uncertain.' },
           drinkKind: { type: 'STRING', enum: ['soda', 'soda-zero', 'water', 'other'] },
           amountMl: { type: 'NUMBER' },
           workoutType: { type: 'STRING', enum: ['walk', 'run', 'gym', 'bike', 'hike', 'swim', 'sport', 'home', 'yoga', 'other'] },

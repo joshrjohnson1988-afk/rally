@@ -4,7 +4,9 @@ import { analyzeCapture, compressImage, consentKey } from '../capture/client.ts'
 import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
-import { formatFriendlyDate, formatShortDate } from '../domain/dates.ts'
+import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../domain/dates.ts'
+import { searchFoods } from '../food/client.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, materialQuestions, planOverlap, portionChoices, readPortionMemory, resolveCaptureItem, SOURCE_BADGE, sourceHonesty } from '../nutrition/engine.ts'
 import { Icon } from '../components/Icon.tsx'
 import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
@@ -99,6 +101,15 @@ const STUBS: Record<string, CaptureResult> = import.meta.env.DEV ? {
   unknown: {
     format: 'rally-capture', kind: 'unknown', confidence: 0.2, items: [],
   },
+  yogurt: {
+    format: 'rally-capture', kind: 'food', confidence: 0.4,
+    items: [
+      { recordType: 'food', name: 'strawberries', basis: 'estimate', confidence: 0.7, quantity: 1, unit: 'cup', visibility: 'visible' },
+      { recordType: 'food', name: 'granola', basis: 'estimate', confidence: 0.6, quantity: 0.25, unit: 'cup', visibility: 'visible' },
+      { recordType: 'food', name: 'peanut butter', basis: 'estimate', confidence: 0.6, quantity: 1, unit: 'tbsp', visibility: 'visible' },
+      { recordType: 'food', name: 'Greek yogurt', basis: 'estimate', confidence: 0.4, quantity: 2, unit: 'tbsp', visibility: 'hidden_possible', form: 'base', calories: 40, protein: 4 },
+    ],
+  },
 } : {}
 
 export function CaptureScreen() {
@@ -124,10 +135,28 @@ export function CaptureScreen() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
   const lastAction = useRef<(() => Promise<void>) | null>(null)
+  const itemsRef = useRef(items)
+  itemsRef.current = items
   useEffect(() => {
     document.documentElement.dataset.capture = phase === 'landing' ? '' : 'active'
     return () => { delete document.documentElement.dataset.capture }
   }, [phase])
+  useEffect(() => {
+    if (phase !== 'review') return
+    let cancel = false
+    const pending = itemsRef.current.filter((item) => item.recordType === 'food' && item.nutritionSource === 'usda')
+    void (async () => {
+      for (const food of pending.slice(0, 4)) {
+        try {
+          const payload = await searchFoods(food.name)
+          const hit = payload.groups.flatMap((group) => group.items).find((row) => row.brand) ?? payload.groups[0]?.items[0]
+          if (!hit || cancel) continue
+          setItems((current) => current.map((item) => item.name === food.name && item.nutritionSource !== 'label' && !item.portionLocked ? { ...item, ...applyDatabaseHit(item, hit) } : item))
+        } catch { /* USDA stays when the lookup misses */ }
+      }
+    })()
+    return () => { cancel = true }
+  }, [phase, result])
   useEffect(() => {
     if (phase !== 'landing') return
     let stream: MediaStream | undefined
@@ -221,14 +250,19 @@ export function CaptureScreen() {
       return
     }
     const today = todayIso()
+    const mealNow = defaultMealForHour(new Date().getHours(), new Date().getMinutes())
+    const memory = readPortionMemory(profileId)
     setResult(next)
     setExcluded([])
     setItems(next.items.map((item) => {
       const reviewed = reviewCaptureDate(item, today, textSource)
-      const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
-      const food = foodBaseFromTotal(item)
+      const meal = item.meal ?? (item.recordType === 'food' || item.recordType === 'drink' ? mealNow : undefined)
+      const prepared = item.recordType === 'food' || item.recordType === 'drink' ? resolveCaptureItem(item, memory, meal) : item
+      const quantity = prepared.quantity && prepared.quantity > 0 ? prepared.quantity : 1
+      const food = foodBaseFromTotal(prepared)
       return {
-        ...item,
+        ...prepared,
+        meal,
         date: reviewed.date,
         quantity,
         futureDate: reviewed.futureDate,
@@ -237,10 +271,10 @@ export function CaptureScreen() {
         needsDate: reviewed.needsDate,
         fromScreenshot: reviewed.fromScreenshot,
         portionFor: food.portionFor,
-        perCalories: food.perCalories,
-        perProtein: food.perProtein,
-        perCarbs: food.perCarbs,
-        perFat: food.perFat,
+        perCalories: prepared.perCalories ?? food.perCalories,
+        perProtein: prepared.perProtein ?? food.perProtein,
+        perCarbs: prepared.perCarbs ?? food.perCarbs,
+        perFat: prepared.perFat ?? food.perFat,
         perLow: food.perLow,
         perHigh: food.perHigh,
       }
@@ -286,21 +320,21 @@ export function CaptureScreen() {
     }
     for (const item of others) {
       const id = crypto.randomUUID()
-      const source = sourceOf(item.basis)
+      const source = item.nutritionSource === 'usda' ? 'usda' as const : item.nutritionSource === 'brand' || item.nutritionSource === 'restaurant' ? 'fatsecret' as const : item.nutritionSource === 'saved' ? 'manual' as const : sourceOf(item.basis)
       const date = item.date
       if (item.recordType === 'food') {
-        await rally.addFood({ id, name: item.name, calories: item.calories ?? 0, protein: item.protein, carbs: item.carbs, fat: item.fat, meal: (item.meal ?? 'snack') as MealType, date, occurredAt: atLocalNoon(date), source })
+        await rally.addFood({ id, name: item.name, calories: item.calories ?? 0, protein: item.protein, carbs: item.carbs, fat: item.fat, quantity: item.quantity, servingLabel: item.portion || (item.unit ? `${item.quantity ?? 1} ${item.unit}` : undefined), meal: (item.meal ?? 'snack') as MealType, date, occurredAt: atLocalNoon(date), source, externalId: item.externalId })
         undo.foods.push(id)
       } else if (item.recordType === 'drink') {
-        await rally.addDrink(item.drinkKind ?? 'other', { id, name: item.name, calories: item.calories, amountMl: item.amountMl, protein: item.protein, carbs: item.carbs, fat: item.fat, date, occurredAt: atLocalNoon(date), source })
+        await rally.addDrink(item.drinkKind ?? 'other', { id, name: item.name, calories: item.calories, amountMl: item.amountMl, protein: item.protein, carbs: item.carbs, fat: item.fat, date, occurredAt: atLocalNoon(date), source: sourceOf(item.basis) })
         undo.drinks.push(id)
       } else if (item.recordType === 'workout') {
-        await rally.addWorkout({ id, type: (item.workoutType ?? 'other') as WorkoutType, minutes: item.minutes ?? 0, caloriesBurned: item.activeCalories, distanceMi: item.distanceMi, note: item.notes, date, occurredAt: atLocalNoon(date), source })
+        await rally.addWorkout({ id, type: (item.workoutType ?? 'other') as WorkoutType, minutes: item.minutes ?? 0, caloriesBurned: item.activeCalories, distanceMi: item.distanceMi, note: item.notes, date, occurredAt: atLocalNoon(date), source: sourceOf(item.basis) })
         undo.workouts.push(id)
       } else if (item.recordType === 'steps' && item.steps != null) {
         const stepDate = date ?? rally.viewDate
         const previous = data.steps.find((entry) => entry.date === stepDate)?.steps ?? null
-        await rally.setSteps(item.steps, { date: stepDate, occurredAt: atLocalNoon(stepDate), source })
+        await rally.setSteps(item.steps, { date: stepDate, occurredAt: atLocalNoon(stepDate), source: sourceOf(item.basis) })
         undo.steps.push({ date: stepDate, previous })
       } else if (item.recordType === 'sleep' && item.bedtime) {
         const sleepDate = date ?? rally.viewDate
@@ -424,7 +458,7 @@ export function CaptureScreen() {
         {zoom && preview ? <button type="button" className="lightbox" onClick={() => setZoom(false)}><img src={preview} alt="Full size capture" /></button> : null}
         {foods.length ? (
           <section className="hero-card" data-testid="food-summary">
-            <p className="kicker">Estimated</p>
+            <p className="kicker">{foods.every((item) => item.nutritionSource && item.nutritionSource !== 'estimate') ? 'From the food database' : 'Estimate'}</p>
             <p className="hero-number"><strong>{Math.round(total)}</strong> <span className="kcal">kcal</span></p>
             <div className="capture-macros">
               <Macro label="Protein" grams={protein} max={Math.max(protein, carbs, fat, 1)} tone="pro" />
@@ -433,11 +467,27 @@ export function CaptureScreen() {
             </div>
             {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} kcal</p> : null}
             {captureFlags(items).map((flag) => <p key={flag} className="error" data-testid="capture-flag">{flag}</p>)}
+            {materialQuestions(foods).map((question) => <p key={question} data-testid="food-question">{question}</p>)}
+            <label className="field">Change this meal
+              <input data-testid="food-correction" placeholder="Actually I had four eggs" onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                const value = event.currentTarget.value
+                const corrected = applyCorrection(value, items, readPortionMemory(profileId), todayIso())
+                setItems(corrected.items.map((item) => ({ ...item })))
+                event.currentTarget.value = ''
+              }} />
+            </label>
             <Button tone="ghost" onClick={() => setItems([...items, { recordType: 'food', name: 'Food', basis: 'estimate', confidence: 0.5, quantity: 1, meal: 'snack', date: sharedDate || todayIso(), assumedToday: !sharedDate }])}>Add food</Button>
           </section>
         ) : null}
         {duplicate ? <p className="error">This image matches one you already sent. Save only if it is a new log.</p> : null}
         {result.question ? <p>{result.question}</p> : null}
+        {(() => {
+          const todayPlan = data.mealPlans.find((plan) => plan.profileId === data.profile.id && plan.days.some((day) => day.date === (sharedDate || todayIso())))
+          const planned = todayPlan?.days.find((day) => day.date === (sharedDate || todayIso()))?.meals.find((meal) => planOverlap(foods.map((item) => item.name), meal.name) >= 0.4)
+          if (!planned) return null
+          return <p data-testid="plan-suggestion">This looks like {planned.name}. {planned.portion} Confirm it on the meal plan. It is not logged yet.</p>
+        })()}
         <div className="pair">
           {showMeal ? (
             <label className="field">Meal
@@ -485,6 +535,17 @@ export function CaptureScreen() {
               <span className="summary-copy"><strong>{item.name}</strong><span className="muted">{item.recordType === 'food' ? servingSummary(item) : item.recordType === 'drink' ? drinkSummary(item) : item.recordType === 'steps' && item.stepsAreDailyTotal ? 'Daily total' : item.recordType === 'workout' ? 'This workout' : (item.portion ?? item.recordType)}{item.recordType === 'food' || item.recordType === 'drink' ? '' : item.minutes != null ? ` · ${item.minutes} min` : ''}{item.distanceMi != null ? ` · ${item.distanceMi} mi` : ''}{item.activeCalories != null ? ` · ${item.activeCalories} cal` : ''}{item.steps != null ? ` · ${item.steps.toLocaleString('en-US')} steps` : ''}</span></span>
               <span>{expanded === index ? 'Hide' : 'Edit'}</span>
             </button>
+            {item.recordType === 'food' ? (
+              <div className="stack">
+                {item.nutritionSource ? <span className="pill" data-testid={`source-${item.nutritionSource}`}>{SOURCE_BADGE[item.nutritionSource]}</span> : null}
+                {sourceHonesty(item.nutritionSource) ? <p className="muted">{sourceHonesty(item.nutritionSource)}</p> : null}
+                <div className="portion-chips">
+                  {portionChoices(item.name, item.unit || 'each').map((choice) => (
+                    <button key={choice.label} type="button" className={item.quantity === choice.quantity ? 'is-on' : ''} onClick={() => updateItem(index, applyPortion(item, choice.quantity))}>{choice.label}</button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {item.recordType === 'steps' && item.stepsAreDailyTotal && loggedSteps != null ? <p className="error" data-testid="replaces-steps">Replaces {loggedSteps.toLocaleString('en-US')} steps already logged {item.date === todayIso() ? 'today' : `on ${formatFriendlyDate(item.date ?? '')}`}</p> : null}
             {missingCaptureFields(item).length ? <p className="error" data-testid="capture-missing">Add {missingCaptureFields(item).join(', ')} before this record can be saved. Other ready records can still be logged.</p> : null}
             <Button tone="ghost" onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
@@ -560,6 +621,7 @@ export function CaptureScreen() {
           <summary>Test stubs</summary>
           <div className="pair">
             <Button tone="ghost" testId="stub-food" onClick={() => openResult(STUBS.food, true, '', false)}>Stub: food</Button>
+            <Button tone="ghost" testId="stub-yogurt" onClick={() => openResult(STUBS.yogurt, true, '', false)}>Stub: yogurt bowl</Button>
             <Button tone="ghost" testId="stub-scale" onClick={() => openResult(STUBS.scale, true, '', false)}>Stub: scale</Button>
             <Button tone="ghost" testId="stub-steps" onClick={() => openResult(STUBS.steps, true, '', false)}>Stub: steps</Button>
             <Button tone="ghost" testId="stub-activity" onClick={() => openResult(STUBS.activity, true, '', false)}>Stub: activity</Button>

@@ -146,10 +146,12 @@ export function greetingForHour(hour: number): string {
   return 'Good night'
 }
 
-export function defaultMealForHour(hour: number): 'breakfast' | 'lunch' | 'dinner' | 'snack' {
-  if (hour < 10) return 'breakfast'
-  if (hour < 15) return 'lunch'
-  if (hour < 20) return 'dinner'
+/** Breakfast before 10:30, lunch until 3:00, dinner from 4:30, and a snack in the gap. */
+export function defaultMealForHour(hour: number, minute = 0): 'breakfast' | 'lunch' | 'dinner' | 'snack' {
+  const mins = hour * 60 + minute
+  if (mins < 10 * 60 + 30) return 'breakfast'
+  if (mins < 15 * 60) return 'lunch'
+  if (mins >= 16 * 60 + 30) return 'dinner'
   return 'snack'
 }
 

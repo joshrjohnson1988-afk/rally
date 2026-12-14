@@ -35,6 +35,7 @@ export function FoodSearch({
   const [note, setNote] = useState('')
   const [group, setGroup] = useState<string | null>(null)
   const [barcode, setBarcode] = useState('')
+  const [custom, setCustom] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
 
   useEffect(() => {
@@ -252,6 +253,7 @@ export function FoodSearch({
         </Field>
         <Button tone="ghost" onClick={() => barcode.trim() && void openBarcode(barcode.trim())}>Look up</Button>
       </div>
+      <p className="muted">Restaurant rows from the search are a third-party database, not the restaurant’s own sheet.</p>
       <p className="attr-row">
         <a href="https://fdc.nal.usda.gov/">USDA FoodData Central</a>
         <a href="https://world.openfoodfacts.org/">Open Food Facts</a>
@@ -269,6 +271,7 @@ export function FoodSearch({
             <Field label="Quantity">
               <input inputMode="decimal" data-testid="food-quantity" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
             </Field>
+            <Field label="Customizations"><input value={custom} placeholder="no sauce, extra rice" onChange={(event) => setCustom(event.target.value)} /></Field>
             <p data-testid="food-total">{quantity} × {Math.round(serving.calories)} cal = {totals.calories} cal</p>
             <div className="chips">
               {MEAL_ORDER.map((item) => (
@@ -276,8 +279,10 @@ export function FoodSearch({
               ))}
             </div>
             <Button testId="log-searched-food" onClick={() => {
+              const base = draft.hit.brand ? `${draft.hit.name} (${draft.hit.brand})` : draft.hit.name
+              const name = custom.trim() ? `${base}, ${custom.trim()}` : base
               void rally.addFood({
-                name: draft.hit.brand ? `${draft.hit.name} (${draft.hit.brand})` : draft.hit.name,
+                name,
                 calories: totals.calories,
                 protein: totals.protein,
                 carbs: totals.carbs,
@@ -288,8 +293,10 @@ export function FoodSearch({
                 source: diarySource(draft.hit.source),
                 externalId: draft.hit.externalId || undefined,
                 servingId: serving.id,
+                saveFavorite: Boolean(custom.trim()),
               })
               onMeal(draft.meal)
+              setCustom('')
               setDraft(null)
             }}>Log it</Button>
           </div>

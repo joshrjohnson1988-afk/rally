@@ -9,6 +9,7 @@ import { GoalsScreen } from './screens/GoalsScreen.tsx'
 import { ImportScreen } from './screens/ImportScreen.tsx'
 import { CaptureScreen } from './screens/CaptureScreen.tsx'
 import { ProgressScreen } from './screens/ProgressScreen.tsx'
+import { MemoryScreen } from './screens/MemoryScreen.tsx'
 import { MoveScreen } from './screens/MoveScreen.tsx'
 import { OnboardingScreen, RestoreDone } from './screens/OnboardingScreen.tsx'
 import { PlanScreen } from './screens/PlanScreen.tsx'
@@ -75,6 +76,7 @@ function Shell() {
         <Route path="/progress" element={<ProgressScreen />} />
         <Route path="/week" element={<WeekScreen />} />
         <Route path="/plan" element={<PlanScreen />} />
+        <Route path="/memory" element={<MemoryScreen />} />
         <Route path="/body" element={<BodyScreen />} />
         <Route path="/sleep" element={<SleepScreen />} />
         <Route path="/goals" element={<GoalsScreen />} />

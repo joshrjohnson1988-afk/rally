@@ -13,6 +13,7 @@
     "test:overflow": "playwright test",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "e2e:live": "node worker/scripts/live-e2e.mjs",
+    "eval:capture": "node --experimental-strip-types scripts/eval-capture.ts",
     "deploy:staging": "node scripts/deploy-staging.mjs",
     "scan:dist": "node scripts/scan-dist.mjs"
   },

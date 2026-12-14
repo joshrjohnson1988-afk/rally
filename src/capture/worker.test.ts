@@ -85,7 +85,7 @@ describe('capture worker', () => {
     expect(body.error).toMatch(/cap of \$10/)
   })
 
-  it('retries once when a food item has no calories and keeps both calls on the bill', async () => {
+  it('does not ask the model again for photo-food calories, and still retries a label that has none', async () => {
     const session = await worker.fetch(new Request('https://capture.test/v1/session', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -104,8 +104,8 @@ describe('capture worker', () => {
       const sent = JSON.parse(String(init?.body)) as { contents: { parts: { text?: string }[] }[] }
       const prompt = sent.contents[0]?.parts.map((part) => part.text ?? '').join('\n')
       const food = prompt.includes('missing calories')
-        ? { recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.7, calories: 280, protein: 18, carbs: 2, fat: 14, quantity: 3 }
-        : { recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.7, quantity: 3, notes: 'three eggs' }
+        ? { recordType: 'food', name: 'Yogurt', basis: 'extracted', confidence: 0.9, calories: 100, protein: 17, carbs: 6, fat: 0, quantity: 1 }
+        : { recordType: 'food', name: 'Eggs', basis: 'estimate', confidence: 0.7, calories: 250, protein: 18, carbs: 2, fat: 14, quantity: 3, notes: 'three eggs' }
       const payload = {
         format: 'rally-capture', kind: 'multiple', confidence: 0.7,
         items: [food, { recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.7, minutes: 30 }],
@@ -122,11 +122,12 @@ describe('capture worker', () => {
         body: JSON.stringify({ text: 'I ate three scrambled eggs and then walked for 30 minutes', today: '2026-12-14' }),
       }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
       expect(response.status).toBe(200)
-      expect(calls).toBe(2)
-      const body = await response.json() as { result: { items: { calories?: number; minutes?: number }[] }; usage: { inputTokens: number } }
-      expect(body.result.items[0]?.calories).toBe(280)
+      expect(calls).toBe(1)
+      const body = await response.json() as { result: { items: { name?: string; calories?: number; minutes?: number }[] }; usage: { inputTokens: number } }
+      expect(body.result.items[0]?.name).toBe('Eggs')
+      expect(body.result.items[0]?.calories).toBeUndefined()
       expect(body.result.items[1]?.minutes).toBe(30)
-      expect(body.usage.inputTokens).toBe(200)
+      expect(body.usage.inputTokens).toBe(100)
     } finally {
       globalThis.fetch = original
     }
