@@ -46,6 +46,11 @@ describe('nutrition engine', () => {
     expect(salad.some((question) => /dressing|oil/i.test(question))).toBe(true)
     const dressed = materialQuestions([food({ name: 'greens', unit: 'cup' }), food({ name: 'dressing', unit: 'tbsp', quantity: 1 })])
     expect(dressed.some((question) => /dressing/i.test(question))).toBe(false)
+    const unsure = materialQuestions([food({ name: 'chicken breast', confidence: 0.4, calories: 180, unit: 'oz', quantity: 4 })])
+    expect(unsure.some((question) => /Confirm chicken breast/.test(question))).toBe(true)
+    const sure = materialQuestions([food({ name: 'chicken breast', confidence: 0.9, calories: 180, unit: 'oz', quantity: 4 })])
+    expect(sure.some((question) => /Confirm chicken breast/.test(question))).toBe(false)
+    expect(unsure.join(' ')).not.toMatch(/added oil|includes butter/i)
   })
 
   it('prefers a branded powder over a generic line and keeps a confirmed label', () => {

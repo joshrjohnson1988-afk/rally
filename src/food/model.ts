@@ -98,6 +98,20 @@ function brandMatchRank(brand: string, query: string): number {
   return 0
 }
 
+/** Name, brand, and serving quality. Source (USDA, fatsecret, Open Food Facts) is not a bonus. */
+export function foodMatchScore(hit: FoodHit, query: string): number {
+  const needle = norm(query).replace(/['’]/g, '')
+  const name = norm(hit.name).replace(/['’]/g, '')
+  if (!needle) return 0
+  let score = name === needle ? 100 : 0
+  const words = needle.split(' ').filter((word) => word.length > 2)
+  const nameWords = name.split(/[^a-z0-9]+/).filter(Boolean)
+  score += words.filter((word) => nameWords.some((part) => part === word || part.startsWith(word) || word.startsWith(part))).length * 15
+  score += brandMatchRank(hit.brand, query) * 20
+  if (hit.servings.some((serving) => !hundredGrams(serving.label))) score += 5
+  return score
+}
+
 export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
   const groups = new Map<string, FoodGroup>()
   for (const hit of dedupeFoods(hits)) {
@@ -108,10 +122,15 @@ export function groupFoods(hits: FoodHit[], query = ''): FoodGroup[] {
     group.items.push(ordered)
     groups.set(`${kind}|${norm(name)}`, group)
   }
+  for (const group of groups.values()) {
+    group.items.sort((a, b) => foodMatchScore(b, query) - foodMatchScore(a, query) || a.name.localeCompare(b.name))
+  }
   return [...groups.values()].sort((a, b) => {
-    const aMatch = brandMatchRank(a.name, query)
-    const bMatch = brandMatchRank(b.name, query)
-    if (aMatch !== bMatch) return bMatch - aMatch
+    if (query) {
+      const aScore = Math.max(...a.items.map((item) => foodMatchScore(item, query)))
+      const bScore = Math.max(...b.items.map((item) => foodMatchScore(item, query)))
+      if (aScore !== bScore) return bScore - aScore
+    }
     if (a.kind !== b.kind) return a.kind === 'generic' ? -1 : 1
     return a.name.localeCompare(b.name)
   })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeFoods, fatSecretErrorCode, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
+import { dedupeFoods, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
 import type { FoodHit } from './model.ts'
 
 const egg = (source: FoodHit['source'], servings: number): FoodHit => ({
@@ -49,6 +49,15 @@ describe('food catalog math', () => {
       { id: 's', label: '1 sandwich', calories: 590 },
     ])[0]?.label).toBe('1 sandwich')
     expect(dedupeFoods([egg('usda', 2), egg('fatsecret', 2)])).toHaveLength(1)
+    const same: FoodHit = { source: 'usda', externalId: '1', name: 'Chicken, breast, roasted', brand: '', servings: [{ id: '1', label: '1 breast', calories: 165 }] }
+    const other: FoodHit = { ...same, source: 'fatsecret', externalId: '2' }
+    expect(foodMatchScore(same, 'roasted chicken breast')).toBe(foodMatchScore(other, 'roasted chicken breast'))
+    const closer = groupFoods([
+      { source: 'fatsecret', externalId: 'n', name: 'Chicken Sandwich', brand: "McDonald's", servings: [{ id: 'n', label: '1 sandwich', calories: 400 }] },
+      same,
+    ], 'roasted chicken breast')
+    expect(closer[0]?.name).toBe('Foods')
+    expect(closer[0]?.items[0]?.source).toBe('usda')
   })
 
   it('reads a FatSecret description and a USDA search row', () => {

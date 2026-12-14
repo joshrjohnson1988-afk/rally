@@ -66,7 +66,7 @@ describe('food search worker', () => {
       expect(response.status).toBe(200)
       const body = await response.json() as { groups: { name: string; items: { source: string; name: string }[] }[]; unavailable: string[] }
       expect(body.unavailable).toEqual([])
-      expect(body.groups.map((group) => group.name)).toEqual(['Foods', "McDonald's"])
+      expect(body.groups.map((group) => group.name)).toEqual(["McDonald's", 'Foods'])
       expect(urls.some((url) => url.includes('oauth.fatsecret.com'))).toBe(false)
       expect(urls.some((url) => url.includes('generativelanguage.googleapis.com'))).toBe(false)
 

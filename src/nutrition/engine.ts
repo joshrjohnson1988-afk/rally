@@ -304,6 +304,9 @@ export function materialQuestions(items: CaptureItem[]): string[] {
   }
   for (const item of items) {
     if (item.visibility === 'hidden_possible') questions.push({ text: `How much ${item.name} is under the toppings?`, impact: item.perCalories ?? item.calories ?? 100 })
+    if (item.recordType === 'food' && item.confidence < 0.55 && (item.calories ?? 0) >= 25 && item.nutritionSource !== 'label') {
+      questions.push({ text: `Confirm ${item.name}?`, impact: item.calories ?? 40 })
+    }
     for (const question of (item.questions ?? '').split(';').map((part) => part.trim()).filter(Boolean)) {
       questions.push({ text: question, impact: 40 })
     }
