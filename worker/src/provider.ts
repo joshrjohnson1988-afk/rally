@@ -43,7 +43,7 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
         responseMimeType: 'application/json',
         responseSchema: RESPONSE_SCHEMA,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.1,
+        temperature: 0,
         // Gemini 3.x rejects thinkingBudget (400); only 2.5 models accept it.
         ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },

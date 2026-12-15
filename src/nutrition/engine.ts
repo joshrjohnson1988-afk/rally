@@ -117,7 +117,27 @@ function scale(per: number, quantity: number): number {
   return round1(per * quantity)
 }
 
-export function portionChoices(name: string, unit: string, span?: { quantity?: number; qtyLow?: number; qtyHigh?: number }): { label: string; quantity: number }[] {
+export function portionChoices(name: string, unit: string, span?: { quantity?: number; qtyLow?: number; qtyHigh?: number }): { label: string; quantity: number; unit?: string }[] {
+  const text = name.toLowerCase()
+  if (/yogurt/.test(text)) return [0.5, 1, 1.5, 2].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : `${quantity} cup${quantity === 1 ? '' : 's'}`, quantity, unit: 'cup' }))
+  if (/granola|cereal/.test(text)) return [
+    { label: '2 tbsp', quantity: 2, unit: 'tbsp' },
+    { label: '1/4 cup', quantity: 0.25, unit: 'cup' },
+    { label: '1/2 cup', quantity: 0.5, unit: 'cup' },
+  ]
+  if (/peanut butter|\bpb\b|nut butter/.test(text)) return [
+    { label: 'none', quantity: 0, unit: 'tbsp' },
+    { label: '1 tbsp', quantity: 1, unit: 'tbsp' },
+    { label: '2 tbsp', quantity: 2, unit: 'tbsp' },
+  ]
+  if (/dressing|vinaigrette/.test(text)) return [
+    { label: 'none', quantity: 0, unit: 'tbsp' },
+    { label: '1 tbsp', quantity: 1, unit: 'tbsp' },
+    { label: '2 tbsp', quantity: 2, unit: 'tbsp' },
+  ]
+  if (/oatmeal|\boats\b|rice|quinoa/.test(text)) return [0.5, 1, 1.5].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : '1 cup', quantity, unit: 'cup' }))
+  if (/berr|strawberry|blueberry|raspberry|grape|pineapple|melon|watermelon|mango/.test(text)) return [0.5, 1, 1.5].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : '1 cup', quantity, unit: 'cup' }))
+  if (/apple|banana|orange|peach|pear/.test(text)) return [1, 2, 3].map((quantity) => ({ label: String(quantity), quantity, unit: 'each' }))
   if (unit === 'g' && span?.quantity && span.qtyLow && span.qtyHigh && span.qtyHigh > span.qtyLow * 1.4) {
     return [
       { label: `${Math.round(span.qtyLow)} g`, quantity: span.qtyLow },
@@ -125,10 +145,6 @@ export function portionChoices(name: string, unit: string, span?: { quantity?: n
       { label: `${Math.round(span.qtyHigh)} g`, quantity: span.qtyHigh },
     ]
   }
-  const text = name.toLowerCase()
-  if (text.includes('yogurt')) return [0.5, 1, 1.5, 2].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : `${quantity} cup${quantity === 1 ? '' : 's'}`, quantity }))
-  if (text.includes('granola')) return [{ label: '1/8 cup', quantity: 0.125 }, { label: '1/4 cup', quantity: 0.25 }, { label: '1/2 cup', quantity: 0.5 }]
-  if (text.includes('peanut butter')) return [{ label: 'none', quantity: 0 }, { label: '1 tbsp', quantity: 1 }, { label: '2 tbsp', quantity: 2 }]
   if (unit === 'tbsp') return [{ label: 'none', quantity: 0 }, { label: '1 tbsp', quantity: 1 }, { label: '2 tbsp', quantity: 2 }]
   if (unit === 'cup') return [{ label: '1/2 cup', quantity: 0.5 }, { label: '1 cup', quantity: 1 }, { label: '1 1/2 cups', quantity: 1.5 }]
   if (unit === 'oz') return [3, 4, 6].map((quantity) => ({ label: `${quantity} oz`, quantity }))
@@ -195,6 +211,39 @@ function neighborSize(size: PortionSizeClass | undefined, step: number): Portion
   return SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, Math.max(0, index + step))] ?? 'medium'
 }
 
+interface HouseRule { unit: string; grams: number; max: number; fallback: number; note: string }
+
+/** Foods people measure in cups or tablespoons. A gram guess is turned into that unit. */
+function houseRule(name: string): HouseRule | null {
+  const text = name.toLowerCase()
+  const food = matchGeneric(name)
+  if (/granola|cereal/.test(text)) {
+    const grams = food?.grams.cup ?? 122
+    return { unit: 'cup', grams, max: 85 / grams, fallback: 0.25, note: 'More than 3/4 cup of granola was set to 1/4 cup. Confirm the amount.' }
+  }
+  if (/yogurt/.test(text)) return { unit: 'cup', grams: food?.grams.cup ?? 227, max: 2, fallback: 1, note: '' }
+  if (/oatmeal|\boats\b/.test(text)) return { unit: 'cup', grams: food?.grams.cup ?? 234, max: 2, fallback: 1, note: '' }
+  if (/\brice\b|quinoa/.test(text)) return { unit: 'cup', grams: food?.grams.cup ?? 158, max: 2, fallback: 1, note: '' }
+  if (/peanut butter|\bpb\b|nut butter/.test(text)) return { unit: 'tbsp', grams: food?.grams.tbsp ?? 16, max: 3, fallback: 1, note: '' }
+  if (/dressing|vinaigrette/.test(text)) return { unit: 'tbsp', grams: food?.grams.tbsp ?? 15, max: 4, fallback: 1, note: '' }
+  if (/berr|strawberry|blueberry|raspberry|grape|pineapple|melon|watermelon|mango/.test(text)) return { unit: 'cup', grams: food?.grams.cup ?? 150, max: 2, fallback: 1, note: '' }
+  if (/apple|banana|orange|peach|pear/.test(text)) return { unit: 'each', grams: food?.grams.each ?? 150, max: 4, fallback: 1, note: '' }
+  return null
+}
+
+function toHousehold(name: string, quantity: number, unit: string): { quantity: number; unit: string; note?: string } | null {
+  const rule = houseRule(name)
+  if (!rule || !(quantity > 0)) return null
+  const gramUnit = unit === 'g' || unit === 'gram' || unit === 'grams'
+  let amount = quantity
+  if (gramUnit) amount = quantity / rule.grams
+  else if (unit === 'tbsp' && rule.unit === 'cup') amount = (quantity * (matchGeneric(name)?.grams.tbsp ?? 15)) / rule.grams
+  else if (unit !== rule.unit) return null
+  if (amount > rule.max + 0.02) return { quantity: rule.fallback, unit: rule.unit, note: rule.note || undefined }
+  const snapped = Math.round(amount * 20) / 20
+  return { quantity: snapped > 0 ? snapped : rule.fallback, unit: rule.unit }
+}
+
 function portionPrior(name: string): { mode: 'count' | 'piece' | 'scoop'; grams: number; plateGrams: number } {
   const text = name.toLowerCase()
   if (/\begg white/.test(text)) return { mode: 'count', grams: 33, plateGrams: 80 }
@@ -202,6 +251,7 @@ function portionPrior(name: string): { mode: 'count' | 'piece' | 'scoop'; grams:
   if (/bacon/.test(text)) return { mode: 'count', grams: 8, plateGrams: 40 }
   if (/berr|grape/.test(text)) return { mode: 'scoop', grams: 40, plateGrams: 350 }
   if (/apple|banana|orange|pineapple|melon|watermelon|cantaloupe|peach|pear|mango|fruit/.test(text)) return { mode: 'piece', grams: 70, plateGrams: 420 }
+  if (/pasta|casserole|lasagna|stew|chili/.test(text)) return { mode: 'scoop', grams: 200, plateGrams: 480 }
   if (/granola|rice|oat|quinoa|potato/.test(text)) return { mode: 'scoop', grams: 45, plateGrams: 380 }
   if (/yogurt/.test(text)) return { mode: 'scoop', grams: 110, plateGrams: 280 }
   if (/chicken|beef|turkey|fish|salmon|steak|pork|shrimp|tuna/.test(text)) return { mode: 'piece', grams: 85, plateGrams: 350 }
@@ -306,8 +356,19 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
     cleared.qtyHigh = undefined
     const kept = (cleared.questions ?? '').split(';').map((part) => part.trim()).filter((part) => part && !/^How much /i.test(part))
     cleared.questions = kept.join('; ') || undefined
+  } else if (!locked) {
+    const house = toHousehold(cleared.name, quantity, nextUnit)
+    if (house) {
+      quantity = house.quantity
+      nextUnit = house.unit
+      cleared.qtyLow = undefined
+      cleared.qtyHigh = undefined
+      if (house.note) cleared.questions = [cleared.questions, house.note].filter(Boolean).join('; ') || undefined
+      floored.note = [floored.note, house.note].filter(Boolean).join(' ') || undefined
+    }
   }
   const reference = matchGeneric(cleared.name)
+  const plainStarch = reference != null && reference.per100.calories < 160 && /casserole|lasagna|stew|chili|curry|alfredo|bolognese|with sauce|meat sauce/.test(cleared.name.toLowerCase())
   const withUnit: CaptureItem = {
     ...cleared,
     unit: nextUnit,
@@ -317,7 +378,7 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
     portion: formatQuantity(quantity, nextUnit),
     notes: [cleared.notes, floored.note].filter(Boolean).join(' ') || undefined,
   }
-  if (!reference) return estimateFallback(withUnit)
+  if (!reference || plainStarch) return estimateFallback(withUnit)
   const per = perUnit(reference, nextUnit)
   const resolved = applyNumbers(withUnit, per, quantity, 'usda')
   if (/^yogurt$/i.test(item.name.trim()) && !/greek/i.test(cleared.name)) {
@@ -330,8 +391,9 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
 function gramDensity(name: string): { calories: number; protein: number; carbs: number; fat: number } {
   const text = name.toLowerCase()
   if (/salad|lettuce|spinach|kale|greens|arugula|romaine|cabbage/.test(text)) return { calories: 0.2, protein: 0.015, carbs: 0.03, fat: 0.002 }
+  if (/casserole|lasagna|stew|chili|curry|alfredo|bolognese|meat sauce|pasta/.test(text)) return { calories: 1.8, protein: 0.08, carbs: 0.22, fat: 0.06 }
   if (/\bmeat\b|chicken|beef|steak|pork|turkey|fish|salmon|shrimp|tuna|lamb/.test(text)) return { calories: 2, protein: 0.25, carbs: 0, fat: 0.11 }
-  if (/rice|potato|pasta|bread|oat|quinoa|noodle|starch/.test(text)) return { calories: 1.3, protein: 0.03, carbs: 0.28, fat: 0.005 }
+  if (/rice|potato|bread|oat|quinoa|noodle|starch/.test(text)) return { calories: 1.3, protein: 0.03, carbs: 0.28, fat: 0.005 }
   return { calories: 1.5, protein: 0.08, carbs: 0.15, fat: 0.064 }
 }
 
@@ -403,6 +465,26 @@ export function applyDatabaseHit(item: CaptureItem, hit: FoodHit): CaptureItem {
   return flagImplausible(applyNumbers({ ...item, brand: hit.brand || item.brand, externalId: hit.externalId, unit, portion: formatQuantity(quantity, unit) }, perOne, quantity, source))
 }
 
+/** A chip can change the unit, for example granola from cups to tablespoons. */
+export function choosePortion(item: CaptureItem, choice: { quantity: number; unit?: string }): CaptureItem {
+  const unit = choice.unit ?? item.unit
+  if (choice.quantity === 0) return { ...item, quantity: 0, unit: unit ?? item.unit, calories: 0, protein: 0, carbs: 0, fat: 0, portion: 'none', portionLocked: true }
+  if (unit && unit !== item.unit) {
+    return resolveCaptureItem({
+      ...item,
+      quantity: choice.quantity,
+      unit,
+      portionLocked: true,
+      sizeClass: undefined,
+      plateFraction: undefined,
+      visibleCount: undefined,
+      qtyLow: undefined,
+      qtyHigh: undefined,
+    })
+  }
+  return applyPortion({ ...item, unit }, choice.quantity)
+}
+
 export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
   const current = item.quantity && item.quantity > 0 ? item.quantity : 1
   const perCalories = item.calories != null ? item.calories / current : (item.perCalories ?? 0)
@@ -413,11 +495,25 @@ export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
   return { ...next, portion: item.unit ? formatQuantity(quantity, item.unit) : next.portion }
 }
 
+/** Quick add for a drizzle a yogurt or oatmeal bowl often hides. None removes it. */
+export function bowlAddonChoices(items: CaptureItem[]): { label: string; name: string; quantity: number; unit: string }[] | null {
+  const names = items.map((item) => item.name.toLowerCase()).join(' ')
+  if (!/yogurt|oatmeal|\boats\b|smoothie/.test(names) || /peanut|nut butter|honey/.test(names)) return null
+  return [
+    { label: 'none', name: '', quantity: 0, unit: 'tbsp' },
+    { label: '1 tbsp', name: 'peanut butter', quantity: 1, unit: 'tbsp' },
+    { label: '2 tbsp', name: 'peanut butter', quantity: 2, unit: 'tbsp' },
+  ]
+}
+
 export function materialQuestions(items: CaptureItem[]): string[] {
   const names = items.map((item) => item.name.toLowerCase()).join(' ')
   const questions: { text: string; impact: number }[] = []
   const fruitProtein = fruitPlateProteinQuestion(items)
   if (fruitProtein) questions.push({ text: fruitProtein, impact: 80 })
+  if (/yogurt|oatmeal|\boats\b|smoothie/.test(names) && !/peanut|nut butter|honey/.test(names)) {
+    questions.push({ text: 'Any peanut butter, nut butter, or honey?', impact: 190 })
+  }
   if (/salad|greens|lettuce/.test(names) && !/dressing|oil|vinaigrette/.test(names)) {
     questions.push({ text: 'Any dressing or oil on the salad?', impact: OIL_KCAL })
   }

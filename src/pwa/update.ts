@@ -13,6 +13,12 @@ export function shouldReloadOnControllerChange(alreadyReloading: boolean): boole
   return !alreadyReloading
 }
 
+/** A missing registration must not throw. Service workers are unavailable in some browsers. */
+export async function updateRegistration(registration: { update?: () => Promise<void> } | null | undefined): Promise<void> {
+  if (!registration || typeof registration.update !== 'function') return
+  await registration.update()
+}
+
 export async function registerAppUpdates(): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
   const base = import.meta.env.BASE_URL || '/'
@@ -24,10 +30,11 @@ export async function registerAppUpdates(): Promise<void> {
     sessionStorage.setItem(CONTROL_KEY, '1')
     window.location.reload()
   })
-  const registration = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' })
-  await registration.update()
+  const registration = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' }).catch(() => null)
+  if (!registration) return
+  await updateRegistration(registration)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void registration.update()
+    if (document.visibilityState === 'visible') void updateRegistration(registration)
   })
   await checkForUpdate()
 }

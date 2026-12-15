@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, confirmBlock, DEFAULT_USUAL, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, separateVisibleFoods, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, bowlAddonChoices, choosePortion, confirmBlock, DEFAULT_USUAL, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, separateVisibleFoods, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
 import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
 import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
@@ -127,6 +127,23 @@ describe('nutrition engine', () => {
     ])
     expect(ranked[0]).toMatch(/dressing/)
     expect(ranked.length).toBeLessThanOrEqual(2)
+    const grams = resolveCaptureItem(food({ name: 'Greek yogurt', quantity: 227, unit: 'g' }))
+    const cups = resolveCaptureItem(food({ name: 'Greek yogurt', quantity: 1, unit: 'cup' }))
+    expect(grams.unit).toBe('cup')
+    expect(cups.unit).toBe('cup')
+    expect(Math.abs((grams.calories ?? 0) - (cups.calories ?? 0)) / (cups.calories || 1)).toBeLessThan(0.1)
+    const heap = resolveCaptureItem(food({ name: 'granola', quantity: 114, unit: 'g' }))
+    const overCup = resolveCaptureItem(food({ name: 'granola', quantity: 0.93, unit: 'cup' }))
+    expect(heap.unit).toBe('cup')
+    expect(heap.quantity).toBe(0.25)
+    expect(overCup.quantity).toBe(0.25)
+    expect(Math.abs((heap.calories ?? 0) - (overCup.calories ?? 0)) / (overCup.calories || 1)).toBeLessThan(0.1)
+    expect(portionChoices('granola', 'g').every((choice) => !choice.label.endsWith(' g'))).toBe(true)
+    const sauced = resolveCaptureItem(food({ name: 'pasta with sauce', quantity: 100, unit: 'g' }))
+    expect((sauced.calories ?? 0) / 100).toBeGreaterThan(1.6)
+    expect((sauced.calories ?? 0) / 100).toBeLessThan(2)
+    expect(bowlAddonChoices([food({ name: 'Greek yogurt', quantity: 1, unit: 'cup' })])?.map((choice) => choice.label)).toEqual(['none', '1 tbsp', '2 tbsp'])
+    expect(bowlAddonChoices([food({ name: 'Greek yogurt' }), food({ name: 'peanut butter', quantity: 1, unit: 'tbsp' })])).toBeNull()
     const remembered = resolveCaptureItem(food({ name: 'granola', sizeClass: 'heap', visibleCount: 1, confidence: 0.9 }), {
       profileId: 'a', usual: [{ match: 'granola', quantity: 0.25, unit: 'cup' }],
     })
@@ -281,13 +298,13 @@ describe('nutrition engine', () => {
       expect(next.portion).toBe(formatQuantity(choice.quantity, 'cup'))
       expect(next.calories).toBeCloseTo((yogurt.perCalories ?? 0) * choice.quantity, 0)
     }
-    for (const choice of portionChoices('Granola', 'cup')) {
-      const next = applyPortion(granola!, choice.quantity)
-      expect(next.portion).toBe(formatQuantity(choice.quantity, 'cup'))
-      expect(formatQuantity(0.25, 'cup')).toBe('1/4 cup')
-      expect(formatQuantity(0.5, 'cup')).toBe('1/2 cup')
-      expect(formatQuantity(0.125, 'cup')).toBe('1/8 cup')
-      expect(next.calories).toBeCloseTo((granola?.perCalories ?? 0) * choice.quantity, 0)
+    const granolaChips = portionChoices('Granola', 'g', { quantity: 114, qtyLow: 68, qtyHigh: 182 })
+    expect(granolaChips.map((choice) => choice.label)).toEqual(['2 tbsp', '1/4 cup', '1/2 cup'])
+    expect(granolaChips.some((choice) => choice.label.endsWith(' g'))).toBe(false)
+    for (const choice of granolaChips) {
+      const next = choosePortion(granola!, choice)
+      expect(next.unit).toBe(choice.unit)
+      expect(next.quantity).toBe(choice.quantity)
     }
     for (const choice of portionChoices('peanut butter', 'tbsp')) {
       expect(applyPortion(spread, choice.quantity).calories).toBeCloseTo((spread.perCalories ?? 0) * choice.quantity, 0)

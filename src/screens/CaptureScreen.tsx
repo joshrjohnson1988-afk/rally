@@ -7,7 +7,7 @@ import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, f
 import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../domain/dates.ts'
 import { searchFoods } from '../food/client.ts'
 import { editorServingCount, rescaleLoggedQuantity } from '../food/model.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, confirmBlock, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, separateVisibleFoods, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
+import { applyCorrection, applyDatabaseHit, bowlAddonChoices, choosePortion, confirmBlock, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, separateVisibleFoods, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
 import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
 import { loggedCalories } from '../domain/food.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -500,6 +500,18 @@ export function CaptureScreen() {
             {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} kcal</p> : null}
             {captureFlags(items).map((flag) => <p key={flag} className="error" data-testid="capture-flag">{flag}</p>)}
             {materialQuestions(foods).map((question) => <p key={question} data-testid="food-question">{question}</p>)}
+            {bowlAddonChoices(foods) ? (
+              <div className="portion-chips" data-testid="bowl-addons">
+                {bowlAddonChoices(foods)?.map((choice) => (
+                  <button key={choice.label} type="button" onClick={() => {
+                    const without = items.filter((item) => !/peanut butter|nut butter|honey/i.test(item.name))
+                    if (!choice.name) { setItems(without); return }
+                    const added = resolveCaptureItem({ recordType: 'food', name: choice.name, basis: 'estimate', confidence: 0.8, quantity: choice.quantity, unit: choice.unit, portionLocked: true, meal: foods[0]?.meal })
+                    setItems([...without, added])
+                  }}>{choice.label}</button>
+                ))}
+              </div>
+            ) : null}
             <label className="field">Change this meal
               <input data-testid="food-correction" placeholder="Actually I had four eggs" onKeyDown={(event) => {
                 if (event.key !== 'Enter') return
@@ -585,7 +597,7 @@ export function CaptureScreen() {
                 {itemFlags(item).map((flag) => <p key={flag} className="error" data-testid="item-flag">{flag}</p>)}
                 <div className="portion-chips">
                   {portionChoices(item.name, item.unit || 'each', { quantity: item.quantity, qtyLow: item.qtyLow, qtyHigh: item.qtyHigh }).map((choice) => (
-                    <button key={choice.label} type="button" className={item.quantity === choice.quantity ? 'is-on' : ''} onClick={() => updateItem(index, applyPortion(item, choice.quantity))}>{choice.label}</button>
+                    <button key={choice.label} type="button" className={item.quantity === choice.quantity && (choice.unit ?? item.unit) === item.unit ? 'is-on' : ''} onClick={() => updateItem(index, choosePortion(item, choice))}>{choice.label}</button>
                   ))}
                 </div>
               </div>
