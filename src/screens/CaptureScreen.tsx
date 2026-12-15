@@ -234,7 +234,14 @@ export function CaptureScreen() {
     })
   }
 
+  function clearVoiceIntent() {
+    armVoice.current = false
+    sessionStorage.removeItem(VOICE_START)
+    sessionStorage.removeItem(VOICE_ARM)
+  }
+
   function begin(action: () => Promise<void>) {
+    clearVoiceIntent()
     if (!consented) {
       pendingAction.current = action
       setPhase('consent')
@@ -247,7 +254,7 @@ export function CaptureScreen() {
     localStorage.setItem(consentKey(profileId), 'yes')
     const action = pendingAction.current
     pendingAction.current = null
-    const startMic = armVoice.current
+    const startMic = armVoice.current && !action
     armVoice.current = false
     if (startMic) sessionStorage.setItem(VOICE_START, '1')
     if (action) run(action)
@@ -459,7 +466,7 @@ export function CaptureScreen() {
         <h1>Send this capture?</h1>
         <p data-testid="consent-copy">A photo, note, or voice recording goes to your capture worker, then to Google Gemini, so it can suggest records. Voice audio is sent to Rally’s server for transcription by Google Gemini. It is not stored, and it is discarded after transcription. The worker is not supposed to store the image. Nothing is written on this phone until you confirm.</p>
         <Button testId="consent-agree" onClick={agree}>I agree for this profile</Button>
-        <Button tone="ghost" onClick={() => { pendingAction.current = null; setPhase('landing') }}>Not now</Button>
+        <Button tone="ghost" onClick={() => { clearVoiceIntent(); pendingAction.current = null; setPhase('landing') }}>Not now</Button>
       </main>
     )
   }
@@ -573,7 +580,7 @@ export function CaptureScreen() {
                 <Button type="submit">Apply</Button>
               </form>
             ) : null}
-            <VoiceButton onText={(text, cost) => { if (cost != null) setVoiceCost(cost); void acceptVoice(text).catch((caught: Error) => setError(caught.message)) }} />
+            <VoiceButton autoStart={false} onText={(text, cost) => { if (cost != null) setVoiceCost(cost); void acceptVoice(text).catch((caught: Error) => setError(caught.message)) }} />
             {bowlAddonChoices(foods) ? (
               <div className="portion-chips" data-testid="bowl-addons">
                 {bowlAddonChoices(foods)?.map((choice) => (
@@ -759,7 +766,7 @@ export function CaptureScreen() {
         <Link to="/move">Manual workout</Link>
         <Link to="/body">Manual weight</Link>
       </nav>
-      {undoReady ? <div className="toast" data-testid="capture-toast" role="status"><Icon name="check" /><span>Logged</span><button type="button" data-testid="undo-capture" onClick={() => void undo()}>Undo</button></div> : null}
+      {undoReady ? <div className="toast capture-undo" data-testid="capture-toast" role="status"><Icon name="check" /><span>Logged</span><button type="button" data-testid="undo-capture" onClick={() => void undo()}>Undo</button></div> : null}
       {import.meta.env.DEV ? (
         <details>
           <summary>Test stubs</summary>

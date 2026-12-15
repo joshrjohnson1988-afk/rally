@@ -462,7 +462,14 @@ textarea { min-height: 84px; resize: vertical; }
   overflow: auto;
   padding-bottom: 12px;
 }
-.toast.eat-undo { bottom: calc(76px + var(--safe-bot)); }
+.toast.eat-undo, .toast.capture-undo { bottom: calc(76px + var(--safe-bot)); }
+.page.capture-page:has(.capture-undo) {
+  box-sizing: border-box;
+  height: calc(100dvh - 148px - var(--safe-bot));
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
 .voice-box { display: flex; flex-direction: column; gap: 8px; align-items: stretch; width: 100%; }
 .voice-box .btn { width: 100%; }
 .voice-live { color: var(--danger, #c4493a); font-weight: 700; }

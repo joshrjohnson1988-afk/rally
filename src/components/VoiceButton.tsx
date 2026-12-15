@@ -13,7 +13,7 @@ interface SpeechRec {
   onend: () => void
 }
 
-export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 0 }: { onText: (text: string, costUsd?: number) => void; testId?: string; gate?: () => boolean; startSignal?: number }) {
+export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 0, autoStart = true }: { onText: (text: string, costUsd?: number) => void; testId?: string; gate?: () => boolean; startSignal?: number; autoStart?: boolean }) {
   const [phase, setPhase] = useState<'idle' | 'recording' | 'working'>('idle')
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
@@ -22,10 +22,10 @@ export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 
   const stopRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    if (sessionStorage.getItem(VOICE_START) !== '1') return
+    if (!autoStart || sessionStorage.getItem(VOICE_START) !== '1') return
     sessionStorage.removeItem(VOICE_START)
     void start().catch((caught: Error) => setError(caught.message))
-  }, [startSignal])
+  }, [startSignal, autoStart])
   useEffect(() => {
     if (phase !== 'recording') return
     const started = Date.now()
