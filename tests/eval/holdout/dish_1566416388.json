@@ -1,0 +1,59 @@
+{
+  "dishId": "dish_1566416388",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 259.87,
+  "mealProtein": 5.2,
+  "mealFat": 12.18,
+  "mealCarbs": 34.87,
+  "massG": 315.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1566416388. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1566416388/rgb.png",
+  "items": [
+    {
+      "name": "salt",
+      "grams": 0.98,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 129.0,
+      "kcal": 181.89,
+      "protein": 2.71,
+      "fat": 8.77,
+      "carbs": 23.22,
+      "ingredientId": "ingr_0000000433"
+    },
+    {
+      "name": "olive oil",
+      "grams": 3.13,
+      "kcal": 27.67,
+      "protein": 0.0,
+      "fat": 3.13,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "eggplant",
+      "grams": 98.04,
+      "kcal": 24.31,
+      "protein": 0.98,
+      "fat": 0.2,
+      "carbs": 5.78,
+      "ingredientId": "ingr_0000000335"
+    },
+    {
+      "name": "green beans",
+      "grams": 83.85,
+      "kcal": 25.99,
+      "protein": 1.51,
+      "fat": 0.08,
+      "carbs": 5.87,
+      "ingredientId": "ingr_0000000043"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bedtimeMinutes, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
-import { isNightSnack } from './food.ts'
+import { bedtimeMinutes, formatFriendlyDate, formatLocalDateTime, isBedtimeHit, programWeekIndex, weekStart } from './dates.ts'
+import { isNightSnack, recentFoods } from './food.ts'
 import { deriveWeekGoals, evaluateWeekGoal } from './goals.ts'
 import { suggestCalories, suggestProtein, suggestWaterMl } from './nutrition.ts'
 import { bedtimeStreak, sodaFreeStreak, workoutWeekStreak } from './streaks.ts'
@@ -77,6 +77,23 @@ describe('dates', () => {
     expect(weekStart('2027-01-01', 1)).toBe('2026-12-28')
     expect(programWeekIndex('2026-12-14', '2026-12-16', 1)).toBe(1)
     expect(programWeekIndex('2026-12-14', '2026-12-21', 1)).toBe(2)
+  })
+
+  it('formats a calendar date without using an ISO string', () => {
+    expect(formatFriendlyDate('2026-12-14')).toBe('Dec 14, 2026')
+    expect(formatFriendlyDate('2026-12-05T12:00:00.000Z')).toBe('Dec 5, 2026')
+  })
+
+  it('formats a usage timestamp in local time, not the UTC clock', () => {
+    const iso = '2026-12-14T05:06:00.000Z'
+    const date = new Date(iso)
+    const hour = date.getHours()
+    const suffix = hour >= 12 ? 'PM' : 'AM'
+    const shown = hour % 12 || 12
+    const minute = String(date.getMinutes()).padStart(2, '0')
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    expect(formatLocalDateTime(iso)).toBe(`${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()} ${shown}:${minute} ${suffix}`)
+    if (date.getTimezoneOffset() !== 0) expect(formatLocalDateTime(iso)).not.toBe('Dec 14, 2026 5:06 AM')
   })
 
   it('treats after-midnight bedtimes as later than 10:30 PM', () => {
@@ -290,6 +307,24 @@ function sleep(date: string, bedtime: string): SleepEntry {
     updatedAt: at(2026, 12, 14, 22),
   }
 }
+
+describe('recent foods', () => {
+  it('keeps the per-serving base after a quantity edit', () => {
+    const logged = food('2026-12-14', 'lunch', at(2026, 12, 14, 12))
+    logged.name = 'Chicken Burrito Bowl'
+    logged.calories = 1140
+    logged.protein = 62
+    logged.quantity = 2
+    logged.servingLabel = '1 serving'
+    const recent = recentFoods([logged])
+    expect(recent).toHaveLength(1)
+    expect(recent[0]?.calories).toBe(570)
+    expect(recent[0]?.protein).toBe(31)
+    expect(recent[0]?.quantity).toBe(1)
+    expect(recent[0]?.servingLabel).toBe('1 serving')
+    expect(recent[0]?.calories).not.toBe(1140)
+  })
+})
 
 function food(date: string, meal: FoodEntry['meal'], loggedAt: string): FoodEntry {
   return {

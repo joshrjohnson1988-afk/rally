@@ -32,7 +32,7 @@ export function mergeCheckIns(weights: WeightEntry[], measurements: MeasurementE
   }
   for (const weight of weights) {
     const item = row(weight.date)
-    item.weightKg = weight.weightKg
+    if (weight.weightKg > 0) item.weightKg = weight.weightKg
     item.bodyFatPct = weight.bodyFatPct
     item.muscleKg = weight.muscleKg
     item.bmi = weight.bmi

@@ -1,0 +1,68 @@
+{
+  "dishId": "dish_1561406817",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 273.39,
+  "mealProtein": 6.8,
+  "mealFat": 0.96,
+  "mealCarbs": 57.74,
+  "massG": 243.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1561406817. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1561406817/rgb.png",
+  "items": [
+    {
+      "name": "carrot",
+      "grams": 34.5,
+      "kcal": 14.15,
+      "protein": 0.31,
+      "fat": 0.07,
+      "carbs": 3.45,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "olive oil",
+      "grams": 0.35,
+      "kcal": 3.05,
+      "protein": 0.0,
+      "fat": 0.35,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "couscous",
+      "grams": 79.0,
+      "kcal": 88.48,
+      "protein": 3.0,
+      "fat": 0.16,
+      "carbs": 18.17,
+      "ingredientId": "ingr_0000000472"
+    },
+    {
+      "name": "salt",
+      "grams": 0.13,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "pepper",
+      "grams": 0.02,
+      "kcal": 0.01,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "white rice",
+      "grams": 129.0,
+      "kcal": 167.7,
+      "protein": 3.48,
+      "fat": 0.39,
+      "carbs": 36.12,
+      "ingredientId": "ingr_0000000026"
+    }
+  ]
+}

@@ -4,6 +4,8 @@ import { addDays, formatShortDate, todayIso, weekStart } from '../domain/dates.t
 import { MEAL_LABEL } from '../domain/types.ts'
 import { mealAlternatives } from '../meals/generate.ts'
 import type { Recipe } from '../meals/types.ts'
+import { DEFAULT_USUAL, mergePortionMemory, writePortionMemory } from '../nutrition/engine.ts'
+import { householdPlanAvailable, shouldReplaceWithSuggestions, SUGGEST_PROMPT } from '../nutrition/planActions.ts'
 import { useRally } from '../state/store.tsx'
 
 export function PlanScreen() {
@@ -15,8 +17,10 @@ export function PlanScreen() {
   if (!data) return null
   const start = addDays(weekStart(todayIso(), data.settings.weekStartsOn), offset * 7)
   const plans = data.mealPlans.filter((plan) => plan.weekStart === start)
-  const plan = plans.find((item) => item.generatorId === 'import') ?? plans[0]
+  const plan = plans.find((item) => item.generatorId === 'household-dec-2026') ?? plans.find((item) => item.generatorId === 'import') ?? plans[0]
   const imported = plan?.generatorId === 'import'
+  const household = plan?.generatorId === 'household-dec-2026'
+  const libraryPlan = Boolean(plan && !imported && !household)
   const request = {
     weekStart: start,
     calorieTarget: data.settings.calorieTarget,
@@ -33,11 +37,23 @@ export function PlanScreen() {
         <button type="button" className="icon-btn" aria-label="Previous week" onClick={() => setOffset((value) => value - 1)}>‹</button>
         <div>
           <h1>Meals</h1>
-          <p className="kicker">{formatShortDate(start)} · {imported ? 'Imported plan' : plan ? 'Suggested' : 'No plan'}</p>
+          <p className="kicker">{formatShortDate(start)} · {household ? 'Household plan' : imported ? 'Imported plan' : plan ? 'Suggested' : 'No plan'}</p>
         </div>
         <button type="button" className="icon-btn" aria-label="Next week" onClick={() => setOffset((value) => value + 1)}>›</button>
       </header>
       <p className="lede">The family plan lives here. Import a week from a link. Suggest meals only if you want a fallback from the built-in library.</p>
+      <div className="stack" data-testid="plan-actions">
+        {householdPlanAvailable(todayIso()) ? <Button testId="household-plan" onClick={() => { writePortionMemory(mergePortionMemory(data.profile.id, DEFAULT_USUAL)); void rally.saveHouseholdPlan() }}>Add the Dec 14–24 plan</Button> : null}
+        <Button tone="ghost" testId="generate-plan" onClick={() => {
+          if (!shouldReplaceWithSuggestions(window.confirm(SUGGEST_PROMPT))) return
+          setSuggesting(true)
+          void rally.generateMeals(start).finally(() => setSuggesting(false))
+        }}>
+          {suggesting ? 'Suggesting…' : libraryPlan ? 'Suggest again' : 'Suggest meals'}
+        </Button>
+        {plan ? <Button tone="ghost" testId="clear-week-plan" onClick={() => void rally.clearWeekPlan(start)}>Clear this week's plan</Button> : null}
+        <Button tone="ghost" testId="household-targets" onClick={() => void rally.saveSettings({ calorieTarget: 2050, proteinTargetG: 170 })}>Use 2,050 kcal and 170 g protein on this profile</Button>
+      </div>
       {!plan ? (
         <Empty title="No plan this week" body="Paste a setup link that includes mealPlan, or suggest a week from the library." />
       ) : null}
@@ -53,20 +69,19 @@ export function PlanScreen() {
                   <span>{MEAL_LABEL[meal.slot]}</span>
                   <strong>{meal.name}</strong>
                   {meal.portion ? <p>{meal.portion}</p> : null}
-                  <p className="muted">{meal.calories} cal · {meal.protein}g protein{meal.ingredients.length ? ` · ${meal.ingredients.join(', ')}` : ''}</p>
+                  <p className="muted">{meal.skipped ? 'Skipped · not eaten. ' : meal.substituted ? `Substituted${meal.originalName ? ` for ${meal.originalName}` : ''}. ` : 'Planned. '}{meal.calories} cal · {meal.protein}g protein{meal.ingredients.length ? ` · ${meal.ingredients.join(', ')}` : ''}</p>
                 </div>
                 <div className="pair">
-                  {!imported ? <button type="button" onClick={() => setSwap({ planId: plan.id, mealId: meal.id, slot: meal.slot })}>Swap</button> : null}
-                  <button type="button" data-testid="ate-this" disabled={eaten} onClick={() => void rally.logPlannedMeal(plan.id, meal.id)}>{eaten ? 'Ate' : 'Ate this'}</button>
+                  <button type="button" onClick={() => setSwap({ planId: plan.id, mealId: meal.id, slot: meal.slot })}>Swap</button>
+                  <button type="button" data-testid="plan-half" onClick={() => void rally.scalePlannedPortion(plan.id, meal.id, (meal.scale ?? 1) === 0.5 ? 1 : 0.5)}>{(meal.scale ?? 1) === 0.5 ? 'Full portion' : 'Half portion'}</button>
+                  <button type="button" className="text-btn" onClick={() => void rally.skipPlannedMeal(plan.id, meal.id)}>{meal.skipped ? 'Unskip' : 'Skip'}</button>
+                  <button type="button" data-testid="ate-this" disabled={eaten || meal.skipped} onClick={() => void rally.logPlannedMeal(plan.id, meal.id)}>{eaten ? 'Ate' : 'Ate this'}</button>
                 </div>
               </article>
             )
           })}
         </section>
       ))}
-      <Button tone="ghost" testId="generate-plan" onClick={() => { setSuggesting(true); void rally.generateMeals(start).finally(() => setSuggesting(false)) }}>
-        {suggesting ? 'Suggesting…' : plan && !imported ? 'Suggest again' : 'Suggest meals'}
-      </Button>
       {swap ? (
         <section className="card">
           <header className="row-head"><h2>Swap</h2><button type="button" className="text-btn" onClick={() => setSwap(null)}>Close</button></header>

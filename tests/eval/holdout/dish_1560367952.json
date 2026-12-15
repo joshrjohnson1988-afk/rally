@@ -1,0 +1,95 @@
+{
+  "dishId": "dish_1560367952",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 414.73,
+  "mealProtein": 24.94,
+  "mealFat": 21.07,
+  "mealCarbs": 45.96,
+  "massG": 221.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560367952. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560367952/rgb.png",
+  "items": [
+    {
+      "name": "fish",
+      "grams": 54.01,
+      "kcal": 48.61,
+      "protein": 9.94,
+      "fat": 7.02,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000049"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 27.0,
+      "kcal": 6.21,
+      "protein": 0.78,
+      "fat": 0.11,
+      "carbs": 0.97,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "pizza",
+      "grams": 125.0,
+      "kcal": 332.5,
+      "protein": 13.75,
+      "fat": 12.12,
+      "carbs": 41.25,
+      "ingredientId": "ingr_0000000380"
+    },
+    {
+      "name": "onions",
+      "grams": 2.16,
+      "kcal": 0.86,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.19,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "country rice",
+      "grams": 10.8,
+      "kcal": 16.42,
+      "protein": 0.42,
+      "fat": 0.73,
+      "carbs": 3.41,
+      "ingredientId": "ingr_0000000534"
+    },
+    {
+      "name": "olive oil",
+      "grams": 1.08,
+      "kcal": 9.55,
+      "protein": 0.0,
+      "fat": 1.08,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "salt",
+      "grams": 0.14,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.27,
+      "kcal": 0.4,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.09,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "green onions",
+      "grams": 0.54,
+      "kcal": 0.17,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000535"
+    }
+  ]
+}

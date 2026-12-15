@@ -66,6 +66,8 @@ export interface SetupFile {
   settings?: {
     calorieTarget?: number
     proteinTargetG?: number
+    carbsTargetG?: number
+    fatTargetG?: number
     waterTargetOz?: number
     waterTargetMl?: number
     bedtimeTarget?: string
@@ -230,6 +232,8 @@ export function materializeSetup(
     profileId,
     calorieTarget: settingsInput.calorieTarget ?? suggestion.suggested,
     proteinTargetG: settingsInput.proteinTargetG ?? suggestProtein(weightKg, cutting),
+    carbsTargetG: settingsInput.carbsTargetG,
+    fatTargetG: settingsInput.fatTargetG,
     waterTargetMl: settingsInput.waterTargetMl ?? (settingsInput.waterTargetOz != null ? displayWaterToMl(settingsInput.waterTargetOz, 'us') : suggestWaterMl(weightKg)),
     bedtimeTarget: settingsInput.bedtimeTarget ?? bedtimeGoal?.targetTime ?? '22:30',
     bedtimeNightsTarget: settingsInput.bedtimeNights ?? bedtimeGoal?.perWeek ?? 5,

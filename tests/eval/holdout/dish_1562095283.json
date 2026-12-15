@@ -1,0 +1,95 @@
+{
+  "dishId": "dish_1562095283",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 229.52,
+  "mealProtein": 5.27,
+  "mealFat": 19.75,
+  "mealCarbs": 11.77,
+  "massG": 197.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1562095283. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1562095283/rgb.png",
+  "items": [
+    {
+      "name": "onions",
+      "grams": 14.2,
+      "kcal": 5.68,
+      "protein": 0.16,
+      "fat": 0.01,
+      "carbs": 1.28,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 23.66,
+      "kcal": 2.37,
+      "protein": 0.24,
+      "fat": 0.0,
+      "carbs": 0.47,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "mustard",
+      "grams": 1.18,
+      "kcal": 0.73,
+      "protein": 0.04,
+      "fat": 0.04,
+      "carbs": 0.07,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "salt",
+      "grams": 0.59,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "garlic",
+      "grams": 1.18,
+      "kcal": 1.76,
+      "protein": 0.08,
+      "fat": 0.01,
+      "carbs": 0.39,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "sun dried tomatoes",
+      "grams": 9.47,
+      "kcal": 24.42,
+      "protein": 1.33,
+      "fat": 0.28,
+      "carbs": 5.3,
+      "ingredientId": "ingr_0000000457"
+    },
+    {
+      "name": "vinegar",
+      "grams": 9.47,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 118.32,
+      "kcal": 27.21,
+      "protein": 3.43,
+      "fat": 0.47,
+      "carbs": 4.26,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "olive oil",
+      "grams": 18.93,
+      "kcal": 167.35,
+      "protein": 0.0,
+      "fat": 18.93,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    }
+  ]
+}

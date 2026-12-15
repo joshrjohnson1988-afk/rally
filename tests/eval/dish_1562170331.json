@@ -1,0 +1,49 @@
+{
+  "dishId": "dish_1562170331",
+  "cafe": 1,
+  "mealKcal": 263.83,
+  "mealProtein": 3.48,
+  "mealFat": 5.29,
+  "mealCarbs": 54.54,
+  "massG": 400.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1562170331. dish-level measured totals. Imagery: realsense_overhead/dish_1562170331/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1562170331/rgb.png",
+  "items": [
+    {
+      "name": "watermelon",
+      "grams": 48.0,
+      "kcal": 14.4,
+      "protein": 0.29,
+      "fat": 0.1,
+      "carbs": 3.65,
+      "ingredientId": "ingr_0000000121"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 67.0,
+      "kcal": 94.47,
+      "protein": 1.41,
+      "fat": 4.56,
+      "carbs": 12.06,
+      "ingredientId": "ingr_0000000433"
+    },
+    {
+      "name": "berries",
+      "grams": 178.0,
+      "kcal": 101.46,
+      "protein": 1.25,
+      "fat": 0.53,
+      "carbs": 24.92,
+      "ingredientId": "ingr_0000000013"
+    },
+    {
+      "name": "pineapple",
+      "grams": 107.0,
+      "kcal": 53.5,
+      "protein": 0.54,
+      "fat": 0.11,
+      "carbs": 13.91,
+      "ingredientId": "ingr_0000000038"
+    }
+  ]
+}

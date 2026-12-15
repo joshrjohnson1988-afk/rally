@@ -92,8 +92,35 @@ export function formatPrettyDate(iso: string): string {
   })
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** Calendar date as "Dec 14, 2026", independent of the browser locale. */
+export function formatFriendlyDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  if (!match) return iso
+  const month = MONTHS[Number(match[2]) - 1]
+  if (!month) return iso
+  return `${month} ${Number(match[3])}, ${match[1]}`
+}
+
+/** Local date and time for an ISO timestamp. The UTC clock in the string is not shown. */
+export function formatLocalDateTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return formatFriendlyDate(iso)
+  const month = MONTHS[date.getMonth()]
+  if (!month) return formatFriendlyDate(iso)
+  const hour = date.getHours()
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const shown = hour % 12 || 12
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${month} ${date.getDate()}, ${date.getFullYear()} ${shown}:${minute} ${suffix}`
+}
+
 export function formatShortDate(iso: string): string {
-  return parseISODate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  if (!match) return parseISODate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const month = MONTHS[Number(match[2]) - 1]
+  return month ? `${month} ${Number(match[3])}` : iso
 }
 
 export function formatTimeLabel(hhmm: string): string {
@@ -119,10 +146,12 @@ export function greetingForHour(hour: number): string {
   return 'Good night'
 }
 
-export function defaultMealForHour(hour: number): 'breakfast' | 'lunch' | 'dinner' | 'snack' {
-  if (hour < 10) return 'breakfast'
-  if (hour < 15) return 'lunch'
-  if (hour < 20) return 'dinner'
+/** Breakfast before 10:30, lunch until 3:00, dinner from 4:30, and a snack in the gap. */
+export function defaultMealForHour(hour: number, minute = 0): 'breakfast' | 'lunch' | 'dinner' | 'snack' {
+  const mins = hour * 60 + minute
+  if (mins < 10 * 60 + 30) return 'breakfast'
+  if (mins < 15 * 60) return 'lunch'
+  if (mins >= 16 * 60 + 30) return 'dinner'
   return 'snack'
 }
 

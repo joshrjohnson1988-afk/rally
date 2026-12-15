@@ -1,0 +1,94 @@
+{
+  "dishId": "dish_1573764183",
+  "cafe": 2,
+  "mealKcal": 226.76,
+  "mealProtein": 4.93,
+  "mealFat": 12.65,
+  "mealCarbs": 26.29,
+  "massG": 271.0,
+  "source": "Nutrition5k dish_metadata_cafe2.csv dish_1573764183. sum of published ingredient rows (dish-level calorie field is 0). Imagery: realsense_overhead/dish_1573764183/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1573764183/rgb.png",
+  "items": [
+    {
+      "name": "broccoli",
+      "grams": 57.41,
+      "kcal": 20.09,
+      "protein": 1.38,
+      "fat": 0.23,
+      "carbs": 4.02,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "olive oil",
+      "grams": 1.08,
+      "kcal": 9.52,
+      "protein": 0.0,
+      "fat": 1.08,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "bread crumbs",
+      "grams": 0.79,
+      "kcal": 3.12,
+      "protein": 0.1,
+      "fat": 0.04,
+      "carbs": 0.56,
+      "ingredientId": "ingr_0000000174"
+    },
+    {
+      "name": "mashed potatoes",
+      "grams": 100.48,
+      "kcal": 91.13,
+      "protein": 1.71,
+      "fat": 2.91,
+      "carbs": 15.17,
+      "ingredientId": "ingr_0000000254"
+    },
+    {
+      "name": "salt",
+      "grams": 0.01,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "butter",
+      "grams": 10.05,
+      "kcal": 72.04,
+      "protein": 0.08,
+      "fat": 8.14,
+      "carbs": 0.01,
+      "ingredientId": "ingr_0000000441"
+    },
+    {
+      "name": "jalapenos",
+      "grams": 0.72,
+      "kcal": 0.21,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.05,
+      "ingredientId": "ingr_0000000448"
+    },
+    {
+      "name": "chard",
+      "grams": 50.24,
+      "kcal": 9.55,
+      "protein": 0.9,
+      "fat": 0.1,
+      "carbs": 1.86,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "celery root",
+      "grams": 50.24,
+      "kcal": 21.1,
+      "protein": 0.75,
+      "fat": 0.15,
+      "carbs": 4.62,
+      "ingredientId": "ingr_0000000528"
+    }
+  ]
+}

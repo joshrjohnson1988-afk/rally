@@ -1,0 +1,23 @@
+{
+  "format": "rally-capture",
+  "kind": "food",
+  "confidence": 0.62,
+  "note": "Dev-only test stub. Not a live model response.",
+  "items": [
+    {
+      "recordType": "food",
+      "name": "Scrambled eggs",
+      "basis": "estimate",
+      "confidence": 0.62,
+      "calories": 280,
+      "caloriesLow": 220,
+      "caloriesHigh": 340,
+      "protein": 18,
+      "carbs": 2,
+      "fat": 20,
+      "portion": "3 eggs",
+      "quantity": 1,
+      "meal": "breakfast"
+    }
+  ]
+}

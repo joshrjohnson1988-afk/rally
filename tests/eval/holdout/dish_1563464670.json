@@ -1,0 +1,50 @@
+{
+  "dishId": "dish_1563464670",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 384.18,
+  "mealProtein": 18.15,
+  "mealFat": 13.65,
+  "mealCarbs": 47.48,
+  "massG": 156.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563464670. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563464670/rgb.png",
+  "items": [
+    {
+      "name": "cream cheese",
+      "grams": 23.0,
+      "kcal": 80.5,
+      "protein": 1.43,
+      "fat": 7.82,
+      "carbs": 1.26,
+      "ingredientId": "ingr_0000000495"
+    },
+    {
+      "name": "bagels",
+      "grams": 92.0,
+      "kcal": 230.0,
+      "protein": 9.29,
+      "fat": 1.38,
+      "carbs": 45.08,
+      "ingredientId": "ingr_0000000264"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 15.0,
+      "kcal": 1.5,
+      "protein": 0.15,
+      "fat": 0.0,
+      "carbs": 0.3,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "mozzarella cheese",
+      "grams": 26.0,
+      "kcal": 72.18,
+      "protein": 7.28,
+      "fat": 4.45,
+      "carbs": 0.83,
+      "ingredientId": "ingr_0000000243"
+    }
+  ]
+}

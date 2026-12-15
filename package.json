@@ -7,21 +7,30 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-repo.mjs",
+    "check": "node scripts/check-repo.mjs",
     "test": "vitest run",
-    "preview": "vite preview --host 127.0.0.1 --port 4173"
+    "test:overflow": "playwright test",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "e2e:live": "node worker/scripts/live-e2e.mjs",
+    "eval:capture": "node --experimental-strip-types scripts/eval-capture.ts",
+    "deploy:staging": "node scripts/deploy-staging.mjs",
+    "scan:dist": "node scripts/scan-dist.mjs"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.3.2",
     "@fontsource/outfit": "^5.3.1",
+    "@zxing/browser": "^0.2.1",
     "fflate": "^0.8.4",
     "idb": "^8.0.4",
+    "lucide-react": "^1.91.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
@@ -31,6 +40,7 @@
     "eslint-plugin-react-refresh": "^0.4.19",
     "fake-indexeddb": "^6.2.9",
     "globals": "^16.0.0",
+    "miniflare": "^5.20261208.1",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.30.1",
     "vite": "^6.3.5",

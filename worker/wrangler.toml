@@ -1,0 +1,21 @@
+name = "rally-capture"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+# Production Pages origin. Staging overrides this. Do not leave this empty in production.
+ALLOWED_ORIGIN = "https://joshrjohnson1988-afk.github.io"
+REQUIRE_BUDGET = "0"
+
+[[durable_objects.bindings]]
+name = "HOUSEHOLD"
+class_name = "HouseholdBudget"
+
+[[migrations]]
+tag = "v1"
+# Free plan rejects new_classes (error 10097). SQLite-backed classes are the supported migration.
+new_sqlite_classes = ["HouseholdBudget"]
+
+# Staging is the single worker in ../wrangler.assets.toml (name rally-staging).
+# Do not add an env.staging here. npm run deploy:staging publishes that file only.

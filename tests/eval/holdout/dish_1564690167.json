@@ -1,0 +1,176 @@
+{
+  "dishId": "dish_1564690167",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 251.78,
+  "mealProtein": 15.27,
+  "mealFat": 10.89,
+  "mealCarbs": 25.88,
+  "massG": 207.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564690167. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564690167/rgb.png",
+  "items": [
+    {
+      "name": "millet",
+      "grams": 2.72,
+      "kcal": 3.23,
+      "protein": 0.1,
+      "fat": 0.03,
+      "carbs": 0.64,
+      "ingredientId": "ingr_0000000513"
+    },
+    {
+      "name": "pepper",
+      "grams": 3.73,
+      "kcal": 1.49,
+      "protein": 0.07,
+      "fat": 0.01,
+      "carbs": 0.35,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 0.68,
+      "kcal": 0.16,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "arugula",
+      "grams": 31.08,
+      "kcal": 7.77,
+      "protein": 0.81,
+      "fat": 0.22,
+      "carbs": 1.15,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "steak",
+      "grams": 20.38,
+      "kcal": 55.23,
+      "protein": 5.09,
+      "fat": 3.87,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000010"
+    },
+    {
+      "name": "lentils",
+      "grams": 81.0,
+      "kcal": 92.34,
+      "protein": 7.29,
+      "fat": 0.32,
+      "carbs": 16.2,
+      "ingredientId": "ingr_0000000357"
+    },
+    {
+      "name": "vinegar",
+      "grams": 0.14,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "olive oil",
+      "grams": 6.06,
+      "kcal": 53.56,
+      "protein": 0.0,
+      "fat": 6.06,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 2.49,
+      "kcal": 0.42,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.14,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "salt",
+      "grams": 0.19,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.31,
+      "kcal": 0.46,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.1,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "chickpeas",
+      "grams": 12.43,
+      "kcal": 20.39,
+      "protein": 1.12,
+      "fat": 0.32,
+      "carbs": 3.36,
+      "ingredientId": "ingr_0000000187"
+    },
+    {
+      "name": "bell peppers",
+      "grams": 0.27,
+      "kcal": 0.11,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000033"
+    },
+    {
+      "name": "green beans",
+      "grams": 37.05,
+      "kcal": 11.49,
+      "protein": 0.67,
+      "fat": 0.04,
+      "carbs": 2.59,
+      "ingredientId": "ingr_0000000043"
+    },
+    {
+      "name": "ketchup",
+      "grams": 0.97,
+      "kcal": 1.08,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.25,
+      "ingredientId": "ingr_0000000113"
+    },
+    {
+      "name": "onions",
+      "grams": 0.68,
+      "kcal": 0.27,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "parsley",
+      "grams": 0.62,
+      "kcal": 0.23,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "pears",
+      "grams": 6.22,
+      "kcal": 3.56,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.94,
+      "ingredientId": "ingr_0000000213"
+    }
+  ]
+}

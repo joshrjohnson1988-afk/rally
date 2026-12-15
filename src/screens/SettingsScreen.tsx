@@ -2,14 +2,28 @@ import { useState } from 'react'
 import { ACTIVITY_LEVELS, suggestCalories } from '../domain/nutrition.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { formatWeight, mlToOz, ozToMl } from '../domain/units.ts'
+import { averageCaptureCost, captureUrl, exchangePassphrase, formatSpendUsd, readUsage, revokeSessions } from '../capture/client.ts'
+import { formatLocalDateTime } from '../domain/dates.ts'
+import { Icon } from '../components/Icon.tsx'
+import type { IconName } from '../components/Icon.tsx'
+import type { UsageReport } from '../capture/client.ts'
+import { backupSummary } from '../data/backup.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
+import { BUILD_SHA, checkForUpdate } from '../pwa/update.ts'
 
 export function SettingsScreen() {
   const rally = useRally()
   const data = rally.bundle
   const [setupText, setSetupText] = useState('')
   const [recalc, setRecalc] = useState('')
+  const [workerUrl, setWorkerUrl] = useState(captureUrl())
+  const [passphrase, setPassphrase] = useState('')
+  const [captureNote, setCaptureNote] = useState('')
+  const [spent, setSpent] = useState('')
+  const [usageError, setUsageError] = useState('')
+  const [usage, setUsage] = useState<UsageReport | null>(null)
+  const [updateNote, setUpdateNote] = useState('')
   if (!data) return null
   const units = data.profile.units
   const latest = data.weights.slice().sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -131,6 +145,16 @@ export function SettingsScreen() {
         </div>
         {rally.backupError ? <p className="error">{rally.backupError}</p> : null}
         {rally.backup ? (
+          <ul data-testid="backup-summary">
+            {Object.entries(rally.backup.summary ?? backupSummary(rally.backup)).map(([name, count]) => <li key={name}>{name}: {count} in this file</li>)}
+          </ul>
+        ) : null}
+        {rally.restoreSummary ? (
+          <ul data-testid="backup-verified">
+            {Object.entries(rally.restoreSummary.before).map(([name, count]) => <li key={name}>{name}: {count} in the file, {rally.restoreSummary?.after[name] ?? 0} on this phone</li>)}
+          </ul>
+        ) : null}
+        {rally.backup ? (
           <div className="pair">
             <Button onClick={() => void rally.applyBackup('merge')}>Merge</Button>
             <Button tone="danger" onClick={() => void rally.applyBackup('replace')}>Replace all</Button>
@@ -144,7 +168,69 @@ export function SettingsScreen() {
         {rally.setupError ? <p className="error">{rally.setupError}</p> : null}
         <Button tone="soft" testId="settings-import-setup" onClick={() => rally.stageSetupText(setupText)}>Import</Button>
       </section>
+      <section className="card">
+        <h2>AI Capture</h2>
+        <p className="muted">Your passphrase stays on the worker. This browser keeps an HttpOnly session cookie, not the passphrase.</p>
+        <Field label="Worker URL">
+          <input value={workerUrl} placeholder="https://rally-capture.example.workers.dev" onChange={(event) => setWorkerUrl(event.target.value)} onBlur={() => localStorage.setItem('rally-capture-url', workerUrl.trim())} />
+        </Field>
+        <Field label="Household passphrase">
+          <input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="current-password" />
+        </Field>
+        <div className="pair">
+          <Button tone="soft" onClick={() => void exchangePassphrase(passphrase).then(() => { setPassphrase(''); setCaptureNote('Connected.') }).catch((error: Error) => setCaptureNote(error.message))}>Connect</Button>
+          <Button tone="ghost" testId="read-usage" onClick={() => void readUsage().then((report) => { setUsage(report); setUsageError(''); setSpent(report ? '' : 'No usage yet.') }).catch((error: Error) => { setUsage(null); setSpent(''); setUsageError(error.message || 'Could not read usage.') })}>Usage</Button>
+        </div>
+        <div className="signout-row">
+          <Button tone="danger" onClick={() => void revokeSessions().then(() => setCaptureNote('Signed out on every device. Connect again on this phone.'))}>Sign out all devices</Button>
+        </div>
+        {captureNote ? <p className={captureNote.includes("isn't set up") ? 'error' : 'muted'} data-testid="capture-note">{captureNote}</p> : null}
+        {usageError ? <p className="error" data-testid="usage-error">{usageError}</p> : null}
+        {spent ? <p className="muted" data-testid="usage-status">{spent}</p> : null}
+        {usage ? <UsageDash usage={usage} /> : null}
+      </section>
+      <p className="fine" data-testid="app-version">Version {BUILD_SHA}</p>
+      <Button tone="ghost" testId="check-update" onClick={() => void checkForUpdate().then((result) => setUpdateNote(result === 'current' ? 'You’re up to date.' : result === 'unavailable' ? 'Couldn’t reach the server.' : 'Updating…'))}>Check for update</Button>
+      {updateNote ? <p className="muted">{updateNote}</p> : null}
       <p className="fine">Latest weight used for estimates: {latest ? formatWeight(latest.weightKg, units) : 'none yet'}.</p>
     </main>
   )
+}
+
+const CATEGORY_ICON: Record<string, IconName> = { photo: 'camera', text: 'text', voice: 'voice', barcode: 'barcode' }
+
+function UsageDash({ usage }: { usage: UsageReport }) {
+  const remaining = usage.remainingUsd ?? Math.max(0, usage.capUsd - usage.spentUsd)
+  const captures = usage.captures ?? 0
+  const average = averageCaptureCost(usage.spentUsd, captures)
+  const width = Math.min(100, usage.capUsd > 0 ? (usage.spentUsd / usage.capUsd) * 100 : 0)
+  return (
+    <div data-testid="ai-usage" className="usage-dash">
+      <p className="kicker">Estimate only, not the Google invoice.</p>
+      <p>{formatSpendUsd(usage.spentUsd)} of ${usage.capUsd.toFixed(0)}</p>
+      <div className="meter" data-testid="spend-bar" aria-hidden="true"><span style={{ width: `${width}%` }} /></div>
+      <div className="usage-stats">
+        <span>Remaining ${remaining.toFixed(2)}</span>
+        <span>{captures} captures this month</span>
+        <span>{average == null ? 'No average yet' : `Avg $${average.toFixed(4)}`}</span>
+      </div>
+      <ul className="usage-recent">
+        {(usage.recent ?? []).map((row) => {
+          const category = row.category ?? (row.note === 'photo' || row.note === 'text' || row.note === 'voice' || row.note === 'barcode' ? row.note : 'text')
+          return (
+            <li key={`${row.at}-${category}`}>
+              <Icon name={CATEGORY_ICON[category] ?? 'text'} size={16} />
+              <span>{category}</span>
+              <span className="muted">{formatUsageWhen(row.at)}</span>
+              <strong>${row.usd.toFixed(4)}</strong>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+function formatUsageWhen(iso: string): string {
+  return formatLocalDateTime(iso)
 }

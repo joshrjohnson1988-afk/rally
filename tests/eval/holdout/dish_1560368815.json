@@ -1,0 +1,158 @@
+{
+  "dishId": "dish_1560368815",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 400.34,
+  "mealProtein": 11.47,
+  "mealFat": 33.13,
+  "mealCarbs": 21.28,
+  "massG": 442.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560368815. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560368815/rgb.png",
+  "items": [
+    {
+      "name": "mixed greens",
+      "grams": 26.35,
+      "kcal": 7.38,
+      "protein": 0.58,
+      "fat": 0.11,
+      "carbs": 1.4,
+      "ingredientId": "ingr_0000000029"
+    },
+    {
+      "name": "carrot",
+      "grams": 10.54,
+      "kcal": 4.32,
+      "protein": 0.09,
+      "fat": 0.02,
+      "carbs": 1.05,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "arugula",
+      "grams": 39.53,
+      "kcal": 9.88,
+      "protein": 1.03,
+      "fat": 0.28,
+      "carbs": 1.46,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "mustard",
+      "grams": 1.91,
+      "kcal": 1.17,
+      "protein": 0.07,
+      "fat": 0.06,
+      "carbs": 0.11,
+      "ingredientId": "ingr_0000000126"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.54,
+      "kcal": 0.81,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.18,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "radishes",
+      "grams": 17.42,
+      "kcal": 2.79,
+      "protein": 0.12,
+      "fat": 0.02,
+      "carbs": 0.59,
+      "ingredientId": "ingr_0000000073"
+    },
+    {
+      "name": "blueberries",
+      "grams": 17.42,
+      "kcal": 9.96,
+      "protein": 0.12,
+      "fat": 0.05,
+      "carbs": 2.51,
+      "ingredientId": "ingr_0000000201"
+    },
+    {
+      "name": "eggplant",
+      "grams": 81.37,
+      "kcal": 20.18,
+      "protein": 0.81,
+      "fat": 0.16,
+      "carbs": 4.8,
+      "ingredientId": "ingr_0000000335"
+    },
+    {
+      "name": "vinegar",
+      "grams": 13.98,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "tofu",
+      "grams": 45.0,
+      "kcal": 32.85,
+      "protein": 3.6,
+      "fat": 2.16,
+      "carbs": 0.85,
+      "ingredientId": "ingr_0000000050"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 108.86,
+      "kcal": 25.04,
+      "protein": 3.16,
+      "fat": 0.44,
+      "carbs": 3.92,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "olive oil",
+      "grams": 28.77,
+      "kcal": 254.35,
+      "protein": 0.0,
+      "fat": 28.77,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "pumpkin seeds",
+      "grams": 5.27,
+      "kcal": 23.51,
+      "protein": 1.0,
+      "fat": 1.0,
+      "carbs": 2.85,
+      "ingredientId": "ingr_0000000531"
+    },
+    {
+      "name": "asparagus",
+      "grams": 30.0,
+      "kcal": 6.12,
+      "protein": 0.66,
+      "fat": 0.03,
+      "carbs": 1.17,
+      "ingredientId": "ingr_0000000014"
+    },
+    {
+      "name": "salt",
+      "grams": 1.85,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "lettuce",
+      "grams": 13.18,
+      "kcal": 1.98,
+      "protein": 0.18,
+      "fat": 0.03,
+      "carbs": 0.38,
+      "ingredientId": "ingr_0000000030"
+    }
+  ]
+}

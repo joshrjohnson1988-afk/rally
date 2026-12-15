@@ -1,0 +1,122 @@
+{
+  "dishId": "dish_1564686740",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 399.8,
+  "mealProtein": 13.2,
+  "mealFat": 21.23,
+  "mealCarbs": 40.11,
+  "massG": 221.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1564686740. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1564686740/rgb.png",
+  "items": [
+    {
+      "name": "olive oil",
+      "grams": 8.49,
+      "kcal": 75.05,
+      "protein": 0.0,
+      "fat": 8.49,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "olives",
+      "grams": 25.0,
+      "kcal": 28.75,
+      "protein": 0.2,
+      "fat": 2.67,
+      "carbs": 1.57,
+      "ingredientId": "ingr_0000000012"
+    },
+    {
+      "name": "pepper",
+      "grams": 0.27,
+      "kcal": 0.11,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 8.49,
+      "kcal": 1.53,
+      "protein": 0.08,
+      "fat": 0.02,
+      "carbs": 0.33,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "lettuce",
+      "grams": 21.22,
+      "kcal": 3.18,
+      "protein": 0.3,
+      "fat": 0.04,
+      "carbs": 0.62,
+      "ingredientId": "ingr_0000000030"
+    },
+    {
+      "name": "cheese pizza",
+      "grams": 105.0,
+      "kcal": 279.19,
+      "protein": 11.76,
+      "fat": 9.87,
+      "carbs": 35.17,
+      "ingredientId": "ingr_0000000011"
+    },
+    {
+      "name": "mixed greens",
+      "grams": 31.84,
+      "kcal": 8.91,
+      "protein": 0.7,
+      "fat": 0.13,
+      "carbs": 1.69,
+      "ingredientId": "ingr_0000000029"
+    },
+    {
+      "name": "lime",
+      "grams": 1.06,
+      "kcal": 0.32,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.11,
+      "ingredientId": "ingr_0000000367"
+    },
+    {
+      "name": "salt",
+      "grams": 0.53,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "vinegar",
+      "grams": 4.24,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "onions",
+      "grams": 4.24,
+      "kcal": 1.7,
+      "protein": 0.05,
+      "fat": 0.0,
+      "carbs": 0.38,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 10.61,
+      "kcal": 1.06,
+      "protein": 0.11,
+      "fat": 0.0,
+      "carbs": 0.21,
+      "ingredientId": "ingr_0000000031"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "dishId": "dish_1558636980",
+  "cafe": 1,
+  "mealKcal": 222.78,
+  "mealProtein": 4.42,
+  "mealFat": 4.74,
+  "mealCarbs": 47.01,
+  "massG": 397.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1558636980. dish-level measured totals. Imagery: realsense_overhead/dish_1558636980/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1558636980/rgb.png",
+  "items": [
+    {
+      "name": "apple",
+      "grams": 117.0,
+      "kcal": 60.84,
+      "protein": 0.35,
+      "fat": 0.23,
+      "carbs": 16.38,
+      "ingredientId": "ingr_0000000054"
+    },
+    {
+      "name": "grapes",
+      "grams": 88.0,
+      "kcal": 60.72,
+      "protein": 0.62,
+      "fat": 0.18,
+      "carbs": 15.84,
+      "ingredientId": "ingr_0000000440"
+    },
+    {
+      "name": "carrot",
+      "grams": 95.0,
+      "kcal": 38.95,
+      "protein": 0.85,
+      "fat": 0.19,
+      "carbs": 9.5,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 89.0,
+      "kcal": 16.02,
+      "protein": 0.8,
+      "fat": 0.18,
+      "carbs": 3.47,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "almonds",
+      "grams": 8.0,
+      "kcal": 46.25,
+      "protein": 1.79,
+      "fat": 3.96,
+      "carbs": 1.82,
+      "ingredientId": "ingr_0000000077"
+    }
+  ]
+}

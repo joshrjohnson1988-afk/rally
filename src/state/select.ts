@@ -42,7 +42,7 @@ export function profileBundle(db: LoadedDatabase, profileId: string | null): Pro
     measurements: db.measurements.filter((item) => item.profileId === profileId),
     sleep: db.sleep.filter((item) => item.profileId === profileId),
     steps: db.steps.filter((item) => item.profileId === profileId),
-    mealPlans: db.mealPlans.filter((item) => item.profileId === profileId),
+    mealPlans: db.mealPlans.filter((item) => item.profileId === profileId && !item.supersededAt),
     photos: db.photos.filter((item) => item.profileId === profileId),
   }
 }

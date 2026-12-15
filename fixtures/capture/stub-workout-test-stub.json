@@ -1,0 +1,9 @@
+{
+  "format": "rally-capture",
+  "kind": "workout",
+  "confidence": 0.9,
+  "note": "Dev-only test stub. Not a live model response.",
+  "items": [
+    { "recordType": "workout", "name": "Outdoor walk", "basis": "extracted", "confidence": 0.9, "workoutType": "walk", "minutes": 30, "date": "2026-12-14" }
+  ]
+}

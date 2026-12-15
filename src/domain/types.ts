@@ -36,6 +36,7 @@ export type GoalKind =
   | 'custom'
 
 export type Direction = 'decrease' | 'increase' | 'at_least' | 'at_most' | 'avoid'
+export type RecordSource = 'manual' | 'ai-estimate' | 'ai-extracted' | 'usda' | 'fatsecret' | 'open-food-facts'
 export type ProgramStatus = 'active' | 'completed' | 'archived'
 
 export interface Profile {
@@ -168,11 +169,35 @@ export interface FoodEntry {
   protein?: number
   carbs?: number
   fat?: number
+  quantity?: number
+  servingLabel?: string
   loggedAt: string
+  /** When the meal was eaten, if known. loggedAt is when it was entered. */
+  occurredAt?: string
   favoriteId?: string
   recipeId?: string
+  /** Upstream food id. FatSecret allows this to be kept. */
+  externalId?: string
+  /** Upstream serving id. FatSecret allows this to be kept. */
+  servingId?: string
+  source?: RecordSource
+  /** Numbers confirmed when this row was logged. A later database change does not rewrite them. */
+  nutritionSnapshot?: NutritionSnapshot
   updatedAt: string
   deletedAt?: string
+}
+
+export interface NutritionSnapshot {
+  calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
+  quantity?: number
+  servingLabel?: string
+  source?: RecordSource
+  externalId?: string
+  servingId?: string
+  status: 'verified' | 'estimate'
 }
 
 export interface FavoriteFood {
@@ -185,6 +210,9 @@ export interface FavoriteFood {
   fat?: number
   useCount: number
   lastUsedAt: string
+  source?: RecordSource
+  externalId?: string
+  servingId?: string
   updatedAt: string
   deletedAt?: string
 }
@@ -197,7 +225,12 @@ export interface DrinkEntry {
   name: string
   amountMl: number
   calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
   loggedAt: string
+  occurredAt?: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -209,8 +242,11 @@ export interface WorkoutEntry {
   type: WorkoutType
   minutes: number
   caloriesBurned?: number
+  distanceMi?: number
   note?: string
   loggedAt: string
+  occurredAt?: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -229,6 +265,9 @@ export interface WeightEntry {
   bmi?: number
   note?: string
   loggedAt: string
+  /** When the weigh-in happened. loggedAt is when it was entered. */
+  occurredAt?: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -244,6 +283,8 @@ export interface MeasurementEntry {
   armCm?: number
   thighCm?: number
   loggedAt: string
+  occurredAt?: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -257,6 +298,7 @@ export interface SleepEntry {
   wakeDate?: string
   wakeTime?: string
   loggedAt: string
+  occurredAt?: string
   updatedAt: string
   deletedAt?: string
 }
@@ -266,6 +308,9 @@ export interface StepsEntry {
   profileId: string
   date: string
   steps: number
+  loggedAt?: string
+  occurredAt?: string
+  source?: RecordSource
   updatedAt: string
   deletedAt?: string
 }
@@ -284,6 +329,13 @@ export interface PlannedMeal {
   recipeId?: string
   tags?: string[]
   note?: string
+  /** Set when this planned meal was skipped. It is not eaten. */
+  skipped?: boolean
+  /** Portion multiplier for this profile only. 1 is the saved plan. */
+  scale?: number
+  /** Set when this meal replaced the one originally on the plan. */
+  substituted?: boolean
+  originalName?: string
 }
 
 export interface ProgressPhoto {
@@ -313,11 +365,30 @@ export interface MealPlan {
   createdAt: string
   updatedAt: string
   deletedAt?: string
+  /** Set when a suggestion replaced this week. The meals stay so the plan can be restored. */
+  supersededAt?: string
+}
+
+/** Progress photo as stored in a backup file. Blobs cannot live in JSON. */
+export interface BackupPhoto {
+  id: string
+  profileId: string
+  date: string
+  mime: string
+  /** Raw base64 of the image bytes. No data: prefix. */
+  dataBase64: string
+  updatedAt: string
+  deletedAt?: string
 }
 
 export interface BackupFile {
   format: 'rally-backup'
-  version: 1
+  /** 1 is the original log export. 2 adds progress photos. */
+  version: 1 | 2 | 3
+  /** SHA-256 of the file with checksum removed. Present on version 3. */
+  checksum?: string
+  /** Counts per collection. Present on version 3. */
+  summary?: Record<string, number>
   exportedAt: string
   profiles: Profile[]
   settings: ProfileSettings[]
@@ -333,6 +404,8 @@ export interface BackupFile {
   sleep: SleepEntry[]
   steps: StepsEntry[]
   mealPlans: MealPlan[]
+  /** Required on version 2. Absent on version 1. */
+  photos?: BackupPhoto[]
 }
 
 export interface ProfileData {

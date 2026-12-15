@@ -1,0 +1,184 @@
+{
+  "dishId": "dish_1560453356",
+  "cafe": 1,
+  "mealKcal": 389.07,
+  "mealProtein": 40.63,
+  "mealFat": 15.16,
+  "mealCarbs": 20.45,
+  "massG": 408.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560453356. dish-level measured totals. Imagery: realsense_overhead/dish_1560453356/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560453356/rgb.png",
+  "items": [
+    {
+      "name": "chicken",
+      "grams": 47.27,
+      "kcal": 77.99,
+      "protein": 14.65,
+      "fat": 1.7,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    },
+    {
+      "name": "brown rice",
+      "grams": 18.92,
+      "kcal": 21.0,
+      "protein": 0.49,
+      "fat": 0.17,
+      "carbs": 4.35,
+      "ingredientId": "ingr_0000000023"
+    },
+    {
+      "name": "thyme",
+      "grams": 0.24,
+      "kcal": 0.24,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000518"
+    },
+    {
+      "name": "olive oil",
+      "grams": 4.54,
+      "kcal": 40.14,
+      "protein": 0.0,
+      "fat": 4.54,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "basil",
+      "grams": 0.12,
+      "kcal": 0.03,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000521"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 0.24,
+      "kcal": 0.04,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.01,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "arugula",
+      "grams": 3.78,
+      "kcal": 0.95,
+      "protein": 0.1,
+      "fat": 0.03,
+      "carbs": 0.14,
+      "ingredientId": "ingr_0000000515"
+    },
+    {
+      "name": "salmon",
+      "grams": 94.61,
+      "kcal": 168.41,
+      "protein": 22.71,
+      "fat": 7.57,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000332"
+    },
+    {
+      "name": "pepper",
+      "grams": 4.76,
+      "kcal": 1.9,
+      "protein": 0.1,
+      "fat": 0.01,
+      "carbs": 0.44,
+      "ingredientId": "ingr_0000000312"
+    },
+    {
+      "name": "kimchi",
+      "grams": 78.0,
+      "kcal": 23.4,
+      "protein": 1.25,
+      "fat": 0.08,
+      "carbs": 4.45,
+      "ingredientId": "ingr_0000000512"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 1.18,
+      "kcal": 0.27,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "squash",
+      "grams": 2.36,
+      "kcal": 0.48,
+      "protein": 0.02,
+      "fat": 0.01,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000021"
+    },
+    {
+      "name": "wheat berry",
+      "grams": 4.73,
+      "kcal": 4.3,
+      "protein": 0.2,
+      "fat": 0.02,
+      "carbs": 0.9,
+      "ingredientId": "ingr_0000000514"
+    },
+    {
+      "name": "tomatoes",
+      "grams": 144.0,
+      "kcal": 48.96,
+      "protein": 1.01,
+      "fat": 1.01,
+      "carbs": 9.79,
+      "ingredientId": "ingr_0000000032"
+    },
+    {
+      "name": "rosemary",
+      "grams": 0.12,
+      "kcal": 0.15,
+      "protein": 0.0,
+      "fat": 0.01,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000516"
+    },
+    {
+      "name": "parsley",
+      "grams": 0.24,
+      "kcal": 0.09,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.02,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "zucchini",
+      "grams": 2.36,
+      "kcal": 0.35,
+      "protein": 0.03,
+      "fat": 0.01,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000485"
+    },
+    {
+      "name": "salt",
+      "grams": 0.3,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.24,
+      "kcal": 0.35,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000122"
+    }
+  ]
+}

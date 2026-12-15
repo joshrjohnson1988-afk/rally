@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Icon } from '../components/Icon.tsx'
 import { Button, Field, Sheet } from '../components/ui.tsx'
 import { WeightChart } from '../components/WeightChart.tsx'
 import { bodyMassIndex, navyBodyFatPercent, targetsDiffer, targetsFromMeasurement } from '../domain/bodyMetrics.ts'
 import { coachSummary, mergeCheckIns } from '../domain/coachSummary.ts'
-import { todayIso } from '../domain/dates.ts'
+import { daysBetween, todayIso } from '../domain/dates.ts'
 import type { CheckInRow } from '../domain/coachSummary.ts'
+import { checkInBlockReason } from '../domain/checkInSave.ts'
 import { formatLength, formatWeight, lengthUnit, weightUnit } from '../domain/units.ts'
 import { useRally } from '../state/store.tsx'
 
@@ -29,11 +30,13 @@ export function BodyScreen() {
   const [thigh, setThigh] = useState('')
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [checkInError, setCheckInError] = useState('')
   const [confirm, setConfirm] = useState<{ calorieTarget: number; proteinTarget: number; rationale: string } | null>(null)
   const [shareNote, setShareNote] = useState('')
   if (!data) return null
   const units = data.profile.units
-  const points = data.weights.slice().sort((a, b) => a.date.localeCompare(b.date)).map((entry) => ({ date: entry.date, kg: entry.weightKg }))
+  const points = data.weights.filter((entry) => entry.weightKg > 0).slice().sort((a, b) => a.date.localeCompare(b.date)).map((entry) => ({ date: entry.date, kg: entry.weightKg }))
   const lines = data.goals.filter((goal) => goal.kind === 'weight' && goal.target != null).map((goal) => ({ label: goal.title, kg: goal.target as number }))
   const rows = mergeCheckIns(data.weights, data.measurements)
   const latest = rows.at(-1)
@@ -63,11 +66,18 @@ export function BodyScreen() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!Number(weight)) return
+    const details = [fat, muscle, water, bone, visceral, bmiField, waist, chest, hips, neck, arm, thigh, note]
+    const blocked = checkInBlockReason({ weight, photoCount: photos.length, details })
+    if (blocked) {
+      setCheckInError(blocked)
+      return
+    }
+    setCheckInError('')
+    const hasWeight = Number(weight) > 0
     const files = await Promise.all(photos.map(async (file) => ({ mime: file.type || 'image/jpeg', blob: file })))
-    await rally.saveBodyCheckIn({
+    const saved = await rally.saveBodyCheckIn({
       date,
-      weight: Number(weight),
+      weight: hasWeight ? Number(weight) : undefined,
       bodyFatPct: num(fat),
       muscle: num(muscle),
       waterPct: num(water),
@@ -83,6 +93,10 @@ export function BodyScreen() {
       note: note || undefined,
       photos: files,
     })
+    setPhotos([])
+    if (photoInput.current) photoInput.current.value = ''
+    if (typeof saved === 'string' && saved.includes('photo')) setCheckInError(saved)
+    if (!hasWeight) return
     const weightKg = units === 'us' ? Number(weight) * 0.45359237 : Number(weight)
     const next = targetsFromMeasurement({
       sex: data!.profile.sex,
@@ -94,8 +108,12 @@ export function BodyScreen() {
       direction: goal?.direction,
       weeks: goal?.horizonWeeks ?? data!.program?.lengthWeeks,
     })
-    if (targetsDiffer(data!.settings, next)) setConfirm(next)
-    setPhotos([])
+    const today = todayIso()
+    const lastPrompt = localStorage.getItem('rally-target-prompt')
+    if (targetsDiffer(data!.settings, next) && (!lastPrompt || daysBetween(lastPrompt, today) >= 7)) {
+      localStorage.setItem('rally-target-prompt', today)
+      setConfirm(next)
+    }
   }
 
   async function share() {
@@ -167,9 +185,10 @@ export function BodyScreen() {
           </div>
         </details>
         <Field label="Progress photos" hint="Stored only on this phone.">
-          <input type="file" accept="image/*" multiple onChange={(event) => setPhotos([...(event.target.files ?? [])])} />
+          <input ref={photoInput} type="file" accept="image/*" multiple onChange={(event) => setPhotos([...(event.target.files ?? [])])} />
         </Field>
         <Field label="Note"><input value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+        {checkInError ? <p className="error" data-testid="checkin-error">{checkInError}</p> : null}
         <Button testId="save-weight" type="submit">Save check-in</Button>
       </form>
       <PhotoStrip photos={data.photos} onRemove={(id) => void rally.removePhoto(id)} />

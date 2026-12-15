@@ -1,0 +1,7 @@
+{
+  "siteConfig": "wrangler.assets.toml",
+  "siteWorker": "rally-staging",
+  "allowedOrigin": "https://rally-staging.joshrjohnson.workers.dev",
+  "productionWorker": "rally-capture",
+  "note": "npm run deploy:staging builds the site, scans dist/, and deploys one worker, rally-staging. That worker gates the shell, handles /v1, and serves static assets. It does not deploy production."
+}

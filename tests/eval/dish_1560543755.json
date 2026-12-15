@@ -1,0 +1,184 @@
+{
+  "dishId": "dish_1560543755",
+  "cafe": 1,
+  "mealKcal": 257.92,
+  "mealProtein": 17.4,
+  "mealFat": 8.89,
+  "mealCarbs": 27.36,
+  "massG": 264.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1560543755. dish-level measured totals. Imagery: realsense_overhead/dish_1560543755/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560543755/rgb.png",
+  "items": [
+    {
+      "name": "green onions",
+      "grams": 1.2,
+      "kcal": 0.38,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000535"
+    },
+    {
+      "name": "chicken",
+      "grams": 43.04,
+      "kcal": 71.02,
+      "protein": 13.34,
+      "fat": 1.55,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    },
+    {
+      "name": "cauliflower",
+      "grams": 75.0,
+      "kcal": 18.75,
+      "protein": 1.35,
+      "fat": 0.23,
+      "carbs": 3.75,
+      "ingredientId": "ingr_0000000007"
+    },
+    {
+      "name": "green beans",
+      "grams": 1.08,
+      "kcal": 0.33,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000043"
+    },
+    {
+      "name": "spinach (raw)",
+      "grams": 1.08,
+      "kcal": 0.25,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "ginger",
+      "grams": 0.22,
+      "kcal": 0.17,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.04,
+      "ingredientId": "ingr_0000000540"
+    },
+    {
+      "name": "olive oil",
+      "grams": 1.09,
+      "kcal": 9.64,
+      "protein": 0.0,
+      "fat": 1.09,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "roasted potatoes",
+      "grams": 86.0,
+      "kcal": 121.26,
+      "protein": 1.81,
+      "fat": 5.85,
+      "carbs": 15.48,
+      "ingredientId": "ingr_0000000433"
+    },
+    {
+      "name": "mixed greens",
+      "grams": 9.83,
+      "kcal": 2.75,
+      "protein": 0.22,
+      "fat": 0.04,
+      "carbs": 0.52,
+      "ingredientId": "ingr_0000000029"
+    },
+    {
+      "name": "carrot",
+      "grams": 4.92,
+      "kcal": 2.02,
+      "protein": 0.04,
+      "fat": 0.01,
+      "carbs": 0.49,
+      "ingredientId": "ingr_0000000045"
+    },
+    {
+      "name": "broccoli",
+      "grams": 1.08,
+      "kcal": 0.38,
+      "protein": 0.03,
+      "fat": 0.0,
+      "carbs": 0.08,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "salt",
+      "grams": 0.03,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "white rice",
+      "grams": 4.3,
+      "kcal": 5.6,
+      "protein": 0.12,
+      "fat": 0.01,
+      "carbs": 1.21,
+      "ingredientId": "ingr_0000000026"
+    },
+    {
+      "name": "vinegar",
+      "grams": 2.18,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000189"
+    },
+    {
+      "name": "rice noodles",
+      "grams": 19.66,
+      "kcal": 21.43,
+      "protein": 0.18,
+      "fat": 0.04,
+      "carbs": 4.92,
+      "ingredientId": "ingr_0000000180"
+    },
+    {
+      "name": "cabbage",
+      "grams": 9.83,
+      "kcal": 2.06,
+      "protein": 0.13,
+      "fat": 0.05,
+      "carbs": 0.31,
+      "ingredientId": "ingr_0000000152"
+    },
+    {
+      "name": "radishes",
+      "grams": 1.97,
+      "kcal": 0.31,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.07,
+      "ingredientId": "ingr_0000000073"
+    },
+    {
+      "name": "soy sauce",
+      "grams": 0.71,
+      "kcal": 0.37,
+      "protein": 0.06,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000508"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.8,
+      "kcal": 1.19,
+      "protein": 0.05,
+      "fat": 0.0,
+      "carbs": 0.26,
+      "ingredientId": "ingr_0000000122"
+    }
+  ]
+}

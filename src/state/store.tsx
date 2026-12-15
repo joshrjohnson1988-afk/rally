@@ -2,10 +2,14 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { backupSummary, validateBackup } from '../data/backup.ts'
 import { createRepository } from '../data/repository.ts'
 import type { LoadedDatabase, Repository, StoreName } from '../data/repository.ts'
 import { addDays, isBedtimeHit, programWeekIndex, todayIso } from '../domain/dates.ts'
-import { loggedAtForMeal, waterMl } from '../domain/food.ts'
+import { confirmFoodSnapshot, loggedAtForMeal, perServingFood, plannedMealSnapshot, waterMl } from '../domain/food.ts'
+import { householdMealPlans } from '../nutrition/householdPlan.ts'
+import { scalePlannedMeal } from '../domain/nutritionDay.ts'
+import { suggestedPlanIds } from '../nutrition/planActions.ts'
 import { activeTargets } from '../domain/goals.ts'
 import type {
   BackupFile,
@@ -16,6 +20,7 @@ import type {
   Goal,
   MealPlan,
   MealType,
+  ProfileData,
   MeasurementEntry,
   ProgressPhoto,
   Profile,
@@ -29,6 +34,7 @@ import type {
   WorkoutEntry,
   WorkoutType,
 } from '../domain/types.ts'
+import { hasScaleExtras, resolvedWeightKg } from '../capture/save.ts'
 import { displayLengthToCm, displayWeightToKg } from '../domain/units.ts'
 import { REGULAR_SODA_CALORIES, SODA_CAN_ML } from '../domain/nutrition.ts'
 import { estimateWorkoutCalories } from '../domain/workouts.ts'
@@ -38,6 +44,7 @@ import type { SetupFile } from '../import/setup.ts'
 import { getRecipe } from '../meals/library.ts'
 import { ruleBasedGenerator } from '../meals/generate.ts'
 import { EMPTY_DB, profileBundle } from './select.ts'
+import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 
 type StoreValue = Profile | ProfileSettings | Program | Goal | WeekPlan | FoodEntry | FavoriteFood | DrinkEntry | WorkoutEntry | WeightEntry | MeasurementEntry | SleepEntry | StepsEntry | MealPlan | ProgressPhoto
 
@@ -57,6 +64,9 @@ interface RallyState {
   creating: boolean
   backup: BackupFile | null
   backupError: string | null
+  restoreSummary: { before: Record<string, number>; after: Record<string, number> } | null
+  /** When true, show the restore counts before the app opens. */
+  restoreHold: boolean
 }
 
 export interface RallyApi extends RallyState {
@@ -85,24 +95,33 @@ export interface RallyApi extends RallyState {
   removeFood: (id: string) => Promise<void>
   saveFavorite: (input: FoodInput) => Promise<void>
   removeFavorite: (id: string) => Promise<void>
-  addDrink: (kind: DrinkKind, extra?: { name?: string; calories?: number; amountMl?: number }) => Promise<void>
+  addDrink: (kind: DrinkKind, extra?: { id?: string; name?: string; calories?: number; amountMl?: number; protein?: number; carbs?: number; fat?: number; date?: string; occurredAt?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
   removeDrink: (id: string) => Promise<void>
-  setSteps: (steps: number) => Promise<void>
-  addWorkout: (input: { type: WorkoutType; minutes: number; caloriesBurned?: number; note?: string }) => Promise<void>
+  setSteps: (steps: number, extra?: { date?: string; occurredAt?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
+  addWorkout: (input: { id?: string; type: WorkoutType; minutes: number; caloriesBurned?: number; distanceMi?: number; note?: string; date?: string; occurredAt?: string; source?: 'manual' | 'ai-estimate' | 'ai-extracted' }) => Promise<void>
   removeWorkout: (id: string) => Promise<void>
   addWeight: (input: WeightInput) => Promise<void>
   removeWeight: (id: string) => Promise<void>
-  saveBodyCheckIn: (input: CheckInInput) => Promise<void>
+  restoreSteps: (date: string, steps: number | null) => Promise<void>
+  restoreWeight: (id: string, previous: WeightEntry | null) => Promise<void>
+  restoreMeasurement: (id: string, previous: MeasurementEntry | null) => Promise<void>
+  saveBodyCheckIn: (input: CheckInInput) => Promise<string | void>
   removePhoto: (id: string) => Promise<void>
   addMeasurement: (input: MeasurementInput) => Promise<void>
-  saveSleep: (input: { date: string; bedtime: string; wakeDate?: string; wakeTime?: string }) => Promise<void>
+  saveSleep: (input: { id?: string; date: string; bedtime: string; wakeDate?: string; wakeTime?: string; occurredAt?: string }) => Promise<void>
+  restoreSleep: (id: string, previous: SleepEntry | null) => Promise<void>
   removeSleep: (id: string) => Promise<void>
   generateMeals: (weekStart: string) => Promise<void>
   swapMeal: (planId: string, mealId: string, recipeId: string) => Promise<void>
+  scalePlannedPortion: (planId: string, mealId: string, factor: number) => Promise<void>
+  skipPlannedMeal: (planId: string, mealId: string) => Promise<void>
   logPlannedMeal: (planId: string, mealId: string) => Promise<void>
+  saveHouseholdPlan: () => Promise<void>
+  clearWeekPlan: (weekStart: string) => Promise<void>
   downloadBackup: () => Promise<void>
   stageBackupText: (raw: string) => void
-  applyBackup: (mode: 'merge' | 'replace') => Promise<void>
+  applyBackup: (mode: 'merge' | 'replace', hold?: boolean) => Promise<void>
+  dismissRestore: () => void
   clearBackup: () => void
 }
 
@@ -113,11 +132,17 @@ interface FoodInput {
   protein?: number
   carbs?: number
   fat?: number
+  quantity?: number
+  servingLabel?: string
   meal: MealType
   saveFavorite?: boolean
   recipeId?: string
   date?: string
   loggedAt?: string
+  occurredAt?: string
+  source?: FoodEntry['source']
+  externalId?: string
+  servingId?: string
 }
 
 interface WeightInput {
@@ -129,6 +154,7 @@ interface WeightInput {
   visceralFat?: number
   note?: string
   date?: string
+  source?: 'manual' | 'ai-estimate' | 'ai-extracted'
 }
 
 interface MeasurementInput {
@@ -142,7 +168,8 @@ interface MeasurementInput {
 }
 
 interface CheckInInput extends MeasurementInput {
-  weight: number
+  /** Display units. Omit or use a non-positive value to keep the existing weigh-in. */
+  weight?: number
   bodyFatPct?: number
   muscle?: number
   waterPct?: number
@@ -151,6 +178,10 @@ interface CheckInInput extends MeasurementInput {
   bmi?: number
   note?: string
   photos?: { mime: string; blob: Blob }[]
+  source?: 'manual' | 'ai-estimate' | 'ai-extracted'
+  occurredAt?: string
+  weightId?: string
+  measurementId?: string
 }
 
 const RallyContext = createContext<RallyApi | null>(null)
@@ -169,32 +200,51 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
     creating: false,
     backup: null,
     backupError: null,
+    restoreSummary: null,
+    restoreHold: false,
   })
 
   useEffect(() => {
+    let active = true
     const repo = createRepository()
     repoRef.current = repo
     void repo
       .load()
-      .then((db) => {
+      .then(async (db) => {
+        if (!active) return
         let pending: SetupFile | null = null
         let setupError: string | null = null
         if (initialImport) {
           const parsed = parseSetup(initialImport)
           if (parsed.ok) pending = parsed.value
           else setupError = parsed.error
+        } else {
+          pending = readOpenDrafts().setup ?? null
         }
-        setState((current) => ({ ...current, ready: true, db, pending, setupError }))
+        const repaired = await repairZeroWeights(repo, db)
+        if (!active) return
+        setState((current) => ({ ...current, ready: true, db: repaired, pending, setupError, storageError: null }))
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (!active) return
+        console.error('rally_storage', error instanceof Error ? error.name : 'error')
         setState((current) => ({
           ...current,
           ready: true,
           storageError: 'This browser blocked on-device storage. Private mode will not keep your logs.',
         }))
       })
-    return () => repo.close()
+    return () => {
+      active = false
+      window.setTimeout(() => repo.close(), 0)
+    }
   }, [initialImport])
+
+  useEffect(() => {
+    if (!state.ready) return
+    if (state.pending) saveOpenDrafts({ setup: state.pending })
+    else clearOpenDraft('setup')
+  }, [state.ready, state.pending])
 
   useEffect(() => {
     if (!state.celebration) return
@@ -210,6 +260,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
   }, [bundle?.settings.theme])
 
   const api = useMemo<RallyApi>(() => {
+    let noted: string | void
     const run = (task: (repo: Repository, db: LoadedDatabase) => Promise<string | void>) => {
       const job = queue.current.then(async () => {
         const repo = repoRef.current
@@ -217,6 +268,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         try {
           const db = await repo.load()
           const message = await task(repo, db)
+          noted = message
           const next = await repo.load()
           setState((current) => ({
             ...current,
@@ -225,14 +277,19 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             celebration: message ? { id: crypto.randomUUID(), title: message } : current.celebration,
           }))
         } catch (error) {
+          noted = undefined
           setState((current) => ({
             ...current,
             storageError: error instanceof Error ? error.message : 'Could not save that.',
           }))
         }
       })
-      queue.current = job
+      queue.current = job.then(() => undefined, () => undefined)
       return job
+    }
+    const runNoted = async (task: (repo: Repository, db: LoadedDatabase) => Promise<string | void>) => {
+      await run(task)
+      return noted
     }
 
     const requireBundle = (db: LoadedDatabase) => {
@@ -416,7 +473,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const date = input.date ?? state.viewDate
           const existing = input.id ? data.foods.find((food) => food.id === input.id) : undefined
           const entry: FoodEntry = {
-            id: existing?.id ?? crypto.randomUUID(),
+            id: input.id ?? existing?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date,
             meal: input.meal,
@@ -425,16 +482,34 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             protein: input.protein,
             carbs: input.carbs,
             fat: input.fat,
+            quantity: input.quantity ?? existing?.quantity,
+            servingLabel: input.servingLabel ?? existing?.servingLabel,
             loggedAt: input.loggedAt ?? existing?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? existing?.occurredAt,
             recipeId: input.recipeId ?? existing?.recipeId,
+            source: input.source ?? existing?.source,
+            externalId: input.externalId ?? existing?.externalId,
+            servingId: input.servingId ?? existing?.servingId,
+            nutritionSnapshot: confirmFoodSnapshot({
+              calories: Math.round(input.calories),
+              protein: input.protein,
+              carbs: input.carbs,
+              fat: input.fat,
+              quantity: input.quantity ?? existing?.quantity,
+              servingLabel: input.servingLabel ?? existing?.servingLabel,
+              source: input.source ?? existing?.source,
+              externalId: input.externalId ?? existing?.externalId,
+              servingId: input.servingId ?? existing?.servingId,
+            }),
             updatedAt: iso,
           }
           const writes: Write[] = [write('foods', entry)]
           const favorite = data.favorites.find((item) => item.name.toLowerCase() === entry.name.toLowerCase())
+          const base = perServingFood(entry)
           if (favorite) {
-            writes.push(write('favorites', { ...favorite, useCount: favorite.useCount + 1, lastUsedAt: iso, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat, updatedAt: iso }))
+            writes.push(write('favorites', { ...favorite, useCount: favorite.useCount + 1, lastUsedAt: iso, calories: base.calories, protein: base.protein, carbs: base.carbs, fat: base.fat, source: entry.source ?? favorite.source, externalId: entry.externalId ?? favorite.externalId, servingId: entry.servingId ?? favorite.servingId, updatedAt: iso }))
           } else if (input.saveFavorite) {
-            writes.push(write('favorites', favoriteFrom(data.profile.id, entry, iso)))
+            writes.push(write('favorites', favoriteFrom(data.profile.id, base, iso)))
           }
           await repo.putMany(writes)
           const before = data.foods.filter((food) => food.date === date).reduce((sum, food) => sum + (food.protein ?? 0), 0)
@@ -447,16 +522,21 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const data = requireBundle(db)
           const iso = new Date().toISOString()
           const existing = data.favorites.find((item) => item.name.toLowerCase() === input.name.trim().toLowerCase())
+          const base = perServingFood({ calories: Math.round(input.calories), protein: input.protein, carbs: input.carbs, fat: input.fat, quantity: input.quantity })
           if (existing) {
-            await repo.put('favorites', { ...existing, calories: Math.round(input.calories), protein: input.protein, carbs: input.carbs, fat: input.fat, updatedAt: iso })
+            await repo.put('favorites', { ...existing, calories: base.calories, protein: base.protein, carbs: base.carbs, fat: base.fat, source: input.source ?? existing.source, externalId: input.externalId ?? existing.externalId, servingId: input.servingId ?? existing.servingId, updatedAt: iso })
             return
           }
           await repo.put('favorites', favoriteFrom(data.profile.id, {
             name: input.name.trim(),
-            calories: Math.round(input.calories),
-            protein: input.protein,
-            carbs: input.carbs,
-            fat: input.fat,
+            calories: base.calories,
+            protein: base.protein,
+            carbs: base.carbs,
+            fat: base.fat,
+            quantity: 1,
+            source: input.source,
+            externalId: input.externalId,
+            servingId: input.servingId,
           }, iso))
         }),
       removeFavorite: (id) => run(async (repo) => { await repo.softDelete('favorites', id) }),
@@ -466,34 +546,44 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const iso = new Date().toISOString()
           const amount = extra?.amountMl ?? (kind === 'water' ? 0 : SODA_CAN_ML)
           const calories = extra?.calories ?? (kind === 'soda' ? REGULAR_SODA_CALORIES : 0)
+          const date = extra?.date ?? state.viewDate
           await repo.put('drinks', {
-            id: crypto.randomUUID(),
+            id: extra?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
-            date: state.viewDate,
+            date,
             kind,
             name: extra?.name ?? (kind === 'soda' ? 'Soda' : kind === 'soda-zero' ? 'Zero soda' : kind === 'water' ? 'Water' : 'Drink'),
             amountMl: amount,
             calories,
+            protein: extra?.protein,
+            carbs: extra?.carbs,
+            fat: extra?.fat,
             loggedAt: iso,
+            occurredAt: extra?.occurredAt,
+            source: extra?.source,
             updatedAt: iso,
           })
           if (kind === 'water') {
-            const before = waterMl(data.drinks.filter((drink) => drink.date === state.viewDate))
+            const before = waterMl(data.drinks.filter((drink) => drink.date === date))
             const after = before + amount
             if (before < data.settings.waterTargetMl && after >= data.settings.waterTargetMl) return 'Water goal hit'
           }
         }),
       removeDrink: (id) => run(async (repo) => { await repo.softDelete('drinks', id) }),
-      setSteps: (steps) =>
+      setSteps: (steps, extra) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
           const iso = new Date().toISOString()
-          const existing = data.steps.find((entry) => entry.date === state.viewDate)
+          const date = extra?.date ?? state.viewDate
+          const existing = data.steps.find((entry) => entry.date === date)
           const entry: StepsEntry = {
             id: existing?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
-            date: state.viewDate,
+            date,
             steps: Math.max(0, Math.round(steps)),
+            loggedAt: existing?.loggedAt ?? iso,
+            occurredAt: extra?.occurredAt ?? existing?.occurredAt,
+            source: extra?.source ?? existing?.source,
             updatedAt: iso,
           }
           await repo.put('steps', entry)
@@ -502,17 +592,21 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         run(async (repo, db) => {
           const data = requireBundle(db)
           const iso = new Date().toISOString()
-          const already = data.workouts.some((workout) => workout.date === state.viewDate)
+          const date = input.date ?? state.viewDate
+          const already = data.workouts.some((workout) => workout.date === date)
           const weight = data.weights.slice().sort((a, b) => b.date.localeCompare(a.date))[0]?.weightKg ?? 70
           await repo.put('workouts', {
-            id: crypto.randomUUID(),
+            id: input.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
-            date: state.viewDate,
+            date,
             type: input.type,
             minutes: Math.round(input.minutes),
             caloriesBurned: input.caloriesBurned ?? estimateWorkoutCalories(input.type, input.minutes, weight),
+            distanceMi: input.distanceMi,
             note: input.note,
             loggedAt: iso,
+            occurredAt: input.occurredAt,
+            source: input.source,
             updatedAt: iso,
           })
           if (!already) return 'Workout logged'
@@ -521,6 +615,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       addWeight: (input) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
+          if (!(input.weight > 0)) return
           const iso = new Date().toISOString()
           const units = data.profile.units
           const entry: WeightEntry = {
@@ -535,6 +630,7 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             visceralFat: input.visceralFat,
             note: input.note,
             loggedAt: iso,
+            source: input.source,
             updatedAt: iso,
           }
           await repo.put('weights', entry)
@@ -542,31 +638,36 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
         }),
       removeWeight: (id) => run(async (repo) => { await repo.softDelete('weights', id) }),
       saveBodyCheckIn: (input) =>
-        run(async (repo, db) => {
+        runNoted(async (repo, db) => {
           const data = requireBundle(db)
           const iso = new Date().toISOString()
           const units = data.profile.units
           const date = input.date ?? state.viewDate
           const toCm = (value?: number) => (value == null ? undefined : displayLengthToCm(value, units))
-          const existingWeight = data.weights.find((entry) => entry.date === date)
-          const weight: WeightEntry = {
-            id: existingWeight?.id ?? crypto.randomUUID(),
+          const existingWeight = data.weights.find((entry) => entry.date === date && entry.weightKg > 0)
+            ?? data.weights.find((entry) => entry.date === date)
+          const weightKg = resolvedWeightKg(existingWeight?.weightKg, input.weight, units)
+          const kept = existingWeight && existingWeight.weightKg > 0 ? existingWeight : undefined
+          const weight: WeightEntry | null = weightKg == null ? null : {
+            id: kept?.id ?? input.weightId ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date,
-            weightKg: displayWeightToKg(input.weight, units),
-            bodyFatPct: input.bodyFatPct,
-            muscleKg: input.muscle != null ? displayWeightToKg(input.muscle, units) : undefined,
-            waterPct: input.waterPct,
-            boneKg: input.bone != null ? displayWeightToKg(input.bone, units) : undefined,
-            visceralFat: input.visceralFat,
-            bmi: input.bmi,
-            note: input.note,
-            loggedAt: existingWeight?.loggedAt ?? iso,
+            weightKg,
+            bodyFatPct: input.bodyFatPct ?? kept?.bodyFatPct,
+            muscleKg: input.muscle != null ? displayWeightToKg(input.muscle, units) : kept?.muscleKg,
+            waterPct: input.waterPct ?? kept?.waterPct,
+            boneKg: input.bone != null ? displayWeightToKg(input.bone, units) : kept?.boneKg,
+            visceralFat: input.visceralFat ?? kept?.visceralFat,
+            bmi: input.bmi ?? kept?.bmi,
+            note: input.note ?? kept?.note,
+            loggedAt: kept?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? kept?.occurredAt,
+            source: input.source ?? kept?.source,
             updatedAt: iso,
           }
           const existingMeasure = data.measurements.find((entry) => entry.date === date)
           const measurement: MeasurementEntry = {
-            id: existingMeasure?.id ?? crypto.randomUUID(),
+            id: existingMeasure?.id ?? input.measurementId ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date,
             waistCm: toCm(input.waist),
@@ -576,6 +677,8 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             armCm: toCm(input.arm),
             thighCm: toCm(input.thigh),
             loggedAt: existingMeasure?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? existingMeasure?.occurredAt,
+            source: input.source ?? existingMeasure?.source,
             updatedAt: iso,
           }
           const photos: ProgressPhoto[] = (input.photos ?? []).map((photo) => ({
@@ -586,8 +689,47 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             blob: photo.blob,
             updatedAt: iso,
           }))
-          await repo.putMany([write('weights', weight), write('measurements', measurement), ...photos.map((photo) => write('photos', photo))])
+          const hasMeasure = [input.waist, input.chest, input.hips, input.neck, input.arm, input.thigh].some((value) => value != null)
+          const writes: Write[] = []
+          if (weight) writes.push(write('weights', weight))
+          if (hasMeasure || existingMeasure) writes.push(write('measurements', measurement))
+          if (writes.length) await repo.putMany(writes)
+          if (!photos.length) return 'Check-in saved'
+          try {
+            await repo.putMany(photos.map((photo) => write('photos', photo)))
+          } catch {
+            return weight || hasMeasure
+              ? 'The photo couldn’t be stored. The weight was saved.'
+              : 'The photo couldn’t be stored.'
+          }
           return 'Check-in saved'
+        }),
+      restoreSteps: (date, steps) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const existing = data.steps.find((entry) => entry.date === date)
+          if (steps == null) {
+            if (existing) await repo.softDelete('steps', existing.id)
+            return
+          }
+          await repo.put('steps', {
+            id: existing?.id ?? crypto.randomUUID(),
+            profileId: data.profile.id,
+            date,
+            steps: Math.max(0, Math.round(steps)),
+            source: existing?.source,
+            updatedAt: new Date().toISOString(),
+          })
+        }),
+      restoreWeight: (id, previous) =>
+        run(async (repo) => {
+          if (previous) await repo.put('weights', previous)
+          else await repo.softDelete('weights', id)
+        }),
+      restoreMeasurement: (id, previous) =>
+        run(async (repo) => {
+          if (previous) await repo.put('measurements', previous)
+          else await repo.softDelete('measurements', id)
         }),
       removePhoto: (id) => run(async (repo) => { await repo.softDelete('photos', id) }),
       addMeasurement: (input) =>
@@ -618,13 +760,14 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           const iso = new Date().toISOString()
           const existing = data.sleep.find((entry) => entry.date === input.date)
           const entry: SleepEntry = {
-            id: existing?.id ?? crypto.randomUUID(),
+            id: input.id ?? existing?.id ?? crypto.randomUUID(),
             profileId: data.profile.id,
             date: input.date,
             bedtime: input.bedtime,
             wakeDate: input.wakeDate,
             wakeTime: input.wakeTime,
             loggedAt: existing?.loggedAt ?? iso,
+            occurredAt: input.occurredAt ?? existing?.occurredAt,
             updatedAt: iso,
           }
           await repo.put('sleep', entry)
@@ -632,32 +775,14 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
           if (isBedtimeHit(input.bedtime, targets.bedtime)) return 'In bed on time'
         }),
       removeSleep: (id) => run(async (repo) => { await repo.softDelete('sleep', id) }),
+      restoreSleep: (id, previous) =>
+        run(async (repo) => {
+          if (previous) await repo.put('sleep', previous)
+          else await repo.softDelete('sleep', id)
+        }),
       generateMeals: (weekStart) =>
         run(async (repo, db) => {
-          const data = requireBundle(db)
-          const generated = await ruleBasedGenerator.generate({
-            weekStart,
-            calorieTarget: data.settings.calorieTarget,
-            proteinTarget: data.settings.proteinTargetG,
-            dietaryNeeds: data.profile.dietaryNeeds,
-            allergies: data.profile.allergies,
-            preferences: data.profile.foodPreferences,
-          })
-          const iso = new Date().toISOString()
-          const existing = data.mealPlans.find((plan) => plan.weekStart === weekStart)
-          const plan: MealPlan = {
-            id: existing?.id ?? crypto.randomUUID(),
-            profileId: data.profile.id,
-            weekStart,
-            generatorId: ruleBasedGenerator.id,
-            calorieTarget: data.settings.calorieTarget,
-            proteinTarget: data.settings.proteinTargetG,
-            notes: generated.notes,
-            days: generated.days,
-            createdAt: existing?.createdAt ?? iso,
-            updatedAt: iso,
-          }
-          await repo.put('mealPlans', plan)
+          await writeSuggestedWeek(repo, requireBundle(db), weekStart)
           return 'Meal plan ready'
         }),
       swapMeal: (planId, mealId, recipeId) =>
@@ -670,29 +795,72 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
             ...day,
             meals: day.meals.map((meal) =>
               meal.id === mealId
-                ? { ...meal, recipeId: recipe.id, name: recipe.name, portion: recipe.ingredients.join(', '), calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat, tags: recipe.tags, ingredients: recipe.ingredients, note: recipe.note }
+                ? { ...meal, recipeId: recipe.id, name: recipe.name, portion: recipe.ingredients.join(', '), calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat, tags: recipe.tags, ingredients: recipe.ingredients, note: recipe.note, substituted: true, originalName: meal.originalName ?? meal.name, scale: 1 }
                 : meal,
             ),
           }))
           await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+        }),
+      scalePlannedPortion: (planId, mealId, factor) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const plan = data.mealPlans.find((item) => item.id === planId && item.profileId === data.profile.id)
+          if (!plan) return
+          const days = plan.days.map((day) => ({
+            ...day,
+            meals: day.meals.map((meal) => meal.id === mealId ? scalePlannedMeal(meal, factor) : meal),
+          }))
+          await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+          return 'Portion updated on this profile'
+        }),
+      skipPlannedMeal: (planId, mealId) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          const plan = data.mealPlans.find((item) => item.id === planId)
+          if (!plan) return
+          const days = plan.days.map((day) => ({
+            ...day,
+            meals: day.meals.map((meal) => meal.id === mealId ? { ...meal, skipped: !meal.skipped } : meal),
+          }))
+          await repo.put('mealPlans', { ...plan, days, updatedAt: new Date().toISOString() })
+          return 'Planned meal updated'
+        }),
+      saveHouseholdPlan: () =>
+        run(async (repo, db) => {
+          await writeHouseholdPlan(repo, requireBundle(db))
+          return 'Household plan saved on this profile'
+        }),
+      clearWeekPlan: (weekStart) =>
+        run(async (repo, db) => {
+          const data = requireBundle(db)
+          for (const plan of data.mealPlans) {
+            if (plan.weekStart === weekStart && plan.profileId === data.profile.id) await repo.softDelete('mealPlans', plan.id)
+          }
+          return 'This week’s plan was cleared'
         }),
       logPlannedMeal: (planId, mealId) =>
         run(async (repo, db) => {
           const data = requireBundle(db)
           const plan = data.mealPlans.find((item) => item.id === planId)
           const found = plan?.days.flatMap((day) => day.meals.map((meal) => ({ date: day.date, meal }))).find((item) => item.meal.id === mealId)
-          if (!found) return
+          if (!found || found.meal.skipped) return
+          if (data.foods.some((food) => food.date === found.date && food.name === found.meal.name && !food.deletedAt)) return `${found.meal.name} is already logged`
           const iso = new Date().toISOString()
+          const snapshot = plannedMealSnapshot(found.meal)
           await repo.put('foods', {
             id: crypto.randomUUID(),
             profileId: data.profile.id,
             date: found.date,
             meal: found.meal.slot,
             name: found.meal.name,
-            calories: found.meal.calories,
-            protein: found.meal.protein,
-            carbs: found.meal.carbs,
-            fat: found.meal.fat,
+            calories: snapshot.calories,
+            protein: snapshot.protein,
+            carbs: snapshot.carbs,
+            fat: snapshot.fat,
+            quantity: snapshot.quantity,
+            servingLabel: snapshot.servingLabel,
+            source: 'manual',
+            nutritionSnapshot: snapshot,
             recipeId: found.meal.recipeId,
             loggedAt: loggedAtForMeal(found.date, found.meal.slot),
             updatedAt: iso,
@@ -713,23 +881,27 @@ export function RallyProvider({ initialImport, children }: { initialImport: stri
       },
       stageBackupText: (raw) => {
         try {
-          const file = JSON.parse(raw) as BackupFile
-          if (file.format !== 'rally-backup' || file.version !== 1) {
-            setState((current) => ({ ...current, backupError: 'That file is not a Rally backup.', backup: null }))
+          const validated = validateBackup(JSON.parse(raw))
+          if (!validated.ok) {
+            setState((current) => ({ ...current, backupError: validated.error, backup: null }))
             return
           }
-          setState((current) => ({ ...current, backup: file, backupError: null }))
+          setState((current) => ({ ...current, backup: validated.value, backupError: null, restoreSummary: null }))
         } catch {
           setState((current) => ({ ...current, backupError: 'Could not read that backup file.', backup: null }))
         }
       },
-      applyBackup: (mode) =>
+      applyBackup: (mode, hold = false) =>
         run(async (repo) => {
           if (!state.backup) return
-          await repo.importBackup(state.backup, mode)
-          setState((current) => ({ ...current, backup: null, backupError: null, creating: false }))
+          const before = state.backup.summary ?? backupSummary(state.backup)
+          const imported = await repo.importBackup(state.backup, mode)
+          const after = backupSummary(await repo.exportBackup())
+          setState((current) => ({ ...current, backup: null, backupError: imported.photosFailed ? 'The photos couldn’t be stored. The rest of the backup was restored.' : null, creating: false, restoreSummary: { before, after }, restoreHold: hold }))
+          if (imported.photosFailed) return 'Backup restored. The photos couldn’t be stored.'
           return mode === 'replace' ? 'Backup restored' : 'Backup merged'
         }),
+      dismissRestore: () => setState((current) => ({ ...current, restoreHold: false })),
       clearBackup: () => setState((current) => ({ ...current, backup: null, backupError: null })),
     }
   }, [state, bundle])
@@ -747,15 +919,19 @@ function write<T extends StoreValue>(store: StoreName, value: T): Write {
   return { store, value }
 }
 
-function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fat'>, iso: string): FavoriteFood {
+function favoriteFrom(profileId: string, food: Pick<FoodEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fat' | 'quantity' | 'source' | 'externalId' | 'servingId'>, iso: string): FavoriteFood {
+  const base = perServingFood(food)
   return {
     id: crypto.randomUUID(),
     profileId,
     name: food.name,
-    calories: food.calories,
-    protein: food.protein,
-    carbs: food.carbs,
-    fat: food.fat,
+    calories: base.calories,
+    protein: base.protein,
+    carbs: base.carbs,
+    fat: base.fat,
+    source: food.source,
+    externalId: food.externalId,
+    servingId: food.servingId,
     useCount: 1,
     lastUsedAt: iso,
     updatedAt: iso,
@@ -775,17 +951,90 @@ function alignGoals(goals: Goal[], settings: ProfileSettings, iso: string): Goal
   })
 }
 
-async function upsertMealPlans(repo: Repository, existing: MealPlan[], incoming: MealPlan[]) {
+type MealPlanWriter = {
+  put(store: 'mealPlans', value: MealPlan): Promise<void>
+  softDelete(store: 'mealPlans', id: string): Promise<void>
+}
+
+/** A suggestion gets its own id. Household and imported plans for that week stay, marked superseded. */
+export async function writeSuggestedWeek(repo: MealPlanWriter, data: ProfileData, weekStart: string): Promise<void> {
+  const generated = await ruleBasedGenerator.generate({
+    weekStart,
+    calorieTarget: data.settings.calorieTarget,
+    proteinTarget: data.settings.proteinTargetG,
+    dietaryNeeds: data.profile.dietaryNeeds,
+    allergies: data.profile.allergies,
+    preferences: data.profile.foodPreferences,
+  })
+  const iso = new Date().toISOString()
+  const suggestionIds = suggestedPlanIds(data.mealPlans, weekStart, data.profile.id)
+  const previous = data.mealPlans.find((plan) => plan.id === suggestionIds[0])
+  const plan: MealPlan = {
+    id: previous?.id ?? crypto.randomUUID(),
+    profileId: data.profile.id,
+    weekStart,
+    generatorId: ruleBasedGenerator.id,
+    calorieTarget: data.settings.calorieTarget,
+    proteinTarget: data.settings.proteinTargetG,
+    notes: generated.notes,
+    days: generated.days,
+    createdAt: previous?.createdAt ?? iso,
+    updatedAt: iso,
+  }
+  await repo.put('mealPlans', plan)
+  for (const id of suggestionIds) {
+    if (id !== plan.id) await repo.softDelete('mealPlans', id)
+  }
+  for (const kept of data.mealPlans) {
+    if (kept.profileId !== data.profile.id || kept.weekStart !== weekStart) continue
+    if (kept.generatorId !== 'household-dec-2026' && kept.generatorId !== 'import') continue
+    await repo.put('mealPlans', { ...kept, supersededAt: iso, updatedAt: iso })
+  }
+}
+
+/** Writes the Dec 14–24 plan for this profile and drops library suggestions for those weeks. */
+export async function writeHouseholdPlan(repo: MealPlanWriter, data: ProfileData): Promise<void> {
+  const iso = new Date().toISOString()
+  const plans = householdMealPlans(data.profile.id, data.settings.weekStartsOn, iso)
+  for (const plan of plans) {
+    const existing = data.mealPlans.find((item) => item.generatorId === 'household-dec-2026' && item.weekStart === plan.weekStart && item.profileId === data.profile.id)
+    for (const id of suggestedPlanIds(data.mealPlans, plan.weekStart, data.profile.id)) {
+      if (id !== existing?.id) await repo.softDelete('mealPlans', id)
+    }
+    await repo.put('mealPlans', { ...plan, id: existing?.id ?? plan.id, createdAt: existing?.createdAt ?? iso })
+  }
+}
+
+/** An imported week replaces imported plans for that profile and week. Household and other profiles stay. */
+export async function upsertMealPlans(repo: MealPlanWriter, existing: MealPlan[], incoming: MealPlan[]) {
   for (const plan of incoming) {
-    const previous = existing.filter((item) => item.weekStart === plan.weekStart)
+    const previous = existing.filter((item) => item.profileId === plan.profileId && item.weekStart === plan.weekStart && item.generatorId === 'import' && item.id !== plan.id)
     for (const old of previous) await repo.softDelete('mealPlans', old.id)
     await repo.put('mealPlans', plan)
   }
 }
 
+/** Tombstone weigh-ins that are only a non-positive number. Scale extras on the same row stay. */
+async function repairZeroWeights(repo: Repository, db: LoadedDatabase): Promise<LoadedDatabase> {
+  const drop = db.weights.filter((entry) => entry.weightKg <= 0 && !hasScaleExtras(entry))
+  if (!drop.length) return db
+  for (const entry of drop) await repo.softDelete('weights', entry.id)
+  return repo.load()
+}
+
+let stopThemeListener: (() => void) | null = null
+
 function applyTheme(theme: ProfileSettings['theme']) {
-  const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101410' : '#f3efe4')
+  stopThemeListener?.()
+  stopThemeListener = null
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const paint = () => {
+    const dark = theme === 'dark' || (theme !== 'light' && media.matches)
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101410' : '#f3efe4')
+  }
+  paint()
   localStorage.setItem('rally-theme', theme)
+  media.addEventListener('change', paint)
+  stopThemeListener = () => media.removeEventListener('change', paint)
 }

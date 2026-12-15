@@ -1,0 +1,59 @@
+{
+  "dishId": "dish_1557937157",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 355.25,
+  "mealProtein": 24.34,
+  "mealFat": 22.12,
+  "mealCarbs": 14.7,
+  "massG": 271.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1557937157. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1557937157/rgb.png",
+  "items": [
+    {
+      "name": "strawberries",
+      "grams": 36.0,
+      "kcal": 11.88,
+      "protein": 0.25,
+      "fat": 0.11,
+      "carbs": 2.88,
+      "ingredientId": "ingr_0000000002"
+    },
+    {
+      "name": "broccoli",
+      "grams": 63.0,
+      "kcal": 22.05,
+      "protein": 1.51,
+      "fat": 0.25,
+      "carbs": 4.41,
+      "ingredientId": "ingr_0000000027"
+    },
+    {
+      "name": "raspberries",
+      "grams": 49.0,
+      "kcal": 25.97,
+      "protein": 0.59,
+      "fat": 0.34,
+      "carbs": 5.88,
+      "ingredientId": "ingr_0000000040"
+    },
+    {
+      "name": "eggs",
+      "grams": 96.0,
+      "kcal": 149.28,
+      "protein": 12.0,
+      "fat": 10.08,
+      "carbs": 1.15,
+      "ingredientId": "ingr_0000000179"
+    },
+    {
+      "name": "bacon",
+      "grams": 27.0,
+      "kcal": 146.07,
+      "protein": 9.99,
+      "fat": 11.34,
+      "carbs": 0.38,
+      "ingredientId": "ingr_0000000004"
+    }
+  ]
+}

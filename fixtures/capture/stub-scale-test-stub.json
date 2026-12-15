@@ -1,0 +1,10 @@
+{
+  "format": "rally-capture",
+  "kind": "body",
+  "confidence": 0.9,
+  "note": "Dev-only test stub. Not a live model response.",
+  "items": [
+    { "recordType": "weight", "name": "Smart scale", "basis": "extracted", "confidence": 0.9, "weightLb": 160, "date": "2026-12-14" },
+    { "recordType": "measurement", "name": "Body fat", "basis": "extracted", "confidence": 0.9, "bodyFatPct": 22.4, "date": "2026-12-14" }
+  ]
+}

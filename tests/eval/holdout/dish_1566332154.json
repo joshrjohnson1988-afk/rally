@@ -1,0 +1,50 @@
+{
+  "dishId": "dish_1566332154",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 401.05,
+  "mealProtein": 50.26,
+  "mealFat": 17.64,
+  "mealCarbs": 11.36,
+  "massG": 425.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1566332154. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1566332154/rgb.png",
+  "items": [
+    {
+      "name": "spinach (raw)",
+      "grams": 65.0,
+      "kcal": 14.95,
+      "protein": 1.89,
+      "fat": 0.26,
+      "carbs": 2.34,
+      "ingredientId": "ingr_0000000036"
+    },
+    {
+      "name": "cucumbers",
+      "grams": 98.0,
+      "kcal": 9.8,
+      "protein": 0.98,
+      "fat": 0.0,
+      "carbs": 1.96,
+      "ingredientId": "ingr_0000000031"
+    },
+    {
+      "name": "olives",
+      "grams": 112.0,
+      "kcal": 128.8,
+      "protein": 0.9,
+      "fat": 11.98,
+      "carbs": 7.06,
+      "ingredientId": "ingr_0000000012"
+    },
+    {
+      "name": "chicken",
+      "grams": 150.0,
+      "kcal": 247.5,
+      "protein": 46.5,
+      "fat": 5.4,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000028"
+    }
+  ]
+}

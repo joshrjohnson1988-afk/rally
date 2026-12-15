@@ -1,0 +1,67 @@
+{
+  "dishId": "dish_1565809120",
+  "cafe": 1,
+  "mealKcal": 365.63,
+  "mealProtein": 63.23,
+  "mealFat": 1.73,
+  "mealCarbs": 22.9,
+  "massG": 502.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1565809120. dish-level measured totals. Imagery: realsense_overhead/dish_1565809120/rgb.png. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1565809120/rgb.png",
+  "items": [
+    {
+      "name": "bell peppers",
+      "grams": 98.0,
+      "kcal": 39.2,
+      "protein": 1.96,
+      "fat": 0.2,
+      "carbs": 8.82,
+      "ingredientId": "ingr_0000000033"
+    },
+    {
+      "name": "onions",
+      "grams": 56.0,
+      "kcal": 22.4,
+      "protein": 0.62,
+      "fat": 0.06,
+      "carbs": 5.04,
+      "ingredientId": "ingr_0000000094"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 74.0,
+      "kcal": 13.32,
+      "protein": 0.67,
+      "fat": 0.15,
+      "carbs": 2.89,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "tuna",
+      "grams": 205.0,
+      "kcal": 266.5,
+      "protein": 59.45,
+      "fat": 1.23,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000402"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 17.0,
+      "kcal": 2.89,
+      "protein": 0.07,
+      "fat": 0.0,
+      "carbs": 0.95,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "carrot",
+      "grams": 52.0,
+      "kcal": 21.32,
+      "protein": 0.47,
+      "fat": 0.1,
+      "carbs": 5.2,
+      "ingredientId": "ingr_0000000045"
+    }
+  ]
+}

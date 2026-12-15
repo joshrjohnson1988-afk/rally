@@ -1,0 +1,122 @@
+{
+  "dishId": "dish_1563567319",
+  "cafe": 1,
+  "holdout": true,
+  "mealKcal": 398.63,
+  "mealProtein": 52.5,
+  "mealFat": 45.99,
+  "mealCarbs": 12.99,
+  "massG": 382.0,
+  "source": "Nutrition5k dish_metadata_cafe1.csv dish_1563567319. Holdout plate, not part of the 35-dish tuning set. Dish-level measured totals. Google Research, CC BY 4.0. https://github.com/google-research-datasets/Nutrition5k",
+  "image": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563567319/rgb.png",
+  "items": [
+    {
+      "name": "fish",
+      "grams": 267.95,
+      "kcal": 241.16,
+      "protein": 49.3,
+      "fat": 34.83,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000049"
+    },
+    {
+      "name": "cherry tomatoes",
+      "grams": 10.72,
+      "kcal": 1.93,
+      "protein": 0.1,
+      "fat": 0.02,
+      "carbs": 0.42,
+      "ingredientId": "ingr_0000000471"
+    },
+    {
+      "name": "salt",
+      "grams": 0.67,
+      "kcal": 0.0,
+      "protein": 0.0,
+      "fat": 0.0,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000291"
+    },
+    {
+      "name": "wheat berry",
+      "grams": 53.59,
+      "kcal": 48.77,
+      "protein": 2.25,
+      "fat": 0.27,
+      "carbs": 10.24,
+      "ingredientId": "ingr_0000000514"
+    },
+    {
+      "name": "chard",
+      "grams": 10.72,
+      "kcal": 2.04,
+      "protein": 0.19,
+      "fat": 0.02,
+      "carbs": 0.4,
+      "ingredientId": "ingr_0000000517"
+    },
+    {
+      "name": "kale",
+      "grams": 13.4,
+      "kcal": 6.56,
+      "protein": 0.44,
+      "fat": 0.09,
+      "carbs": 1.21,
+      "ingredientId": "ingr_0000000072"
+    },
+    {
+      "name": "lemon juice",
+      "grams": 5.36,
+      "kcal": 0.91,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.3,
+      "ingredientId": "ingr_0000000520"
+    },
+    {
+      "name": "parsley",
+      "grams": 2.68,
+      "kcal": 0.99,
+      "protein": 0.08,
+      "fat": 0.02,
+      "carbs": 0.17,
+      "ingredientId": "ingr_0000000524"
+    },
+    {
+      "name": "garlic",
+      "grams": 0.17,
+      "kcal": 0.25,
+      "protein": 0.01,
+      "fat": 0.0,
+      "carbs": 0.06,
+      "ingredientId": "ingr_0000000122"
+    },
+    {
+      "name": "shallots",
+      "grams": 5.36,
+      "kcal": 1.07,
+      "protein": 0.08,
+      "fat": 0.01,
+      "carbs": 0.18,
+      "ingredientId": "ingr_0000000133"
+    },
+    {
+      "name": "olive oil",
+      "grams": 10.72,
+      "kcal": 94.75,
+      "protein": 0.0,
+      "fat": 10.72,
+      "carbs": 0.0,
+      "ingredientId": "ingr_0000000161"
+    },
+    {
+      "name": "chive",
+      "grams": 0.67,
+      "kcal": 0.2,
+      "protein": 0.02,
+      "fat": 0.0,
+      "carbs": 0.03,
+      "ingredientId": "ingr_0000000527"
+    }
+  ]
+}

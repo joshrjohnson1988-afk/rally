@@ -27,8 +27,10 @@ export function WeightChart({
     return { ...point, x, y }
   })
   const path = coords.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+  const summary = coords.map((point) => `${point.date} ${formatWeightValue(point.kg, units)}`).join(', ')
   return (
-    <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Weight trend">
+    <div>
+    <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Weight trend. ${summary}`}>
       {lines.map((line) => {
         const y = pad + (1 - (line.kg - min) / span) * (height - pad * 2)
         return (
@@ -40,16 +42,31 @@ export function WeightChart({
           </g>
         )
       })}
-      <path d={path} className="chart-line" />
+      {points.length > 1 ? <path d={path} className="chart-line" /> : null}
       {coords.map((point) => (
-        <circle key={point.date} cx={point.x} cy={point.y} r="3.5" className="chart-dot" />
+        <circle key={point.date} cx={point.x} cy={point.y} r="3.5" className="chart-dot">
+          <title>{`${formatShortDate(point.date)}: ${formatWeightValue(point.kg, units)}`}</title>
+        </circle>
       ))}
       <text x={pad} y={height - 2} className="chart-label">
         {formatShortDate(points[0]?.date ?? '')}
       </text>
-      <text x={width - pad} y={height - 2} textAnchor="end" className="chart-label">
-        {formatShortDate(points.at(-1)?.date ?? '')}
-      </text>
+      {points.length > 1 ? (
+        <text x={width - pad} y={height - 2} textAnchor="end" className="chart-label">
+          {formatShortDate(points.at(-1)?.date ?? '')}
+        </text>
+      ) : null}
     </svg>
+    {points.length === 1 ? <p className="muted" data-testid="chart-hint">Log another weigh-in to see a trend.</p> : null}
+    <table className="sr-only">
+      <caption>Weight entries</caption>
+      <thead><tr><th>Date</th><th>Weight</th></tr></thead>
+      <tbody>
+        {coords.map((point) => (
+          <tr key={point.date}><td>{point.date}</td><td>{formatWeightValue(point.kg, units)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    </div>
   )
 }

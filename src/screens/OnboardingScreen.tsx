@@ -7,6 +7,7 @@ import type { SetupFile, SetupGoal } from '../import/setup.ts'
 import { weekdayLong } from '../domain/dates.ts'
 import { todayIso } from '../domain/dates.ts'
 import { isStandaloneDisplay } from '../import/url.ts'
+import { backupSummary, restoreSummaryText } from '../data/backup.ts'
 import { Button, Field } from '../components/ui.tsx'
 import { useRally } from '../state/store.tsx'
 
@@ -180,6 +181,29 @@ export function OnboardingScreen() {
                 <Button tone="ghost" testId="paste-clipboard" onClick={() => void pasteFromClipboard()}>Paste from clipboard</Button>
               ) : null}
             </div>
+          </section>
+          <section className="card">
+            <h2>Restore from backup</h2>
+            <p className="muted">A new phone starts empty. Choose a version 3 backup from the old phone. You'll see the counts before anything is written.</p>
+            <label className="btn btn-ghost file-btn">
+              Choose backup
+              <input className="file" data-testid="restore-backup" type="file" accept="application/json" onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (!file) return
+                void file.text().then((text) => rally.stageBackupText(text))
+              }} />
+            </label>
+            {rally.backupError ? <p className="error">{rally.backupError}</p> : null}
+            {rally.backup ? (
+              <div className="restore-bar">
+                <Button testId="restore-replace" onClick={() => void rally.applyBackup('replace', true)}>Restore</Button>
+              </div>
+            ) : null}
+            {rally.backup ? (
+              <ul data-testid="backup-summary">
+                {Object.entries(rally.backup.summary ?? backupSummary(rally.backup)).map(([kind, count]) => <li key={kind}>{kind}: {count} in this file</li>)}
+              </ul>
+            ) : null}
           </section>
           <Field label="Name">
             <input data-testid="profile-name" value={name} placeholder="Alex" onChange={(event) => setName(event.target.value)} />
@@ -415,6 +439,25 @@ function targetFieldLabel(goal: SetupGoal): string {
   if (goal.kind === 'night_snacks') return 'Max this week'
   if (goal.kind === 'custom') return 'Target'
   return `Target${goal.unit ? ` (${goal.unit})` : ''}`
+}
+
+export function RestoreDone() {
+  const rally = useRally()
+  const summary = rally.restoreSummary
+  if (!summary) return null
+  return (
+    <main className="page onboard">
+      <p className="brand">Rally</p>
+      <h1>Backup restored</h1>
+      <p data-testid="backup-verified">{restoreSummaryText(summary.before, summary.after)}</p>
+      <ul data-testid="backup-verified-list">
+        {Object.entries(summary.before).filter(([kind, count]) => count > 0 || (summary.after[kind] ?? 0) > 0).map(([kind, count]) => (
+          <li key={kind}>{kind}: {summary.after[kind] ?? 0}/{count}</li>
+        ))}
+      </ul>
+      <Button testId="open-restored" onClick={rally.dismissRestore}>Open Rally</Button>
+    </main>
+  )
 }
 
 function presetTitle(kind: GoalKind): string {
