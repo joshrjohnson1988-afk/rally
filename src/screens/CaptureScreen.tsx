@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PASSPHRASE_PROMPT, analyzeCapture, compressImage, consentKey, exchangePassphrase } from '../capture/client.ts'
-import { draftFollowUp, mergeRecognized, speakIfEnabled, VOICE_PENDING } from '../capture/voice.ts'
+import { draftFollowUp, mergeRecognized, speakIfEnabled, VOICE_ARM, VOICE_COST, VOICE_PENDING, VOICE_START } from '../capture/voice.ts'
 import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
@@ -144,6 +144,8 @@ export function CaptureScreen() {
   const [excluded, setExcluded] = useState<string[]>([])
   const [planDismissed, setPlanDismissed] = useState(false)
   const [voiceCost, setVoiceCost] = useState<number | null>(null)
+  const [voiceKick, setVoiceKick] = useState(0)
+  const armVoice = useRef(false)
   const [plateConfirmed, setPlateConfirmed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
@@ -153,6 +155,22 @@ export function CaptureScreen() {
   const skipFoodLookup = useRef(restoredReview != null)
   useEffect(() => {
     if (phase !== 'landing') return
+    const costRaw = sessionStorage.getItem(VOICE_COST)
+    if (costRaw) {
+      sessionStorage.removeItem(VOICE_COST)
+      const cost = Number(costRaw)
+      if (Number.isFinite(cost)) setVoiceCost(cost)
+    }
+    if (sessionStorage.getItem(VOICE_ARM) === '1') {
+      sessionStorage.removeItem(VOICE_ARM)
+      if (!consented) {
+        armVoice.current = true
+        setPhase('consent')
+        return
+      }
+      sessionStorage.setItem(VOICE_START, '1')
+      setVoiceKick((n) => n + 1)
+    }
     const pending = sessionStorage.getItem(VOICE_PENDING)
     if (!pending) return
     sessionStorage.removeItem(VOICE_PENDING)
@@ -229,8 +247,18 @@ export function CaptureScreen() {
     localStorage.setItem(consentKey(profileId), 'yes')
     const action = pendingAction.current
     pendingAction.current = null
+    const startMic = armVoice.current
+    armVoice.current = false
+    if (startMic) sessionStorage.setItem(VOICE_START, '1')
     if (action) run(action)
     else setPhase('landing')
+  }
+
+  function allowVoice(): boolean {
+    if (consented) return true
+    armVoice.current = true
+    setPhase('consent')
+    return false
   }
 
   async function acceptVoice(value: string) {
@@ -429,7 +457,7 @@ export function CaptureScreen() {
     return (
       <main className="page">
         <h1>Send this capture?</h1>
-        <p>The photo or note goes to your capture worker, then to the model, so it can suggest records. The worker is not supposed to store the image. Nothing is written on this phone until you confirm.</p>
+        <p data-testid="consent-copy">A photo, note, or voice recording goes to your capture worker, then to Google Gemini, so it can suggest records. Voice audio is sent to Rally’s server for transcription by Google Gemini. It is not stored, and it is discarded after transcription. The worker is not supposed to store the image. Nothing is written on this phone until you confirm.</p>
         <Button testId="consent-agree" onClick={agree}>I agree for this profile</Button>
         <Button tone="ghost" onClick={() => { pendingAction.current = null; setPhase('landing') }}>Not now</Button>
       </main>
@@ -648,6 +676,12 @@ export function CaptureScreen() {
                 </div>
               </div>
             ) : null}
+            {item.recordType === 'workout' ? (
+              <div className="stack">
+                <span className="pill" data-testid={`source-${item.nutritionSource ?? 'estimate'}`}>{SOURCE_BADGE[item.nutritionSource ?? 'estimate']}</span>
+                {sourceHonesty(item.nutritionSource ?? 'estimate') ? <p className="muted">{sourceHonesty(item.nutritionSource ?? 'estimate')}</p> : null}
+              </div>
+            ) : null}
             {item.recordType === 'steps' && item.stepsAreDailyTotal && loggedSteps != null ? <p className="error" data-testid="replaces-steps">Replaces {loggedSteps.toLocaleString('en-US')} steps already logged {item.date === todayIso() ? 'today' : `on ${formatFriendlyDate(item.date ?? '')}`}</p> : null}
             {missingCaptureFields(item).length ? <p className="error" data-testid="capture-missing">Add {missingCaptureFields(item).join(', ')} before this record can be saved. Other ready records can still be logged.</p> : null}
             <Button tone="ghost" onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
@@ -697,9 +731,9 @@ export function CaptureScreen() {
       </div>
       <div className="capture-tools">
         <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'barcode' ? 'none' : 'barcode') }}><Icon name="barcode" size={16} /> Barcode</Button>
-        <VoiceButton onText={(text, cost) => { if (cost != null) setVoiceCost(cost); begin(() => acceptVoice(text)) }} />
         <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'text' ? 'none' : 'text') }}><Icon name="text" size={16} /> Text</Button>
       </div>
+      <VoiceButton startSignal={voiceKick} gate={allowVoice} onText={(text, cost) => { if (cost != null) setVoiceCost(cost); begin(() => acceptVoice(text)) }} />
       {tool === 'barcode' ? (
         <div>
           <label className="field">Barcode number

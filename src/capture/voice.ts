@@ -5,11 +5,13 @@ import type { PortionMemory } from '../nutrition/engine.ts'
 export const VOICE_MAX_MS = 60_000
 export const VOICE_PENDING = 'rally-voice-pending'
 export const VOICE_COST = 'rally-voice-cost'
+export const VOICE_ARM = 'rally-voice-arm'
+export const VOICE_START = 'rally-voice-start'
 export const VOICE_STUB = 'rally-voice-stub'
 export const VOICE_AUDIO_STUB = 'rally-voice-audio-stub'
 export const SPEAK_KEY = 'rally-speak'
 
-export const MIC_COPY = 'Rally uses the microphone only to turn this note into text. The audio stays in memory and is discarded after transcription. Nothing is logged until you confirm.'
+export const MIC_COPY = 'Audio is sent to Rally’s server for transcription by Google Gemini. It is not stored, and it is discarded after transcription. Nothing is logged until you confirm.'
 
 export interface SavedBowl {
   name: string

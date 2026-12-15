@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { transcribeAudio } from '../capture/client.ts'
-import { browserSpeechAvailable, MIC_COPY, recordingMime, setSpeakEnabled, speakEnabled, VOICE_AUDIO_STUB, VOICE_MAX_MS, VOICE_STUB } from '../capture/voice.ts'
+import { browserSpeechAvailable, MIC_COPY, recordingMime, setSpeakEnabled, speakEnabled, VOICE_AUDIO_STUB, VOICE_MAX_MS, VOICE_START, VOICE_STUB } from '../capture/voice.ts'
 import { Icon } from './Icon.tsx'
 
 interface SpeechRec {
@@ -13,7 +13,7 @@ interface SpeechRec {
   onend: () => void
 }
 
-export function VoiceButton({ onText, testId = 'voice-mic' }: { onText: (text: string, costUsd?: number) => void; testId?: string }) {
+export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 0 }: { onText: (text: string, costUsd?: number) => void; testId?: string; gate?: () => boolean; startSignal?: number }) {
   const [phase, setPhase] = useState<'idle' | 'recording' | 'working'>('idle')
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
@@ -21,6 +21,11 @@ export function VoiceButton({ onText, testId = 'voice-mic' }: { onText: (text: s
   const [cost, setCost] = useState<number | null>(null)
   const stopRef = useRef<(() => void) | null>(null)
 
+  useEffect(() => {
+    if (sessionStorage.getItem(VOICE_START) !== '1') return
+    sessionStorage.removeItem(VOICE_START)
+    void start().catch((caught: Error) => setError(caught.message))
+  }, [startSignal])
   useEffect(() => {
     if (phase !== 'recording') return
     const started = Date.now()
@@ -34,6 +39,7 @@ export function VoiceButton({ onText, testId = 'voice-mic' }: { onText: (text: s
 
   async function start() {
     setError('')
+    if (gate && !gate()) return
     const stub = sessionStorage.getItem(VOICE_STUB)
     if (stub) {
       sessionStorage.removeItem(VOICE_STUB)

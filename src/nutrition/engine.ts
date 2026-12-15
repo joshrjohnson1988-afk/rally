@@ -837,7 +837,7 @@ export function applyCorrection(
   }
   if (/walk/.test(raw) && /minute/.test(raw)) {
     const minutes = Number(/(\d+)\s*minute/.exec(raw)?.[1] ?? 30)
-    const walk: CaptureItem = { recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.85, workoutType: 'walk', minutes, quantity: 1 }
+    const walk: CaptureItem = { recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.85, workoutType: 'walk', minutes, quantity: 1, nutritionSource: 'estimate' }
     return { items: [...items, walk], note: 'Added a walk.' }
   }
   if (/usual/.test(raw) && /yogurt/.test(raw)) {

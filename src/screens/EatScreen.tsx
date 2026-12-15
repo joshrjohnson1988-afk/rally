@@ -16,7 +16,8 @@ import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts
 import { readSavedMeals, recognizeSavedMeal, upsertSavedMeal } from '../nutrition/savedMeals.ts'
 import { FoodSearch } from './FoodSearch.tsx'
 import { VoiceButton } from '../components/VoiceButton.tsx'
-import { VOICE_PENDING } from '../capture/voice.ts'
+import { VOICE_ARM, VOICE_COST, VOICE_PENDING } from '../capture/voice.ts'
+import { consentKey } from '../capture/client.ts'
 
 export function EatScreen() {
   const rally = useRally()
@@ -114,7 +115,19 @@ export function EatScreen() {
   return (
     <main className="page eat-page">
       <header className="topbar"><h1>Eat</h1></header>
-      <VoiceButton onText={(text) => { sessionStorage.setItem(VOICE_PENDING, text); navigate('/capture') }} />
+      <VoiceButton
+        gate={() => {
+          if (localStorage.getItem(consentKey(data.profile.id)) === 'yes') return true
+          sessionStorage.setItem(VOICE_ARM, '1')
+          navigate('/capture')
+          return false
+        }}
+        onText={(text, cost) => {
+          sessionStorage.setItem(VOICE_PENDING, text)
+          if (cost != null) sessionStorage.setItem(VOICE_COST, String(cost))
+          navigate('/capture')
+        }}
+      />
       <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
       <NutritionSummary data={data} date={rally.viewDate} />
       <SegmentedControl

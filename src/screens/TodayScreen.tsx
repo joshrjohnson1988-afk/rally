@@ -13,7 +13,8 @@ import { buildToday } from '../domain/today.ts'
 import { formatWater, formatWeight } from '../domain/units.ts'
 import { useRally } from '../state/store.tsx'
 import { VoiceButton } from '../components/VoiceButton.tsx'
-import { VOICE_PENDING } from '../capture/voice.ts'
+import { VOICE_ARM, VOICE_COST, VOICE_PENDING } from '../capture/voice.ts'
+import { consentKey } from '../capture/client.ts'
 
 export function TodayScreen() {
   const navigate = useNavigate()
@@ -38,7 +39,19 @@ export function TodayScreen() {
         </div>
       </header>
       <h1 className="greeting">{model.greeting}, <em>{data.profile.name}</em></h1>
-      <VoiceButton onText={(text) => { sessionStorage.setItem(VOICE_PENDING, text); navigate('/capture') }} />
+      <VoiceButton
+        gate={() => {
+          if (localStorage.getItem(consentKey(data.profile.id)) === 'yes') return true
+          sessionStorage.setItem(VOICE_ARM, '1')
+          navigate('/capture')
+          return false
+        }}
+        onText={(text, cost) => {
+          sessionStorage.setItem(VOICE_PENDING, text)
+          if (cost != null) sessionStorage.setItem(VOICE_COST, String(cost))
+          navigate('/capture')
+        }}
+      />
       <ChallengeCard model={model} units={units} />
       <Link to="/eat" className="hero-card nutrition-hero" aria-label="Open nutrition">
         <div>
