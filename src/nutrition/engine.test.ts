@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, DEFAULT_USUAL, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, confirmBlock, DEFAULT_USUAL, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, separateVisibleFoods, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
 import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
 import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
@@ -133,6 +133,57 @@ describe('nutrition engine', () => {
     expect(remembered.unit).toBe('cup')
     expect(remembered.quantity).toBe(0.25)
     expect(remembered.questions ?? '').not.toMatch(/How much/)
+  })
+
+  it('prices an unmatched gram portion by density, not 120 kcal per gram', () => {
+    const salad = resolveCaptureItem(food({ name: 'salad', quantity: 105, unit: 'g' }))
+    expect(salad.calories).toBeGreaterThan(15)
+    expect(salad.calories).toBeLessThan(40)
+    expect(salad.protein ?? 0).toBeGreaterThan(0)
+    expect(salad.protein ?? 0).toBeLessThan(8)
+    const meat = resolveCaptureItem(food({ name: 'meat', quantity: 70, unit: 'g' }))
+    expect(meat.calories).toBeGreaterThan(100)
+    expect(meat.calories).toBeLessThan(200)
+    expect((meat.calories ?? 0) / 70).toBeLessThan(9)
+    const unknown = resolveCaptureItem(food({ name: 'xyzzy glorp', quantity: 40, unit: 'g' }))
+    expect(unknown.calories).toBeGreaterThan(40)
+    expect(unknown.calories).toBeLessThan(90)
+    expect((unknown.calories ?? 0) / 40).toBeLessThan(9)
+  })
+
+  it('keeps protein on a gram-sized USDA generic', () => {
+    const potatoes = resolveCaptureItem(food({ name: 'roasted potatoes', quantity: 100, unit: 'g' }))
+    expect(potatoes.nutritionSource).toBe('usda')
+    expect(potatoes.protein).toBeGreaterThan(1)
+    const romanesco = resolveCaptureItem(food({ name: 'romanesco', quantity: 80, unit: 'g' }))
+    expect(romanesco.nutritionSource).toBe('usda')
+    expect(romanesco.protein).toBeGreaterThan(1)
+  })
+
+  it('keeps a yogurt bowl as separate foods with the usual portion chips', () => {
+    const parts = separateVisibleFoods(food({ name: 'Greek yogurt with strawberries and granola', quantity: 1, unit: 'cup' }))
+    expect(parts.map((item) => item.name)).toEqual(['Greek yogurt', 'strawberries', 'granola'])
+    const resolved = parts.map((item) => resolveCaptureItem(item))
+    expect(resolved.find((item) => /yogurt/i.test(item.name))?.unit).toBe('cup')
+    expect(resolved.find((item) => /granola/i.test(item.name))?.quantity).toBe(0.25)
+    expect(mealKcal(resolved)).toBeGreaterThan(250)
+    expect(mealKcal(resolved)).toBeLessThan(450)
+    expect(separateVisibleFoods(food({ name: 'baked mac and cheese', quantity: 1, unit: 'cup' }))).toHaveLength(1)
+  })
+
+  it('blocks Confirm and log for an impossible item until it is edited or removed', () => {
+    const runaway = food({ name: 'salad', quantity: 105, unit: 'g', calories: 12600, protein: 630, carbs: 0, fat: 0, nutritionSource: 'estimate' })
+    const blocked = confirmBlock([runaway], true)
+    expect(blocked.impossible).toBe(true)
+    expect(blocked.message).toMatch(/impossible|don't match/)
+    const fixed = resolveCaptureItem(food({ name: 'salad', quantity: 105, unit: 'g' }))
+    expect(confirmBlock([fixed], false).impossible).toBe(false)
+    const heavy = [
+      food({ name: 'plate', calories: 2800, protein: 150, carbs: 300, fat: 100, nutritionSource: 'usda' }),
+    ]
+    expect(confirmBlock(heavy, false).plate).toBe(true)
+    expect(confirmBlock(heavy, false).impossible).toBe(false)
+    expect(confirmBlock(heavy, true).message).toBeNull()
   })
 
   it('rescales a serving in code and flags a bad estimate without rewriting a label', () => {

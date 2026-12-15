@@ -15,7 +15,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mealKcal, mealProtein, resolveCaptureItem } from '../src/nutrition/engine.ts'
+import { mealKcal, mealProtein, resolveCaptureItem, separateVisibleFoods } from '../src/nutrition/engine.ts'
 import { clarifyFromIngredients, errorStats, percentError } from '../src/nutrition/eval.ts'
 import type { CaptureItem } from '../src/capture/protocol.ts'
 
@@ -153,7 +153,7 @@ for (const photo of selected) {
     continue
   }
   const recognized = (body.result?.items ?? []).filter((item) => item.recordType === 'food' || item.recordType === 'drink')
-  const photoOnly = recognized.map((item) => resolveCaptureItem(item))
+  const photoOnly = recognized.flatMap((item) => separateVisibleFoods(item)).map((item) => resolveCaptureItem(item))
   const clarified = clarifyFromIngredients(truth.items ?? [])
   const covered = photoOnly.filter((item) => item.nutritionSource && item.nutritionSource !== 'estimate').length
   const predicted = (items: CaptureItem[]): Prediction => ({

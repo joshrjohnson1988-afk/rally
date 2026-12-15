@@ -272,12 +272,33 @@ export function parseFatSecretFood(payload: unknown): FoodHit | null {
   return { source: 'fatsecret', externalId: id, name, brand, servings }
 }
 
-interface UsdaNutrient { nutrientId?: number; nutrientName?: string; value?: number; amount?: number; nutrient?: { id?: number; name?: string } }
+interface UsdaNutrient {
+  nutrientId?: number
+  nutrientName?: string
+  nutrientNumber?: string | number
+  number?: string | number
+  value?: number
+  amount?: number
+  nutrient?: { id?: number; name?: string; number?: string | number }
+}
 
-function usdaAmount(nutrients: UsdaNutrient[], ids: number[]): number | undefined {
-  for (const id of ids) {
-    const found = nutrients.find((item) => item.nutrientId === id || item.nutrient?.id === id)
-    const value = num(found?.value ?? found?.amount)
+function nutrientNumber(item: UsdaNutrient): string {
+  return String(item.nutrientNumber ?? item.number ?? item.nutrient?.number ?? '')
+}
+
+/** Prefer a positive amount. Nutrient id 1003 and nutrient number 203 are both protein. */
+function usdaAmount(nutrients: UsdaNutrient[], ids: number[], numbers: string[] = []): number | undefined {
+  const matches = nutrients.filter((item) => {
+    const id = item.nutrientId ?? item.nutrient?.id
+    const number = nutrientNumber(item)
+    return (id != null && ids.includes(id)) || (number !== '' && numbers.includes(number))
+  })
+  for (const found of matches) {
+    const value = num(found.value ?? found.amount)
+    if (value != null && value > 0) return value
+  }
+  for (const found of matches) {
+    const value = num(found.value ?? found.amount)
     if (value != null) return value
   }
   return undefined
@@ -285,22 +306,35 @@ function usdaAmount(nutrients: UsdaNutrient[], ids: number[]): number | undefine
 
 function usdaServing(nutrients: UsdaNutrient[], label: string, id: string, grams?: number): FoodServing | null {
   const per100 = grams != null && grams > 0 ? grams / 100 : 1
-  const calories = usdaAmount(nutrients, [1008, 2047, 2048])
+  const calories = usdaAmount(nutrients, [1008, 2047, 2048], ['208'])
   if (calories == null) return null
   const scale = (value?: number) => value == null ? undefined : Math.round(value * per100 * 10) / 10
   return {
     id,
     label,
     calories: Math.round(calories * per100),
-    protein: scale(usdaAmount(nutrients, [1003])),
-    carbs: scale(usdaAmount(nutrients, [1005])),
-    fat: scale(usdaAmount(nutrients, [1004])),
+    protein: scale(usdaAmount(nutrients, [1003], ['203'])),
+    carbs: scale(usdaAmount(nutrients, [1005], ['205'])),
+    fat: scale(usdaAmount(nutrients, [1004], ['204'])),
   }
+}
+
+const PROTEIN_FREE_NAME = /oil|soda|water|coffee|tea|sugar|syrup|vinegar|butter|ghee|salt/
+
+/** When one USDA row has protein and another generic row is 0, keep the row that has protein. */
+export function dropProteinlessWhenAnotherExists(hits: FoodHit[]): FoodHit[] {
+  const useful = hits.some((hit) => hit.servings.some((serving) => (serving.protein ?? 0) > 0))
+  if (!useful) return hits
+  return hits.filter((hit) => {
+    if (PROTEIN_FREE_NAME.test(hit.name.toLowerCase())) return true
+    if (hit.servings.some((serving) => (serving.protein ?? 0) > 0)) return true
+    return !hit.servings.some((serving) => serving.calories > 0)
+  })
 }
 
 export function parseUsdaSearch(payload: unknown): FoodHit[] {
   const foods = (payload as { foods?: unknown[] }).foods ?? []
-  return foods.flatMap((item) => {
+  const hits = foods.flatMap((item) => {
     const food = item as {
       fdcId?: number
       description?: string
@@ -323,6 +357,7 @@ export function parseUsdaSearch(payload: unknown): FoodHit[] {
     const brand = branded ? (food.brandOwner || food.brandName || '').trim() : ''
     return [{ source: 'usda' as const, externalId: id, name, brand, servings: [serving] }]
   })
+  return dropProteinlessWhenAnotherExists(hits)
 }
 
 export function parseUsdaFood(payload: unknown): FoodHit | null {

@@ -7,7 +7,7 @@ import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, f
 import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../domain/dates.ts'
 import { searchFoods } from '../food/client.ts'
 import { editorServingCount, rescaleLoggedQuantity } from '../food/model.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, confirmBlock, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, separateVisibleFoods, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
 import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
 import { loggedCalories } from '../domain/food.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -140,6 +140,7 @@ export function CaptureScreen() {
   const [zoom, setZoom] = useState(false)
   const [excluded, setExcluded] = useState<string[]>([])
   const [planDismissed, setPlanDismissed] = useState(false)
+  const [plateConfirmed, setPlateConfirmed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
   const lastAction = useRef<(() => Promise<void>) | null>(null)
@@ -263,7 +264,8 @@ export function CaptureScreen() {
     setResult(next)
     setExcluded([])
     setPlanDismissed(false)
-    setItems(next.items.map((item) => {
+    setPlateConfirmed(false)
+    setItems(next.items.flatMap((item) => separateVisibleFoods(item)).map((item) => {
       const reviewed = reviewCaptureDate(item, today, textSource)
       const meal = item.meal ?? (item.recordType === 'food' || item.recordType === 'drink' ? mealNow : undefined)
       const prepared = item.recordType === 'food' || item.recordType === 'drink' ? resolveCaptureItem(item, memory, meal) : item
@@ -298,6 +300,7 @@ export function CaptureScreen() {
     if (!result || !data || result.kind === 'unknown') return
     const saving = items.filter((item) => missingCaptureFields(item).length === 0 && !item.needsDate && !item.futureDate && !item.staleDate)
     if (!saving.length || items.some((item) => item.futureDate || item.staleDate || item.needsDate)) return
+    if (confirmBlock(items, plateConfirmed).message) return
     const undo: UndoPayload = { foods: [], drinks: [], workouts: [], sleeps: [], steps: [], weights: [], measurements: [] }
     const sourceOf = (basis: CaptureItem['basis']) => basis === 'extracted' ? 'ai-extracted' as const : 'ai-estimate' as const
     const { scales, others } = mergeScaleItems(saving, data.profile.units)
@@ -472,6 +475,7 @@ export function CaptureScreen() {
     const future = items.find((item) => item.futureDate)
     const stale = items.find((item) => item.staleDate)
     const dateBlocked = items.some((item) => item.futureDate || item.staleDate || item.needsDate)
+    const block = confirmBlock(items, plateConfirmed)
     const hint = confirmHint(items)
     const sheet = expanded == null ? undefined : items[expanded]
     const stepItem = items.find((item) => item.recordType === 'steps')
@@ -592,7 +596,14 @@ export function CaptureScreen() {
           </article>
         ))}
         <div className="confirm-bar">
-          {unknown ? null : <Button testId="confirm-capture" disabled={dateBlocked || ready.length === 0} onClick={() => void confirm()}>{confirmLabel(items.length, ready.length)}</Button>}
+          {block.message ? <p className="error" data-testid="confirm-blocked">{block.message}</p> : null}
+          {block.plate ? (
+            <label className="check" data-testid="plate-confirm">
+              <input type="checkbox" checked={plateConfirmed} onChange={(event) => setPlateConfirmed(event.target.checked)} />
+              This total is right
+            </label>
+          ) : null}
+          {unknown ? null : <Button testId="confirm-capture" disabled={dateBlocked || ready.length === 0 || block.impossible || block.plate} onClick={() => void confirm()}>{confirmLabel(items.length, ready.length)}</Button>}
           {hint ? <p className="muted" data-testid="confirm-hint">{hint}</p> : null}
           <Button tone="ghost" onClick={() => { setPreview(''); setZoom(false); setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
         </div>

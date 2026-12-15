@@ -91,7 +91,7 @@ const RAW: Raw[] = [
   ['bell-pepper', 'bell pepper;peppers', 26, 1, 6, 0.3, { cup: 149 }],
   ['onion', 'onion', 40, 1.1, 9, 0.1, { cup: 160, each: 110 }],
   ['mushroom', 'mushroom;mushrooms', 22, 3.1, 3.3, 0.3, { cup: 70 }],
-  ['cauliflower', 'cauliflower', 25, 1.9, 5, 0.3, { cup: 107 }],
+  ['cauliflower', 'cauliflower;romanesco;romanesco broccoli', 25, 1.9, 5, 0.3, { cup: 107 }],
   ['kale', 'kale', 35, 2.9, 4.4, 1.5, { cup: 67 }],
   ['cabbage', 'cabbage', 25, 1.3, 6, 0.1, { cup: 89 }],
   ['corn', 'corn', 86, 3.3, 19, 1.2, { cup: 154 }],
@@ -271,6 +271,13 @@ export function nutritionFor(food: GenericFood, quantity: number, unit: string):
   }
 }
 
+/** Per one unit, unrounded. Rounding one gram of a low-protein food to 0.1 g would wipe the protein when the grams are applied later. */
 export function perUnit(food: GenericFood, unit: string): { calories: number; protein: number; carbs: number; fat: number } {
-  return nutritionFor(food, 1, unit)
+  const factor = gramsFor(food, 1, unit) / 100
+  return {
+    calories: food.per100.calories * factor,
+    protein: food.per100.protein * factor,
+    carbs: food.per100.carbs * factor,
+    fat: food.per100.fat * factor,
+  }
 }

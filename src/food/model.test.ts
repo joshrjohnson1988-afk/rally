@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignDetailServings, dedupeFoods, defaultServing, editorServingCount, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
+import { alignDetailServings, dedupeFoods, defaultServing, dropProteinlessWhenAnotherExists, editorServingCount, fatSecretErrorCode, foodMatchScore, groupFoods, parseFatSecretDescription, parseFatSecretFood, parseFatSecretSearch, parseOpenFoodFacts, parseUsdaSearch, preferRealServings, rescaleLoggedQuantity, totalsForQuantity } from './model.ts'
 import type { FoodHit } from './model.ts'
 
 const egg = (source: FoodHit['source'], servings: number): FoodHit => ({
@@ -86,6 +86,16 @@ describe('food catalog math', () => {
       foods: [{ fdcId: 171477, description: 'Egg, whole, raw', dataType: 'SR Legacy', foodNutrients: [{ nutrientId: 1008, value: 143 }, { nutrientId: 1003, value: 12.6 }] }],
     })
     expect(usda[0]).toMatchObject({ source: 'usda', externalId: '171477', servings: [{ label: '100 g', calories: 143 }] })
+    const potatoes = parseUsdaSearch({
+      foods: [
+        { fdcId: 1, description: 'Potatoes, roasted', dataType: 'SR Legacy', foodNutrients: [{ nutrientNumber: '208', value: 93 }, { nutrientNumber: '203', value: 2.1 }] },
+        { fdcId: 2, description: 'Potatoes, roasted, missing protein', dataType: 'Foundation', foodNutrients: [{ nutrientId: 1008, value: 90 }, { nutrientId: 1003, value: 0 }] },
+        { fdcId: 3, description: 'Olive oil', dataType: 'SR Legacy', foodNutrients: [{ nutrientId: 1008, value: 884 }, { nutrientId: 1003, value: 0 }] },
+      ],
+    })
+    expect(potatoes.map((hit) => hit.name)).toEqual(['Potatoes, roasted', 'Olive oil'])
+    expect(potatoes[0]?.servings[0]?.protein).toBe(2.1)
+    expect(dropProteinlessWhenAnotherExists(potatoes)).toHaveLength(2)
   })
 
   it('keeps a gluten-free mark only when Open Food Facts states it', () => {

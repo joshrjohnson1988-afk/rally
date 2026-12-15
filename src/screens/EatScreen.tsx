@@ -109,7 +109,7 @@ export function EatScreen() {
   }
 
   return (
-    <main className="page">
+    <main className="page eat-page">
       <header className="topbar"><h1>Eat</h1></header>
       <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
       <NutritionSummary data={data} date={rally.viewDate} />
@@ -237,7 +237,7 @@ export function EatScreen() {
         <Button testId="save-food" onClick={() => void saveFood()}>{draft.id ? 'Save' : 'Log it'}</Button>
       </Sheet>
       {undo ? (
-        <div className="toast" data-testid={undo.testId} role="status">
+        <div className="toast eat-undo" data-testid={undo.testId} role="status">
           <span>{undo.label}</span>
           <button type="button" onClick={() => { undo.restore(); setUndo(null) }}>Undo</button>
         </div>

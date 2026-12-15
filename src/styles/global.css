@@ -455,6 +455,8 @@ textarea { min-height: 84px; resize: vertical; }
   max-width: calc(100% - 32px);
 }
 .toast button { min-width: 44px; min-height: 44px; background: transparent; color: inherit; font-weight: 700; }
+.page.eat-page:has(.eat-undo) { padding-bottom: calc(180px + var(--safe-bot)); }
+.toast.eat-undo { bottom: calc(100px + var(--safe-bot)); }
 .tabbar {
   position: fixed;
   left: 50%;

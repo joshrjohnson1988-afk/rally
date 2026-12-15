@@ -2,7 +2,7 @@ import type { CaptureItem, CaptureResult, PortionSizeClass } from '../capture/pr
 import type { FoodHit } from '../food/model.ts'
 import { plateTotals, withoutPart } from '../food/plate.ts'
 import type { PlatePart } from '../food/plate.ts'
-import { matchGeneric, perUnit } from './reference.ts'
+import { matchGeneric, perUnit, stem } from './reference.ts'
 import type { MealType } from '../domain/types.ts'
 
 export type NutritionSource = 'label' | 'saved' | 'restaurant' | 'brand' | 'usda' | 'estimate'
@@ -326,11 +326,29 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
   return flagImplausible(resolved.calories && resolved.calories > 0 ? resolved : estimateFallback(withUnit))
 }
 
+/** kcal and macros per gram for a food the table does not know. These stay under 9 kcal/g and agree with 4P+4C+9F. */
+function gramDensity(name: string): { calories: number; protein: number; carbs: number; fat: number } {
+  const text = name.toLowerCase()
+  if (/salad|lettuce|spinach|kale|greens|arugula|romaine|cabbage/.test(text)) return { calories: 0.2, protein: 0.015, carbs: 0.03, fat: 0.002 }
+  if (/\bmeat\b|chicken|beef|steak|pork|turkey|fish|salmon|shrimp|tuna|lamb/.test(text)) return { calories: 2, protein: 0.25, carbs: 0, fat: 0.11 }
+  if (/rice|potato|pasta|bread|oat|quinoa|noodle|starch/.test(text)) return { calories: 1.3, protein: 0.03, carbs: 0.28, fat: 0.005 }
+  return { calories: 1.5, protein: 0.08, carbs: 0.15, fat: 0.064 }
+}
+
 function estimateFallback(item: CaptureItem): CaptureItem {
-  const per = item.unit === 'tbsp' ? 80 : item.unit === 'oz' ? 50 : item.unit === 'each' || item.unit === 'slice' ? 80 : 120
   const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const grams = item.unit === 'g' || item.unit === 'gram' || item.unit === 'grams'
+  const per = grams
+    ? gramDensity(item.name)
+    : item.unit === 'tbsp'
+      ? { calories: 80, protein: 4, carbs: 8, fat: Math.round(80 / 15) }
+      : item.unit === 'oz'
+        ? { calories: 50, protein: 3, carbs: 5, fat: 3 }
+        : item.unit === 'each' || item.unit === 'slice'
+          ? { calories: 80, protein: 4, carbs: 8, fat: Math.round(80 / 15) }
+          : { calories: 120, protein: 6, carbs: 12, fat: 8 }
   return {
-    ...applyNumbers(item, { calories: per, protein: Math.round(per / 20), carbs: Math.round(per / 10), fat: Math.round(per / 15) }, quantity, 'estimate'),
+    ...applyNumbers(item, per, quantity, 'estimate'),
     needsInfo: true,
     notes: [item.notes, `${item.name} couldn't be matched; pick a type`].filter(Boolean).join(' '),
   }
@@ -386,10 +404,11 @@ export function applyDatabaseHit(item: CaptureItem, hit: FoodHit): CaptureItem {
 }
 
 export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
-  const perCalories = item.perCalories ?? (item.quantity && item.quantity > 0 && item.calories != null ? item.calories / item.quantity : item.calories ?? 0)
-  const perProtein = item.perProtein ?? (item.quantity && item.quantity > 0 && item.protein != null ? item.protein / item.quantity : item.protein ?? 0)
-  const perCarbs = item.perCarbs ?? (item.quantity && item.quantity > 0 && item.carbs != null ? item.carbs / item.quantity : item.carbs ?? 0)
-  const perFat = item.perFat ?? (item.quantity && item.quantity > 0 && item.fat != null ? item.fat / item.quantity : item.fat ?? 0)
+  const current = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const perCalories = item.calories != null ? item.calories / current : (item.perCalories ?? 0)
+  const perProtein = item.protein != null ? item.protein / current : (item.perProtein ?? 0)
+  const perCarbs = item.carbs != null ? item.carbs / current : (item.perCarbs ?? 0)
+  const perFat = item.fat != null ? item.fat / current : (item.perFat ?? 0)
   const next = applyNumbers({ ...item, portionLocked: true, unit: item.unit }, { calories: perCalories, protein: perProtein, carbs: perCarbs, fat: perFat }, quantity, item.nutritionSource ?? 'usda')
   return { ...next, portion: item.unit ? formatQuantity(quantity, item.unit) : next.portion }
 }
@@ -541,6 +560,67 @@ export function suggestPlanMeal(photo: CaptureItem[], meals: { slot: MealType; n
   }
   if (!best || best.score < 0.75) return null
   return best.meal
+}
+
+/** A known dish such as mac and cheese stays one item. "Yogurt with strawberries and granola" becomes one item per food. */
+export function separateVisibleFoods(item: CaptureItem): CaptureItem[] {
+  if (item.recordType !== 'food') return [item]
+  const text = item.name.trim()
+  const known = matchGeneric(text)
+  if (known?.names.some((alias) => stem(alias) === stem(text))) return [item]
+  const pieces = text.split(/\s*(?:,|&|\bwith\b|\band\b)\s*/i).map((part) => part.trim()).filter((part) => part.length > 1)
+  if (pieces.length < 2) return [item]
+  const matched = pieces.filter((part) => matchGeneric(part))
+  if (matched.length < 2) return [item]
+  return matched.map((name, index) => ({
+    ...item,
+    name,
+    form: index === 0 && /yogurt|oat|rice/i.test(name) ? 'base' : 'topping',
+    quantity: undefined,
+    unit: undefined,
+    portion: undefined,
+    sizeClass: undefined,
+    plateFraction: undefined,
+    visibleCount: undefined,
+    qtyLow: undefined,
+    qtyHigh: undefined,
+    calories: undefined,
+    protein: undefined,
+    carbs: undefined,
+    fat: undefined,
+    caloriesLow: undefined,
+    caloriesHigh: undefined,
+  }))
+}
+
+const PLATE_KCAL_CONFIRM = 2500
+
+/** Above 9 kcal/g, or calories that disagree with 4P+4C+9F by more than 25%. A label is left alone. */
+export function impossibleReason(item: CaptureItem): string | null {
+  if (item.recordType !== 'food' || item.calories == null || item.calories <= 0) return null
+  if (item.confirmedLabel || item.nutritionSource === 'label') return null
+  const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const unit = (item.unit || '').toLowerCase()
+  if ((unit === 'g' || unit === 'gram' || unit === 'grams') && quantity >= 1 && item.calories / quantity > 9) {
+    const perGram = Math.round((item.calories / quantity) * 10) / 10
+    return `${item.name} is ${perGram} kcal per gram, which is impossible. Edit or remove it before logging.`
+  }
+  const atwater = (item.protein ?? 0) * 4 + (item.carbs ?? 0) * 4 + (item.fat ?? 0) * 9
+  if (item.calories > 40 && atwater > 0 && Math.abs(item.calories - atwater) / item.calories > 0.25) {
+    return `${item.name} calories don't match its protein, carbs, and fat. Edit or remove it before logging.`
+  }
+  return null
+}
+
+/** Impossible items block Confirm and log. A plate over 2,500 kcal needs an explicit yes. */
+export function confirmBlock(items: CaptureItem[], plateConfirmed: boolean): { impossible: boolean; plate: boolean; message: string | null } {
+  const reason = items.map(impossibleReason).find((item): item is string => Boolean(item)) ?? null
+  if (reason) return { impossible: true, plate: false, message: reason }
+  const total = items.filter((item) => item.recordType === 'food' || item.recordType === 'drink').reduce((sum, item) => sum + (item.calories ?? 0), 0)
+  if (total > PLATE_KCAL_CONFIRM && !plateConfirmed) {
+    return { impossible: false, plate: true, message: `This photo is ${Math.round(total).toLocaleString('en-US')} kcal. Confirm that total before logging.` }
+  }
+  return { impossible: false, plate: false, message: null }
 }
 
 export function itemFlags(item: CaptureItem): string[] {
