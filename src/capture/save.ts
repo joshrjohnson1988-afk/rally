@@ -37,11 +37,14 @@ export function scalePortion(portion: string | undefined, quantity: number, port
 }
 
 /** Amount and calories on a drink row. The word "drink" is not a substitute for either. */
-export function drinkSummary(item: { amountMl?: number; calories?: number; portion?: string }): string {
+export function drinkSummary(item: { amountMl?: number; calories?: number; portion?: string; quantity?: number; unit?: string }): string {
   const parts: string[] = []
   if (item.amountMl != null && item.amountMl > 0) parts.push(`${Math.round(item.amountMl)} ml`)
+  else if (item.quantity != null && item.quantity > 0 && item.unit) {
+    const plural = item.quantity > 1.05 && item.unit === 'cup'
+    parts.push(`${shownAmount(item.quantity)} ${item.unit}${plural ? 's' : ''}`)
+  } else if (item.portion) parts.push(item.portion)
   if (item.calories != null) parts.push(`${Math.round(item.calories)} kcal`)
-  if (!parts.length && item.portion) parts.push(item.portion)
   return parts.join(' · ')
 }
 

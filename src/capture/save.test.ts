@@ -86,6 +86,7 @@ describe('capture save', () => {
   })
 
   it('shows a drink amount and calories, and names the confirm button from how many records are ready', () => {
+    expect(drinkSummary({ quantity: 1, unit: 'cup', calories: 2.4 })).toBe('1 cup · 2 kcal')
     expect(drinkSummary({ amountMl: 355, calories: 140 })).toBe('355 ml · 140 kcal')
     expect(drinkSummary({ calories: 0, amountMl: 500 })).toBe('500 ml · 0 kcal')
     expect(drinkSummary({})).toBe('')

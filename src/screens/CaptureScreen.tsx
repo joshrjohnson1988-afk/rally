@@ -240,6 +240,11 @@ export function CaptureScreen() {
     sessionStorage.removeItem(VOICE_ARM)
   }
 
+  function addVoiceCost(cost?: number) {
+    if (cost == null || !Number.isFinite(cost)) return
+    setVoiceCost((prev) => Math.round(((prev ?? 0) + cost) * 1_000_000) / 1_000_000)
+  }
+
   function begin(action: () => Promise<void>) {
     clearVoiceIntent()
     if (!consented) {
@@ -279,9 +284,10 @@ export function CaptureScreen() {
         return
       }
       const next = await analyzeCapture({ text: value, channel: 'voice' })
-      const prepared = next.items.flatMap((item) => separateVisibleFoods(item)).map((item) => resolveCaptureItem(item, readPortionMemory(profileId)))
-      setItems(mergeRecognized(itemsRef.current, prepared))
-      speakIfEnabled(materialQuestions(prepared)[0] ?? '')
+      const prepared = next.items.flatMap((item) => separateVisibleFoods(item))
+      const merged = mergeRecognized(itemsRef.current, prepared, value)
+      setItems(merged)
+      speakIfEnabled(materialQuestions(merged.filter((item) => item.recordType === 'food'))[0] ?? '')
       return
     }
     await sendText(value, 'voice')
@@ -580,7 +586,7 @@ export function CaptureScreen() {
                 <Button type="submit">Apply</Button>
               </form>
             ) : null}
-            <VoiceButton autoStart={false} onText={(text, cost) => { if (cost != null) setVoiceCost(cost); void acceptVoice(text).catch((caught: Error) => setError(caught.message)) }} />
+            <VoiceButton showCost={false} autoStart={false} onText={(text, cost) => { addVoiceCost(cost); void acceptVoice(text).catch((caught: Error) => setError(caught.message)) }} />
             {bowlAddonChoices(foods) ? (
               <div className="portion-chips" data-testid="bowl-addons">
                 {bowlAddonChoices(foods)?.map((choice) => (
@@ -675,6 +681,12 @@ export function CaptureScreen() {
               <span className="summary-copy"><strong>{item.name}</strong><span className="muted">{item.recordType === 'food' ? servingSummary(item) : item.recordType === 'drink' ? drinkSummary(item) : item.recordType === 'steps' && item.stepsAreDailyTotal ? 'Daily total' : item.recordType === 'workout' ? 'This workout' : (item.portion ?? item.recordType)}{item.recordType === 'food' || item.recordType === 'drink' ? '' : item.minutes != null ? ` · ${item.minutes} min` : ''}{item.distanceMi != null ? ` · ${item.distanceMi} mi` : ''}{item.activeCalories != null ? ` · ${item.activeCalories} cal` : ''}{item.steps != null ? ` · ${item.steps.toLocaleString('en-US')} steps` : ''}</span></span>
               <span>{expanded === index ? 'Hide' : 'Edit'}</span>
             </button>
+            {item.recordType === 'drink' ? (
+              <div className="stack">
+                <span className="pill" data-testid={`source-${item.nutritionSource ?? 'estimate'}`}>{SOURCE_BADGE[item.nutritionSource ?? 'estimate']}</span>
+                {sourceHonesty(item.nutritionSource ?? 'estimate') ? <p className="muted">{sourceHonesty(item.nutritionSource ?? 'estimate')}</p> : null}
+              </div>
+            ) : null}
             {item.recordType === 'food' ? (
               <div className="stack">
                 {item.nutritionSource ? <span className="pill" data-testid={`source-${item.nutritionSource}`}>{SOURCE_BADGE[item.nutritionSource]}</span> : null}
@@ -744,7 +756,7 @@ export function CaptureScreen() {
         <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'barcode' ? 'none' : 'barcode') }}><Icon name="barcode" size={16} /> Barcode</Button>
         <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'text' ? 'none' : 'text') }}><Icon name="text" size={16} /> Text</Button>
       </div>
-      <VoiceButton startSignal={voiceKick} gate={allowVoice} onText={(text, cost) => { if (cost != null) setVoiceCost(cost); begin(() => acceptVoice(text)) }} />
+      <VoiceButton startSignal={voiceKick} gate={allowVoice} onText={(text, cost) => { addVoiceCost(cost); begin(() => acceptVoice(text)) }} />
       {tool === 'barcode' ? (
         <div>
           <label className="field">Barcode number

@@ -127,6 +127,11 @@ describe('nutrition engine', () => {
     ])
     expect(ranked[0]).toMatch(/dressing/)
     expect(ranked.length).toBeLessThanOrEqual(2)
+    const butterQuestions = materialQuestions([
+      food({ name: 'butter', calories: 100, quantity: 1, unit: 'tsp', questions: 'How much butter was used?', visibility: 'hidden_possible' }),
+      food({ name: 'eggs', calories: 180, quantity: 2, unit: 'each', confidence: 0.4 }),
+    ])
+    expect(butterQuestions.filter((question) => /butter/i.test(question))).toHaveLength(1)
     const grams = resolveCaptureItem(food({ name: 'Greek yogurt', quantity: 227, unit: 'g' }))
     const cups = resolveCaptureItem(food({ name: 'Greek yogurt', quantity: 1, unit: 'cup' }))
     expect(grams.unit).toBe('cup')
@@ -145,6 +150,16 @@ describe('nutrition engine', () => {
     expect(bowlAddonChoices([food({ name: 'Greek yogurt', quantity: 1, unit: 'cup' })])?.map((choice) => choice.label)).toEqual(['none', '1 tbsp', '2 tbsp'])
     expect(bowlAddonChoices([food({ name: 'Greek yogurt' }), food({ name: 'peanut butter', quantity: 1, unit: 'tbsp' })])).toBeNull()
     const spoon = resolveCaptureItem(food({ name: 'peanut butter', quantity: 1, unit: 'tbsp', portionLocked: true, confidence: 0.9 }))
+    const coffee = resolveCaptureItem(food({ name: 'black coffee', recordType: 'drink', quantity: 1, unit: 'cup', basis: 'estimate' }))
+    expect(coffee.quantity).toBe(1)
+    expect(coffee.unit).toBe('cup')
+    expect(coffee.calories).toBeGreaterThanOrEqual(2)
+    expect(coffee.calories).toBeLessThan(3)
+    expect(coffee.nutritionSource).toBe('usda')
+    const unknownDrink = resolveCaptureItem(food({ name: 'hibiscus punch', recordType: 'drink', quantity: 1, unit: 'cup', basis: 'estimate' }))
+    expect(unknownDrink.nutritionSource).toBe('estimate')
+    expect(unknownDrink.calories ?? 0).toBeGreaterThan(0)
+    expect(unknownDrink.portion).toMatch(/cup/)
     expect(spoon.nutritionSource).toBe('usda')
     expect(spoon.confidence).toBeGreaterThanOrEqual(0.9)
     expect(spoon.questions ?? '').not.toMatch(/protein/i)
@@ -255,14 +270,23 @@ describe('nutrition engine', () => {
       food({ name: 'butter', quantity: 1, unit: 'tsp', calories: 36 }),
       food({ name: 'black coffee', recordType: 'drink', quantity: 1, unit: 'cup', calories: 5 }),
     ]
-    const spoken = applyCorrection('Actually make that three eggs, and I only ate half the toast.', plate)
-    expect(spoken.resolved).toBe(true)
-    expect(spoken.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(3)
-    expect(spoken.items.find((item) => /egg/i.test(item.name))?.calories).toBe(270)
-    expect(spoken.items.find((item) => /toast/i.test(item.name))?.quantity).toBe(0.5)
-    expect(spoken.items.find((item) => /toast/i.test(item.name))?.calories).toBe(40)
-    expect(spoken.items.find((item) => /^butter$/i.test(item.name))?.quantity).toBe(1)
-    expect(spoken.items.find((item) => /coffee/i.test(item.name))?.quantity).toBe(1)
+    const heard = [
+      'Actually make that three eggs, and I only ate half the toast.',
+      'Actually, make that three eggs, and I only ate half the toast.',
+      'ACTUALLY, make that three eggs, and I only ate half the toast.',
+      'Actually. Make that three eggs. And I only ate half the toast.',
+      'Oh, wait, um, sorry, actually, make that three eggs, and I only ate half the toast.',
+    ]
+    for (const said of heard) {
+      const spoken = applyCorrection(said, plate)
+      expect(spoken.resolved, said).toBe(true)
+      expect(spoken.items.find((item) => /egg/i.test(item.name))?.quantity, said).toBe(3)
+      expect(spoken.items.find((item) => /egg/i.test(item.name))?.calories, said).toBe(270)
+      expect(spoken.items.find((item) => /toast/i.test(item.name))?.quantity, said).toBe(0.5)
+      expect(spoken.items.find((item) => /toast/i.test(item.name))?.calories, said).toBe(40)
+      expect(spoken.items.find((item) => /^butter$/i.test(item.name))?.quantity, said).toBe(1)
+      expect(spoken.items.find((item) => /coffee/i.test(item.name))?.quantity, said).toBe(1)
+    }
     const doubled = plate.map((item) => /egg/i.test(item.name) ? { ...item, quantity: 4, calories: 360 } : item)
     expect(applyCorrection('make it 2 eggs', doubled).items.find((item) => /egg/i.test(item.name))?.quantity).toBe(2)
     const rice = [food({ name: 'rice', quantity: 1, unit: 'cup', calories: 200 }), food({ name: 'beans', quantity: 1, unit: 'cup', calories: 120 })]

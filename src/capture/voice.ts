@@ -1,6 +1,8 @@
 import type { CaptureItem } from './protocol.ts'
-import { applyCorrection, resolveCaptureItem } from '../nutrition/engine.ts'
+import { applyCorrection, applyPortion, resolveCaptureItem } from '../nutrition/engine.ts'
+import type { MealType } from '../domain/types.ts'
 import type { PortionMemory } from '../nutrition/engine.ts'
+import { gramsFor, matchGeneric } from '../nutrition/reference.ts'
 
 export const VOICE_MAX_MS = 60_000
 export const VOICE_PENDING = 'rally-voice-pending'
@@ -78,8 +80,61 @@ export function draftFollowUp(
   return { items: next, note: 'Updated this draft.', handled: true }
 }
 
-/** New recognition is merged into the open draft. A repeated name replaces that row. */
-export function mergeRecognized(current: CaptureItem[], incoming: CaptureItem[]): CaptureItem[] {
+function namedMeal(note: string): MealType | undefined {
+  if (/\bbreakfast\b/i.test(note)) return 'breakfast'
+  if (/\blunch\b/i.test(note)) return 'lunch'
+  if (/\bdinner\b/i.test(note)) return 'dinner'
+  if (/\bsnack\b/i.test(note)) return 'snack'
+  return undefined
+}
+
+function noteNamesDay(note: string): boolean {
+  return /\b(yesterday|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(note)
+}
+
+function noteMentions(note: string, name: string): boolean {
+  const text = note.toLowerCase()
+  const words = name.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2)
+  return words.some((word) => {
+    const stem = word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word
+    return text.includes(word) || (stem.length > 2 && new RegExp(`\\b${stem}s?\\b`).test(text))
+  })
+}
+
+function sameUnit(left: string, right: string): boolean {
+  const canon = (unit: string) => {
+    const text = unit.toLowerCase().replace(/s$/, '')
+    if (text === 'tablespoon') return 'tbsp'
+    if (text === 'teaspoon') return 'tsp'
+    if (text === 'gram') return 'g'
+    if (text === 'ounce') return 'oz'
+    return text
+  }
+  return canon(left) === canon(right)
+}
+
+/** The model's count, expressed in the unit already on the draft. */
+function quantityInUnit(quantity: number, from: string, to: string, name: string): number | null {
+  if (sameUnit(from, to)) return quantity
+  const food = matchGeneric(name)
+  if (!food) return null
+  const grams = gramsFor(food, quantity, from)
+  const one = gramsFor(food, 1, to)
+  if (!(one > 0)) return null
+  return Math.round((grams / one) * 100) / 100
+}
+
+function keepSchedule(existing: CaptureItem, incoming: CaptureItem, note: string): Pick<CaptureItem, 'meal' | 'date'> {
+  const meal = namedMeal(note) ?? existing.meal
+  const date = noteNamesDay(note) && incoming.date ? incoming.date : existing.date
+  return { meal, date }
+}
+
+/** New recognition is merged into the open draft. A correction keeps the draft's unit, match, and meal. */
+export function mergeRecognized(current: CaptureItem[], incoming: CaptureItem[], note = ''): CaptureItem[] {
+  const scoped = note.trim().length > 0 && current.some((item) => noteMentions(note, item.name))
+  const draftMeal = namedMeal(note) ?? current.find((item) => item.meal)?.meal
+  const draftDate = current.find((item) => item.date)?.date
   const next = current.slice()
   for (const item of incoming) {
     const index = next.findIndex((row) => {
@@ -87,8 +142,38 @@ export function mergeRecognized(current: CaptureItem[], incoming: CaptureItem[])
       const right = item.name.toLowerCase()
       return left === right || left.includes(right) || right.includes(left)
     })
-    if (index >= 0) next[index] = { ...next[index], ...item, date: item.date ?? next[index]?.date, meal: item.meal ?? next[index]?.meal }
-    else next.push(item)
+    if (index >= 0) {
+      const existing = next[index]
+      if (!existing) continue
+      if (scoped && !noteMentions(note, existing.name)) {
+        if (namedMeal(note)) next[index] = { ...existing, meal: namedMeal(note) }
+        continue
+      }
+      if (scoped && item.quantity && item.quantity > 0) {
+        const from = item.unit || existing.unit || 'each'
+        const to = existing.unit || from
+        const quantity = quantityInUnit(item.quantity, from, to, existing.name)
+        if (quantity == null) continue
+        next[index] = { ...applyPortion(existing, quantity), name: existing.name, ...keepSchedule(existing, item, note) }
+        continue
+      }
+      next[index] = { ...existing, ...item, ...keepSchedule(existing, item, note) }
+      continue
+    }
+    if (scoped && !noteMentions(note, item.name)) continue
+    const stated = Boolean(item.quantity && item.quantity > 0 && item.unit)
+    const added = item.recordType === 'food' || item.recordType === 'drink'
+      ? resolveCaptureItem({
+        ...item,
+        portionLocked: stated || item.portionLocked,
+        sizeClass: stated ? undefined : item.sizeClass,
+        plateFraction: stated ? undefined : item.plateFraction,
+        visibleCount: stated ? undefined : item.visibleCount,
+        meal: draftMeal ?? item.meal,
+        date: draftDate ?? item.date,
+      })
+      : { ...item, meal: draftMeal ?? item.meal, date: draftDate ?? item.date }
+    next.push(added)
   }
   return next
 }

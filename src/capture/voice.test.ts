@@ -61,6 +61,35 @@ describe('voice corrections', () => {
     expect(butter?.calories ?? 0).toBeGreaterThan(20)
   })
 
+  it('keeps the draft unit and meal when the model correction is merged', () => {
+    const draft = [
+      food({ name: 'scrambled eggs', quantity: 2, unit: 'each', calories: 180, meal: 'lunch', nutritionSource: 'usda' }),
+      food({ name: 'toast', quantity: 1, unit: 'slice', calories: 80, meal: 'lunch', nutritionSource: 'usda' }),
+      food({ name: 'butter', quantity: 1, unit: 'tsp', calories: 36, meal: 'lunch', nutritionSource: 'usda' }),
+      food({ name: 'black coffee', recordType: 'drink', quantity: 1, unit: 'cup', calories: 5, meal: 'lunch', nutritionSource: 'usda' }),
+    ]
+    // Shape from the staging call on 9938f0d. The model said 3 each and 0.5 slice,
+    // and also sent photo cues plus breakfast. Those cues used to become 150 g and 40 g.
+    const model = [
+      food({ name: 'scrambled eggs', quantity: 3, unit: 'each', visibleCount: 3, sizeClass: 'medium', meal: 'breakfast', calories: 215, basis: 'estimate' }),
+      food({ name: 'toast', quantity: 0.5, unit: 'slice', sizeClass: 'medium', meal: 'breakfast', calories: 100, basis: 'estimate' }),
+      food({ name: 'butter', quantity: 1, unit: 'tbsp', sizeClass: 'medium', meal: 'breakfast', calories: 100, basis: 'estimate' }),
+      food({ name: 'black coffee', recordType: 'drink', quantity: 1, unit: 'cup', meal: 'breakfast', basis: 'estimate' }),
+    ]
+    const merged = mergeRecognized(draft, model, 'Actually, make that three eggs, and I only ate half the toast.')
+    const eggs = merged.find((item) => /egg/i.test(item.name))
+    const toast = merged.find((item) => /toast/i.test(item.name))
+    const butter = merged.find((item) => /^butter$/i.test(item.name))
+    const coffee = merged.find((item) => /coffee/i.test(item.name))
+    expect(eggs).toMatchObject({ name: 'scrambled eggs', quantity: 3, unit: 'each', calories: 270, meal: 'lunch' })
+    expect(toast).toMatchObject({ name: 'toast', quantity: 0.5, unit: 'slice', calories: 40, meal: 'lunch' })
+    expect(butter).toMatchObject({ quantity: 1, unit: 'tsp', calories: 36, meal: 'lunch' })
+    expect(coffee).toMatchObject({ quantity: 1, unit: 'cup', calories: 5, meal: 'lunch' })
+    const foods = merged.filter((item) => item.recordType === 'food')
+    const total = foods.reduce((sum, item) => sum + Math.round(item.calories ?? 0), 0)
+    expect(total).toBe(346)
+  })
+
   it('merges a follow-up recognition into the open draft', () => {
     const merged = mergeRecognized(
       [food({ name: 'toast', calories: 80 })],

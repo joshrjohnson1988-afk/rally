@@ -13,7 +13,7 @@ interface SpeechRec {
   onend: () => void
 }
 
-export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 0, autoStart = true }: { onText: (text: string, costUsd?: number) => void; testId?: string; gate?: () => boolean; startSignal?: number; autoStart?: boolean }) {
+export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 0, autoStart = true, showCost = true }: { onText: (text: string, costUsd?: number) => void; testId?: string; gate?: () => boolean; startSignal?: number; autoStart?: boolean; showCost?: boolean }) {
   const [phase, setPhase] = useState<'idle' | 'recording' | 'working'>('idle')
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
@@ -141,7 +141,7 @@ export function VoiceButton({ onText, testId = 'voice-mic', gate, startSignal = 
         <input type="checkbox" checked={speak} onChange={(event) => { setSpeak(event.target.checked); setSpeakEnabled(event.target.checked) }} />
         Speak questions aloud
       </label>
-      {cost != null ? <p className="muted" data-testid="voice-cost">This transcription cost ${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}.</p> : null}
+      {showCost && cost != null ? <p className="muted" data-testid="voice-cost">This transcription cost ${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}.</p> : null}
       {error ? <p className="error">{error}</p> : null}
     </div>
   )

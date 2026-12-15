@@ -445,14 +445,25 @@ function inferUnit(name: string, portion?: string): string {
   return 'each'
 }
 
+function drinkAmount(item: CaptureItem): { quantity: number; unit: string } {
+  const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const unit = item.unit && item.unit !== 'each' ? item.unit : 'cup'
+  return { quantity, unit }
+}
+
 function resolveDrink(item: CaptureItem): CaptureItem {
-  if (item.drinkKind === 'water' || item.drinkKind === 'soda-zero' || /coke zero|diet coke|zero sugar/i.test(item.name)) {
-    return { ...item, calories: 0, drinkKind: item.drinkKind ?? 'soda-zero', nutritionSource: 'brand' }
+  const { quantity, unit } = drinkAmount(item)
+  const sized = { ...item, quantity, unit, portion: formatQuantity(quantity, unit) }
+  if (item.drinkKind === 'water' || item.drinkKind === 'soda-zero' || /coke zero|diet coke|zero sugar|water/i.test(item.name)) {
+    return { ...sized, calories: 0, protein: 0, carbs: 0, fat: 0, drinkKind: item.drinkKind ?? (/water/i.test(item.name) ? 'water' : 'soda-zero'), nutritionSource: 'brand' }
   }
   if (item.drinkKind === 'soda' || /\bcoke\b|\bcola\b|\bsoda\b/i.test(item.name)) {
-    return { ...item, calories: item.basis === 'extracted' && item.calories != null ? item.calories : 140, drinkKind: 'soda', nutritionSource: item.basis === 'extracted' ? 'label' : 'brand' }
+    const calories = item.basis === 'extracted' && item.calories != null ? item.calories : 140 * quantity
+    return { ...sized, calories, drinkKind: 'soda', nutritionSource: item.basis === 'extracted' ? 'label' : 'brand' }
   }
-  return item
+  const generic = matchGeneric(item.name)
+  if (generic) return applyNumbers(sized, perUnit(generic, unit), quantity, 'usda')
+  return { ...applyNumbers(sized, { calories: 50, protein: 0, carbs: 12, fat: 0 }, quantity, 'estimate'), needsInfo: true }
 }
 
 function parseServing(label: string): { quantity: number; unit: string } | null {
@@ -553,11 +564,26 @@ export function materialQuestions(items: CaptureItem[]): string[] {
       questions.push({ text: question, impact: dense ? swing * 3 : swing })
     }
   }
-  return questions
-    .filter((question) => question.impact >= 25)
-    .sort((a, b) => b.impact - a.impact)
-    .slice(0, 2)
-    .map((question) => question.text)
+  const ranked = questions.filter((question) => question.impact >= 25).sort((a, b) => b.impact - a.impact)
+  const seen = new Set<string>()
+  const unique: string[] = []
+  for (const question of ranked) {
+    const subject = questionSubject(question.text)
+    if (seen.has(subject)) continue
+    seen.add(subject)
+    unique.push(question.text)
+    if (unique.length === 2) break
+  }
+  return unique
+}
+
+/** "How much butter was used?" and "How much butter is under the toppings?" are one question. */
+function questionSubject(text: string): string {
+  const how = /^how much (.+?)(?:\s+was|\s+is|\s+are|\?|$)/i.exec(text.trim())
+  if (how?.[1]) return how[1].toLowerCase().replace(/^(?:the|a|an)\s+/, '')
+  const confirm = /^confirm (.+?)\??$/i.exec(text.trim())
+  if (confirm?.[1]) return confirm[1].toLowerCase()
+  return text.trim().toLowerCase()
 }
 
 export function macroEnergyShares(protein = 0, carbs = 0, fat = 0): { protein: number; carbs: number; fat: number } {
@@ -785,8 +811,34 @@ function captureParts(items: CaptureItem[]): PlatePart[] {
   }))
 }
 
+/** Lowercase, drop punctuation, and remove a false start such as "Actually," or "oh wait". "no butter" stays a removal. */
+export function normalizeSpoken(text: string): string {
+  let raw = text.toLowerCase()
+    .replace(/[.?!;]+(?=\s|$)/g, ' and ')
+    .replace(/[^a-z0-9\s/.]/g, ' ')
+    .replace(/(?<!\d)\.(?!\d)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  for (let guard = 0; guard < 6; guard += 1) {
+    const filler = /^(?:actually|oh|wait|um|sorry)\s+/.exec(raw)
+    if (filler) {
+      raw = raw.slice(filler[0].length).trim()
+      continue
+    }
+    if (/^no\s+/.test(raw)) {
+      const rest = raw.replace(/^no\s+/, '')
+      if (/^(?:make that|make it|i\b|ate\b|half\b|add\b|remove\b)/.test(rest)) {
+        raw = rest
+        continue
+      }
+    }
+    break
+  }
+  return raw
+}
+
 function splitClauses(raw: string): string[] {
-  return raw.split(/\s*,\s*|\s+\band\b\s+/i).map((part) => part.replace(/^(?:and|also)\s+/, '').replace(/[.?!]+$/g, '').trim()).filter(Boolean)
+  return raw.split(/\s+\band\b\s+/i).map((part) => part.replace(/^(?:and|also)\s+/, '').trim()).filter(Boolean)
 }
 
 function wordQuantity(token: string): number | null {
@@ -860,7 +912,7 @@ export function applyCorrection(
   today = '2026-12-14',
   savedMeals: { name: string; items: { name: string; quantity: number; unit: string; calories: number; protein?: number; carbs?: number; fat?: number }[] }[] = [],
 ): { items: CaptureItem[]; note: string; resolved: boolean } {
-  const raw = text.trim().toLowerCase()
+  const raw = normalizeSpoken(text)
   if (!raw) return { items, note: '', resolved: true }
   const clauses = splitClauses(raw)
   const clauseShaped = (clause: string) => /half|make that|make it|^actually\s+(?:\d|one|two|three|four|five|six)\b|^no\s+/.test(clause)
