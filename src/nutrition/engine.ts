@@ -517,12 +517,52 @@ export function choosePortion(item: CaptureItem, choice: { quantity: number; uni
 
 export function applyPortion(item: CaptureItem, quantity: number): CaptureItem {
   const current = item.quantity && item.quantity > 0 ? item.quantity : 1
+  const ratio = quantity / current
   const perCalories = item.calories != null ? item.calories / current : (item.perCalories ?? 0)
   const perProtein = item.protein != null ? item.protein / current : (item.perProtein ?? 0)
   const perCarbs = item.carbs != null ? item.carbs / current : (item.perCarbs ?? 0)
   const perFat = item.fat != null ? item.fat / current : (item.perFat ?? 0)
-  const next = applyNumbers({ ...item, portionLocked: true, unit: item.unit }, { calories: perCalories, protein: perProtein, carbs: perCarbs, fat: perFat }, quantity, item.nutritionSource ?? 'usda')
+  const point = item.caloriesLow != null && item.caloriesHigh != null && Math.abs(item.caloriesHigh - item.caloriesLow) < 0.05
+  const next = applyNumbers({
+    ...item,
+    portionLocked: true,
+    unit: item.unit,
+    qtyLow: item.qtyLow != null ? item.qtyLow * ratio : undefined,
+    qtyHigh: item.qtyHigh != null ? item.qtyHigh * ratio : undefined,
+  }, { calories: perCalories, protein: perProtein, carbs: perCarbs, fat: perFat }, quantity, item.nutritionSource ?? 'usda')
+  if (point && next.calories != null) {
+    next.caloriesLow = next.calories
+    next.caloriesHigh = next.calories
+  } else if (item.caloriesLow != null && item.caloriesHigh != null && (item.qtyLow == null || item.qtyHigh == null)) {
+    next.caloriesLow = round1(item.caloriesLow * ratio)
+    next.caloriesHigh = round1(item.caloriesHigh * ratio)
+  }
   return { ...next, portion: item.unit ? formatQuantity(quantity, item.unit) : next.portion }
+}
+
+/** Summary range for the open draft. A point range follows the current calories, so a correction cannot leave the old total behind. */
+export function draftCalorieRange(items: CaptureItem[]): { low: number; high: number } | null {
+  const foods = items.filter((item) => item.recordType === 'food')
+  if (!foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null)) return null
+  let low = 0
+  let high = 0
+  for (const item of foods) {
+    const calories = item.calories ?? 0
+    const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1
+    const openSpread = !item.portionLocked && item.qtyLow != null && item.qtyHigh != null && item.qtyHigh > item.qtyLow + 0.001
+    if (openSpread) {
+      const per = item.perCalories ?? calories / quantity
+      low += per * (item.qtyLow ?? quantity)
+      high += per * (item.qtyHigh ?? quantity)
+    } else if (!item.portionLocked && item.caloriesLow != null && item.caloriesHigh != null && item.caloriesHigh - item.caloriesLow > 0.5) {
+      low += item.caloriesLow
+      high += item.caloriesHigh
+    } else {
+      low += calories
+      high += calories
+    }
+  }
+  return { low: Math.round(low), high: Math.round(high) }
 }
 
 /** Quick add for a drizzle a yogurt or oatmeal bowl often hides. None removes it. */
@@ -863,6 +903,10 @@ function halfAll(items: CaptureItem[]): CaptureItem[] {
   return items.map((item) => {
     const next = applyPortion(item, (item.quantity && item.quantity > 0 ? item.quantity : 1) / 2)
     if (item.calories != null && item.quantity && item.quantity > 0) next.calories = Math.round(item.calories / 2)
+    if (item.caloriesLow != null && item.caloriesHigh != null && Math.abs(item.caloriesHigh - item.caloriesLow) < 0.05 && next.calories != null) {
+      next.caloriesLow = next.calories
+      next.caloriesHigh = next.calories
+    }
     return next
   })
 }
@@ -879,6 +923,10 @@ function applyClause(clause: string, items: CaptureItem[]): CaptureItem[] | null
     if (!current) return null
     const next = applyPortion(current, (current.quantity && current.quantity > 0 ? current.quantity : 1) / 2)
     if (current.calories != null) next.calories = Math.round(current.calories / 2)
+    if (current.caloriesLow != null && current.caloriesHigh != null && Math.abs(current.caloriesHigh - current.caloriesLow) < 0.05 && next.calories != null) {
+      next.caloriesLow = next.calories
+      next.caloriesHigh = next.calories
+    }
     const copy = items.slice()
     copy[index] = next
     return copy

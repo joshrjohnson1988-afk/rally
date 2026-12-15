@@ -8,7 +8,7 @@ import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, f
 import { formatFriendlyDate, formatShortDate, defaultMealForHour } from '../domain/dates.ts'
 import { searchFoods } from '../food/client.ts'
 import { editorServingCount, rescaleLoggedQuantity } from '../food/model.ts'
-import { applyCorrection, applyDatabaseHit, bowlAddonChoices, choosePortion, confirmBlock, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, separateVisibleFoods, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
+import { applyCorrection, applyDatabaseHit, bowlAddonChoices, choosePortion, confirmBlock, draftCalorieRange, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, separateVisibleFoods, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
 import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
 import { readSavedMeals } from '../nutrition/savedMeals.ts'
 import { loggedCalories } from '../domain/food.ts'
@@ -538,6 +538,7 @@ export function CaptureScreen() {
     const ready = items.filter((item) => missingCaptureFields(item).length === 0 && !item.needsDate && !item.futureDate && !item.staleDate)
     const foods = items.filter((item) => item.recordType === 'food')
     const total = loggedCalories(foods)
+    const calorieRange = draftCalorieRange(foods)
     const protein = foods.reduce((sum, item) => sum + (item.protein ?? 0), 0)
     const carbs = foods.reduce((sum, item) => sum + (item.carbs ?? 0), 0)
     const fat = foods.reduce((sum, item) => sum + (item.fat ?? 0), 0)
@@ -568,7 +569,7 @@ export function CaptureScreen() {
             </div>
             <p className="muted" data-testid="macro-shares">{macroEnergyShares(protein, carbs, fat).protein}% protein · {macroEnergyShares(protein, carbs, fat).carbs}% carbs · {macroEnergyShares(protein, carbs, fat).fat}% fat</p>
             {excludedItemCount(foods) ? <p data-testid="excludes-items">Total excludes {excludedItemCount(foods)} items</p> : null}
-            {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} kcal</p> : null}
+            {calorieRange ? <p className="muted" data-testid="calorie-range">About {calorieRange.low}–{calorieRange.high} kcal</p> : null}
             {captureFlags(items).map((flag) => <p key={flag} className="error" data-testid="capture-flag">{flag}</p>)}
             {materialQuestions(foods).map((question) => <p key={question} data-testid="food-question">{question}</p>)}
             {materialQuestions(foods)[0] ? (

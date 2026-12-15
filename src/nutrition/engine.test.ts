@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CaptureItem } from '../capture/protocol.ts'
 import { defaultMealForHour } from '../domain/dates.ts'
-import { applyCorrection, applyDatabaseHit, applyPortion, bowlAddonChoices, choosePortion, confirmBlock, DEFAULT_USUAL, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, separateVisibleFoods, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
+import { applyCorrection, applyDatabaseHit, applyPortion, bowlAddonChoices, choosePortion, confirmBlock, DEFAULT_USUAL, draftCalorieRange, flagImplausible, formatQuantity, fruitPlateProteinQuestion, macroEnergyShares, materialQuestions, mealKcal, mealProtein, mergePortionMemory, planOverlap, portionChoices, releaseModelNutrition, resolveCaptureItem, separateVisibleFoods, sourceHonesty, suggestPlanMeal, validateMeal, visualPortion, writePortionMemory } from './engine.ts'
 import { householdMealPlans, ingredientsAsCapture } from './householdPlan.ts'
 import { GENERIC_FOODS } from './reference.ts'
 import type { FoodHit } from '../food/model.ts'
@@ -302,6 +302,21 @@ describe('nutrition engine', () => {
     expect(unclear.resolved).toBe(false)
     expect(unclear.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(2)
     expect(unclear.items.find((item) => /toast/i.test(item.name))?.quantity).toBe(1)
+  })
+
+  it('recomputes a point calorie range after a correction', () => {
+    const plate = [
+      food({ name: 'scrambled eggs', quantity: 2, unit: 'each', calories: 160, caloriesLow: 160, caloriesHigh: 160, qtyLow: 2, qtyHigh: 2 }),
+      food({ name: 'toast', quantity: 1, unit: 'slice', calories: 96, caloriesLow: 96, caloriesHigh: 96, qtyLow: 1, qtyHigh: 1 }),
+      food({ name: 'butter', quantity: 1, unit: 'tsp', calories: 67, caloriesLow: 67, caloriesHigh: 67, qtyLow: 1, qtyHigh: 1 }),
+      food({ name: 'black coffee', recordType: 'drink', quantity: 1, unit: 'cup', calories: 2, caloriesLow: 2, caloriesHigh: 2 }),
+    ]
+    expect(draftCalorieRange(plate)).toEqual({ low: 323, high: 323 })
+    const corrected = applyCorrection('Actually, make that three eggs, and I only ate half the toast.', plate)
+    expect(corrected.resolved).toBe(true)
+    expect(draftCalorieRange(corrected.items)).toEqual({ low: 355, high: 355 })
+    const wide = draftCalorieRange([food({ name: 'rice', calories: 200, caloriesLow: 120, caloriesHigh: 280, quantity: 1, unit: 'cup', qtyLow: 0.6, qtyHigh: 1.4 })])
+    expect(wide).toEqual({ low: 120, high: 280 })
   })
 
   it('recognizes a repeated plan meal and keeps another profile’s plan separate', () => {
