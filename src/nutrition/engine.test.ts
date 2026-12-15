@@ -144,6 +144,15 @@ describe('nutrition engine', () => {
     expect((sauced.calories ?? 0) / 100).toBeLessThan(2)
     expect(bowlAddonChoices([food({ name: 'Greek yogurt', quantity: 1, unit: 'cup' })])?.map((choice) => choice.label)).toEqual(['none', '1 tbsp', '2 tbsp'])
     expect(bowlAddonChoices([food({ name: 'Greek yogurt' }), food({ name: 'peanut butter', quantity: 1, unit: 'tbsp' })])).toBeNull()
+    const spoon = resolveCaptureItem(food({ name: 'peanut butter', quantity: 1, unit: 'tbsp', portionLocked: true, confidence: 0.9 }))
+    expect(spoon.nutritionSource).toBe('usda')
+    expect(spoon.confidence).toBeGreaterThanOrEqual(0.9)
+    expect(spoon.questions ?? '').not.toMatch(/protein/i)
+    expect(spoon.protein ?? 0).toBeGreaterThan(3)
+    const berries = resolveCaptureItem(food({ name: 'strawberries', quantity: 0.35, unit: 'cup' }))
+    expect(berries.unit).toBe('cup')
+    expect(berries.quantity).toBe(0.25)
+    expect(berries.portion).toMatch(/1\/4 cup/)
     const remembered = resolveCaptureItem(food({ name: 'granola', sizeClass: 'heap', visibleCount: 1, confidence: 0.9 }), {
       profileId: 'a', usual: [{ match: 'granola', quantity: 0.25, unit: 'cup' }],
     })

@@ -136,7 +136,7 @@ export function portionChoices(name: string, unit: string, span?: { quantity?: n
     { label: '2 tbsp', quantity: 2, unit: 'tbsp' },
   ]
   if (/oatmeal|\boats\b|rice|quinoa/.test(text)) return [0.5, 1, 1.5].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : '1 cup', quantity, unit: 'cup' }))
-  if (/berr|strawberry|blueberry|raspberry|grape|pineapple|melon|watermelon|mango/.test(text)) return [0.5, 1, 1.5].map((quantity) => ({ label: quantity === 0.5 ? '1/2 cup' : quantity === 1.5 ? '1 1/2 cups' : '1 cup', quantity, unit: 'cup' }))
+  if (/berr|strawberry|blueberry|raspberry|grape|pineapple|melon|watermelon|mango/.test(text)) return [0.25, 0.5, 0.75, 1, 1.5].map((quantity) => ({ label: quantity === 0.25 ? '1/4 cup' : quantity === 0.5 ? '1/2 cup' : quantity === 0.75 ? '3/4 cup' : quantity === 1.5 ? '1 1/2 cups' : '1 cup', quantity, unit: 'cup' }))
   if (/apple|banana|orange|peach|pear/.test(text)) return [1, 2, 3].map((quantity) => ({ label: String(quantity), quantity, unit: 'each' }))
   if (unit === 'g' && span?.quantity && span.qtyLow && span.qtyHigh && span.qtyHigh > span.qtyLow * 1.4) {
     return [
@@ -229,6 +229,24 @@ function houseRule(name: string): HouseRule | null {
   if (/berr|strawberry|blueberry|raspberry|grape|pineapple|melon|watermelon|mango/.test(text)) return { unit: 'cup', grams: food?.grams.cup ?? 150, max: 2, fallback: 1, note: '' }
   if (/apple|banana|orange|peach|pear/.test(text)) return { unit: 'each', grams: food?.grams.each ?? 150, max: 4, fallback: 1, note: '' }
   return null
+}
+
+/** A 0.35 cup becomes the nearest chip, such as 1/4 or 1/2 cup. Gram ranges and a plain 1-or-2 list are left alone. */
+function snapToChip(name: string, quantity: number, unit: string): number {
+  if (unit !== 'cup' && unit !== 'tbsp') return quantity
+  const chips = portionChoices(name, unit).filter((choice) => (choice.unit ?? unit) === unit && choice.quantity > 0)
+  if (chips.length < 2) return quantity
+  if (chips.length === 2 && chips[0]?.label === '1' && chips[1]?.label === '2') return quantity
+  if (chips.some((choice) => Math.abs(choice.quantity - quantity) < 0.021)) return quantity
+  let best = chips[0]
+  for (const choice of chips) {
+    if (!best || Math.abs(choice.quantity - quantity) < Math.abs(best.quantity - quantity)) best = choice
+  }
+  if (!best) return quantity
+  const span = Math.abs(best.quantity - quantity)
+  const scale = Math.max(quantity, best.quantity, 0.01)
+  if (span / scale > 0.45) return quantity
+  return best.quantity
 }
 
 function toHousehold(name: string, quantity: number, unit: string): { quantity: number; unit: string; note?: string } | null {
@@ -366,6 +384,7 @@ export function resolveCaptureItem(item: CaptureItem, memory?: PortionMemory | n
       if (house.note) cleared.questions = [cleared.questions, house.note].filter(Boolean).join('; ') || undefined
       floored.note = [floored.note, house.note].filter(Boolean).join(' ') || undefined
     }
+    quantity = snapToChip(cleared.name, quantity, nextUnit)
   }
   const reference = matchGeneric(cleared.name)
   const plainStarch = reference != null && reference.per100.calories < 160 && /casserole|lasagna|stew|chili|curry|alfredo|bolognese|with sauce|meat sauce/.test(cleared.name.toLowerCase())
@@ -608,18 +627,29 @@ export function portionPlausibility(item: CaptureItem): string | null {
     if (perGram > 9) return `${item.name} is ${Math.round(perGram * 10) / 10} kcal per gram, above pure fat. Confirm the serving before treating this as exact.`
   }
   if (item.protein != null && item.protein > 0) {
-    const fromProtein = item.protein * 4
-    const share = fromProtein / item.calories
-    if (share > proteinShareLimit(name)) {
+    const share = (item.protein * 4) / item.calories
+    const limit = proteinShareCeiling(name)
+    if (share > limit) {
       return `${item.name} is ${Math.round(item.protein)} g protein for ${Math.round(item.calories)} kcal, far too much protein for this kind of food. Confirm the match before treating this as exact.`
     }
   }
   return null
 }
 
+/** The matched food's own protein share, with room for a variety. A name rule is only the fallback. */
+function proteinShareCeiling(name: string): number {
+  const food = matchGeneric(name)
+  if (food && food.per100.calories > 0) {
+    const expected = (food.per100.protein * 4) / food.per100.calories
+    return Math.min(1.05, Math.max(expected + 0.15, expected * 1.75))
+  }
+  return proteinShareLimit(name)
+}
+
 function proteinShareLimit(name: string): number {
   if (/apple|banana|orange|pineapple|melon|watermelon|cantaloupe|peach|pear|mango|berr|grape|fruit|juice/.test(name) && !/passion/.test(name)) return 0.2
-  if (/oil|butter|sugar|honey|syrup/.test(name)) return 0.08
+  if (/peanut|nut butter|cheese|yogurt|egg|chicken|beef|meat|whey|protein/.test(name)) return 1.05
+  if (/oil|(?<!nut )butter|sugar|honey|syrup/.test(name)) return 0.08
   if (/lettuce|spinach|kale|greens|salad|vegetable|broccoli|carrot/.test(name)) return 0.4
   if (/rice|potato|bread|oat|granola|pasta|quinoa/.test(name)) return 0.3
   return 1.05
