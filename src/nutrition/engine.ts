@@ -786,7 +786,13 @@ function captureParts(items: CaptureItem[]): PlatePart[] {
 }
 
 /** Deterministic edits to the open draft. Does not create a second meal. */
-export function applyCorrection(text: string, items: CaptureItem[], memory?: PortionMemory | null, today = '2026-12-14'): { items: CaptureItem[]; note: string } {
+export function applyCorrection(
+  text: string,
+  items: CaptureItem[],
+  memory?: PortionMemory | null,
+  today = '2026-12-14',
+  savedMeals: { name: string; items: { name: string; quantity: number; unit: string; calories: number; protein?: number; carbs?: number; fat?: number }[] }[] = [],
+): { items: CaptureItem[]; note: string } {
   const raw = text.trim().toLowerCase()
   if (!raw) return { items, note: '' }
   if (/^remove\b/.test(raw)) {
@@ -811,6 +817,37 @@ export function applyCorrection(text: string, items: CaptureItem[], memory?: Por
     const date = shiftDay(today, -1)
     const meal = /dinner/.test(raw) ? 'dinner' : /lunch/.test(raw) ? 'lunch' : /breakfast/.test(raw) ? 'breakfast' : undefined
     return { items: items.map((item) => ({ ...item, date, meal: meal ?? item.meal })), note: 'Moved this draft.' }
+  }
+  if (/another egg|add an egg/.test(raw)) {
+    const index = items.findIndex((item) => /\beggs?\b/i.test(item.name) && !/eggplant/i.test(item.name))
+    if (index >= 0) {
+      const current = items[index]
+      const next = applyPortion(current, (current.quantity && current.quantity > 0 ? current.quantity : 1) + 1)
+      const copy = items.slice()
+      copy[index] = next
+      return { items: copy, note: 'Added an egg.' }
+    }
+    const added = resolveCaptureItem({ recordType: 'food', name: 'egg', basis: 'estimate', confidence: 0.8, quantity: 1, unit: 'each', portionLocked: true })
+    return { items: [...items, added], note: 'Added an egg.' }
+  }
+  if (/peanut butter/.test(raw) && /forgot|add/.test(raw)) {
+    if (items.some((item) => /peanut/i.test(item.name))) return { items, note: 'Peanut butter is already on this draft.' }
+    const added = resolveCaptureItem({ recordType: 'food', name: 'peanut butter', basis: 'estimate', confidence: 0.8, quantity: 1, unit: 'tbsp', portionLocked: true })
+    return { items: [...items, added], note: 'Added peanut butter.' }
+  }
+  if (/walk/.test(raw) && /minute/.test(raw)) {
+    const minutes = Number(/(\d+)\s*minute/.exec(raw)?.[1] ?? 30)
+    const walk: CaptureItem = { recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.85, workoutType: 'walk', minutes, quantity: 1 }
+    return { items: [...items, walk], note: 'Added a walk.' }
+  }
+  if (/usual/.test(raw) && /yogurt/.test(raw)) {
+    const meal = savedMeals.find((item) => /yogurt/i.test(item.name))
+    if (!meal) return { items, note: 'No saved yogurt bowl on this profile.' }
+    const foods = meal.items.map((item) => ({
+      ...resolveCaptureItem({ recordType: 'food', name: item.name, basis: 'estimate', confidence: 0.9, quantity: item.quantity, unit: item.unit, portionLocked: true }),
+      nutritionSource: 'saved' as const,
+    }))
+    return { items: [...items.filter((item) => item.recordType !== 'food'), ...foods], note: 'Used the saved yogurt bowl.' }
   }
   if (/coke zero|diet coke/.test(raw) && /^add\b/.test(raw)) {
     return { items: [...items, resolveDrink({ recordType: 'drink', name: 'Coke Zero', basis: 'estimate', confidence: 0.9, drinkKind: 'soda-zero', quantity: 1 })], note: 'Added to this draft.' }

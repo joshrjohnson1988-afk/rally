@@ -245,6 +245,40 @@ describe('capture worker', () => {
     }
   })
 
+  it('transcribes audio for a signed-in household and does not return the audio', async () => {
+    const session = await worker.fetch(new Request('https://capture.test/v1/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: 'household-pass' }),
+    }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+    const cookie = cookieHeader(session)
+    const locked = await worker.fetch(new Request('https://capture.test/v1/transcribe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ audioBase64: 'AAAA', mime: 'audio/mp4' }),
+    }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+    expect(locked.status).toBe(401)
+    const original = globalThis.fetch
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'I had two eggs' }] } }],
+      usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 8 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+    try {
+      const heard = await worker.fetch(new Request('https://capture.test/v1/transcribe', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ audioBase64: 'AAAA', mime: 'audio/mp4' }),
+      }), { ...env, GEMINI_API_KEY: 'test-key-not-real' })
+      expect(heard.status).toBe(200)
+      const body = await heard.json() as { text: string; usage: { estimatedUsd: number } }
+      expect(body.text).toBe('I had two eggs')
+      expect(body.usage.estimatedUsd).toBeGreaterThan(0)
+      expect(JSON.stringify(body)).not.toMatch(/AAAA/)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('allows a same-origin usage read with no Origin and still rejects a foreign origin', async () => {
     const staging = { ...env, ALLOWED_ORIGIN: 'https://rally-staging.joshrjohnson.workers.dev' }
     const sameHost = await worker.fetch(new Request('https://rally-staging.joshrjohnson.workers.dev/v1/usage'), staging)

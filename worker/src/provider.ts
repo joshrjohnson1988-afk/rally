@@ -1,4 +1,4 @@
-import { DEFAULT_GEMINI_MODEL, MAX_OUTPUT_TOKENS } from '../../src/capture/protocol.ts'
+import { DEFAULT_GEMINI_MODEL, MAX_OUTPUT_TOKENS, TRANSCRIBE_MODEL } from '../../src/capture/protocol.ts'
 
 export interface ProviderInput {
   text?: string
@@ -63,6 +63,43 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
   }
   const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
   if (!text) throw new ProviderError('The model returned an empty response. Try again.', 502)
+  return {
+    text,
+    inputTokens: payload.usageMetadata?.promptTokenCount ?? 0,
+    outputTokens: payload.usageMetadata?.candidatesTokenCount ?? 0,
+    thoughtTokens: payload.usageMetadata?.thoughtsTokenCount ?? 0,
+  }
+}
+
+const TRANSCRIBE_PROMPT = 'Transcribe this short spoken note about food, a drink, a workout, or a measurement. Return only the words you hear. Do not add calories or commentary.'
+
+/** Audio is not logged and is not part of the returned text. */
+export async function transcribeAudio(env: GeminiEnv, audioBase64: string, mime: string): Promise<ProviderOutput> {
+  if (!env.GEMINI_API_KEY) throw new ProviderError('The AI provider key is not configured on the worker.', 503)
+  const model = TRANSCRIBE_MODEL
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [
+        { text: TRANSCRIBE_PROMPT },
+        { inlineData: { mimeType: mime, data: audioBase64 } },
+      ] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 256 },
+    }),
+  })
+  if (!response.ok) {
+    await response.arrayBuffer().catch(() => undefined)
+    if (response.status === 429) throw new ProviderError('AI is busy, try again in a minute.', 429, response.headers.get('retry-after') ?? undefined)
+    if (response.status >= 500) throw new ProviderError('AI service unavailable.', 503)
+    throw new ProviderError('The model request failed. Nothing was saved.', 502)
+  }
+  const payload = await response.json() as {
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
+    candidates?: { content?: { parts?: { text?: string }[] } }[]
+  }
+  const text = (payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? '').trim()
+  if (!text) throw new ProviderError('No speech was heard.', 502)
   return {
     text,
     inputTokens: payload.usageMetadata?.promptTokenCount ?? 0,

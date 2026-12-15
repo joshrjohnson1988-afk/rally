@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PASSPHRASE_PROMPT, analyzeCapture, compressImage, consentKey, exchangePassphrase } from '../capture/client.ts'
+import { draftFollowUp, mergeRecognized, speakIfEnabled, VOICE_PENDING } from '../capture/voice.ts'
 import { itemFingerprint } from '../capture/protocol.ts'
 import type { CaptureItem, CaptureResult } from '../capture/protocol.ts'
 import { basisFromText, captureFlags, confirmHint, confirmLabel, drinkSummary, foodBaseFromTotal, isDuplicateFingerprint, isDuplicateImage, mergeScaleItems, missingCaptureFields, previewFit, reviewCaptureDate, servingSummary, showMealSelector, unrecognizedCaptureMessage } from '../capture/save.ts'
@@ -9,8 +10,10 @@ import { searchFoods } from '../food/client.ts'
 import { editorServingCount, rescaleLoggedQuantity } from '../food/model.ts'
 import { applyCorrection, applyDatabaseHit, bowlAddonChoices, choosePortion, confirmBlock, excludedItemCount, itemFlags, macroEnergyShares, materialQuestions, portionChoices, readPortionMemory, resolveCaptureItem, separateVisibleFoods, SOURCE_BADGE, sourceHonesty, suggestPlanMeal } from '../nutrition/engine.ts'
 import { ingredientsAsCapture } from '../nutrition/householdPlan.ts'
+import { readSavedMeals } from '../nutrition/savedMeals.ts'
 import { loggedCalories } from '../domain/food.ts'
 import { Icon } from '../components/Icon.tsx'
+import { VoiceButton } from '../components/VoiceButton.tsx'
 import { Button, Sheet } from '../components/ui.tsx'
 import { todayIso } from '../domain/dates.ts'
 import type { MealType, MeasurementEntry, SleepEntry, WeightEntry, WorkoutType } from '../domain/types.ts'
@@ -140,6 +143,7 @@ export function CaptureScreen() {
   const [zoom, setZoom] = useState(false)
   const [excluded, setExcluded] = useState<string[]>([])
   const [planDismissed, setPlanDismissed] = useState(false)
+  const [voiceCost, setVoiceCost] = useState<number | null>(null)
   const [plateConfirmed, setPlateConfirmed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingAction = useRef<(() => Promise<void>) | null>(null)
@@ -147,6 +151,13 @@ export function CaptureScreen() {
   const itemsRef = useRef(items)
   itemsRef.current = items
   const skipFoodLookup = useRef(restoredReview != null)
+  useEffect(() => {
+    if (phase !== 'landing') return
+    const pending = sessionStorage.getItem(VOICE_PENDING)
+    if (!pending) return
+    sessionStorage.removeItem(VOICE_PENDING)
+    begin(() => sendText(pending, 'voice'))
+  }, [phase])
   useEffect(() => {
     document.documentElement.dataset.capture = phase === 'landing' ? '' : 'active'
     return () => { delete document.documentElement.dataset.capture }
@@ -220,6 +231,25 @@ export function CaptureScreen() {
     pendingAction.current = null
     if (action) run(action)
     else setPhase('landing')
+  }
+
+  async function acceptVoice(value: string) {
+    const foodsNow = itemsRef.current.filter((item) => item.recordType === 'food')
+    if (phase === 'review' && itemsRef.current.length) {
+      const question = materialQuestions(foodsNow)[0] ?? null
+      const local = draftFollowUp(value, itemsRef.current, question, readPortionMemory(profileId), data ? readSavedMeals(data.profile.id) : [], todayIso())
+      if (local.handled) {
+        setItems(local.items)
+        speakIfEnabled(local.note)
+        return
+      }
+      const next = await analyzeCapture({ text: value, channel: 'voice' })
+      const prepared = next.items.flatMap((item) => separateVisibleFoods(item)).map((item) => resolveCaptureItem(item, readPortionMemory(profileId)))
+      setItems(mergeRecognized(itemsRef.current, prepared))
+      speakIfEnabled(materialQuestions(prepared)[0] ?? '')
+      return
+    }
+    await sendText(value, 'voice')
   }
 
   async function sendText(value: string, channel: 'text' | 'voice' = 'text') {
@@ -500,6 +530,22 @@ export function CaptureScreen() {
             {foods.some((item) => item.caloriesLow != null && item.caloriesHigh != null) ? <p className="muted">About {Math.round(foods.reduce((sum, item) => sum + (item.caloriesLow ?? item.calories ?? 0), 0))}–{Math.round(foods.reduce((sum, item) => sum + (item.caloriesHigh ?? item.calories ?? 0), 0))} kcal</p> : null}
             {captureFlags(items).map((flag) => <p key={flag} className="error" data-testid="capture-flag">{flag}</p>)}
             {materialQuestions(foods).map((question) => <p key={question} data-testid="food-question">{question}</p>)}
+            {materialQuestions(foods)[0] ? (
+              <form className="stack" onSubmit={(event) => {
+                event.preventDefault()
+                const field = event.currentTarget.elements.namedItem('followup')
+                const value = field instanceof HTMLInputElement ? field.value.trim() : ''
+                if (!value) return
+                if (field instanceof HTMLInputElement) field.value = ''
+                void acceptVoice(value)
+              }}>
+                <label className="field">Answer
+                  <input name="followup" data-testid="voice-followup" placeholder="Wheat, and a teaspoon of butter" />
+                </label>
+                <Button type="submit">Apply</Button>
+              </form>
+            ) : null}
+            <VoiceButton onText={(text, cost) => { if (cost != null) setVoiceCost(cost); void acceptVoice(text).catch((caught: Error) => setError(caught.message)) }} />
             {bowlAddonChoices(foods) ? (
               <div className="portion-chips" data-testid="bowl-addons">
                 {bowlAddonChoices(foods)?.map((choice) => (
@@ -615,6 +661,7 @@ export function CaptureScreen() {
               This total is right
             </label>
           ) : null}
+          {voiceCost != null ? <p className="muted" data-testid="voice-cost">This transcription cost ${voiceCost < 0.01 ? voiceCost.toFixed(4) : voiceCost.toFixed(2)}.</p> : null}
           {unknown ? null : <Button testId="confirm-capture" disabled={dateBlocked || ready.length === 0 || block.impossible || block.plate} onClick={() => void confirm()}>{confirmLabel(items.length, ready.length)}</Button>}
           {hint ? <p className="muted" data-testid="confirm-hint">{hint}</p> : null}
           <Button tone="ghost" onClick={() => { setPreview(''); setZoom(false); setPhase('landing'); setResult(null); setItems([]) }}>Cancel</Button>
@@ -650,7 +697,7 @@ export function CaptureScreen() {
       </div>
       <div className="capture-tools">
         <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'barcode' ? 'none' : 'barcode') }}><Icon name="barcode" size={16} /> Barcode</Button>
-        <Button tone="soft" onClick={() => { setPreview(''); begin(listen) }}><Icon name="voice" size={16} /> Voice</Button>
+        <VoiceButton onText={(text, cost) => { if (cost != null) setVoiceCost(cost); begin(() => acceptVoice(text)) }} />
         <Button tone="soft" onClick={() => { setPreview(''); setTool(tool === 'text' ? 'none' : 'text') }}><Icon name="text" size={16} /> Text</Button>
       </div>
       {tool === 'barcode' ? (
@@ -672,7 +719,7 @@ export function CaptureScreen() {
           <Button onClick={() => text.trim() && begin(() => sendText(text.trim()))}>Send text</Button>
         </div>
       ) : null}
-      <p className="fine">Voice works in Chrome. On iPhone, type the note. If the barcode camera fails, type the number.</p>
+      <p className="fine">If the barcode camera fails, type the number.</p>
       <nav className="menu-list">
         <Link to="/eat">Manual food or drink</Link>
         <Link to="/move">Manual workout</Link>
@@ -739,25 +786,6 @@ export function CaptureScreen() {
     }
   }
 
-  async function listen() {
-    const Speech = (window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec }).SpeechRecognition
-      ?? (window as unknown as { webkitSpeechRecognition?: new () => SpeechRec }).webkitSpeechRecognition
-    if (!Speech) throw new Error('This browser has no speech recognition. iOS Safari often does not. Type the note instead.')
-    const heard = await new Promise<string>((resolve, reject) => {
-      const rec = new Speech()
-      rec.onresult = (event) => resolve(event.results[0]?.[0]?.transcript ?? '')
-      rec.onerror = () => reject(new Error('Voice capture failed. Type it instead.'))
-      rec.start()
-    })
-    if (!heard.trim()) throw new Error('No speech was heard.')
-    await sendText(heard.trim(), 'voice')
-  }
-}
-
-interface SpeechRec {
-  start: () => void
-  onresult: (event: { results: { 0: { 0: { transcript: string } } } }) => void
-  onerror: () => void
 }
 
 function Macro({ label, grams, max, tone }: { label: string; grams: number; max: number; tone: 'pro' | 'carb' | 'fat' }) {

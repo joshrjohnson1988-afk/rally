@@ -8,13 +8,14 @@ import {
   tokenEpoch,
   validateCapture,
   verifyToken,
+  TRANSCRIBE_MODEL,
 } from '../../src/capture/protocol.ts'
 import type { CaptureResult } from '../../src/capture/protocol.ts'
 import { releaseModelNutrition } from '../../src/nutrition/engine.ts'
 import { HouseholdBudget, runBudget } from './budget.ts'
 import { GATE_COOKIE, SESSION_MS, clearSessionCookie, readCookie, sessionCookie, signGate, verifyGate } from './cookie.ts'
 import { foodBarcode, foodItem, searchFoods } from './food.ts'
-import { generateCapture, ProviderError } from './provider.ts'
+import { generateCapture, ProviderError, transcribeAudio } from './provider.ts'
 
 export { HouseholdBudget }
 
@@ -50,6 +51,7 @@ export default {
     try {
       if (url.pathname === '/v1/session' && request.method === 'POST') return await session(request, env, origin)
       if (url.pathname === '/v1/analyze' && request.method === 'POST') return await analyze(request, env, origin)
+      if (url.pathname === '/v1/transcribe' && request.method === 'POST') return await transcribe(request, env, origin)
       if (url.pathname === '/v1/usage' && request.method === 'GET') return await usage(request, env, origin)
       if (url.pathname.startsWith('/v1/food/')) return await foodRoute(request, env, origin)
       if (url.pathname === '/v1/revoke' && request.method === 'POST') return await revoke(request, env, origin)
@@ -105,6 +107,35 @@ async function analyze(request: Request, env: Env, origin: string): Promise<Resp
     estimatedUsd: round(first.usage.estimatedUsd + second.usage.estimatedUsd),
   }
   return respond(json({ result: better.value, usage }, 200, env, origin), auth)
+}
+
+const AUDIO_MIME = new Set(['audio/mp4', 'audio/webm', 'audio/wav', 'audio/mpeg', 'audio/mp4;codecs=mp4a'])
+
+async function transcribe(request: Request, env: Env, origin: string): Promise<Response> {
+  if (!cookieWriteAllowed(env, request)) return json({ error: 'Origin is not allowed.' }, 403, env, origin)
+  const auth = await authorize(request, env)
+  if (!auth) return json({ error: 'Sign in with the household passphrase first.' }, 401, env, origin)
+  const body = await request.json().catch(() => null) as { audioBase64?: string; mime?: string } | null
+  const audio = body?.audioBase64 ?? ''
+  const mime = (body?.mime ?? 'audio/mp4').split(';')[0]
+  if (!audio) return json({ error: 'Send a short recording.' }, 400, env, origin)
+  if (audio.length > 2_000_000) return json({ error: 'That recording is too long.' }, 413, env, origin)
+  if (!AUDIO_MIME.has(body?.mime ?? 'audio/mp4') && !AUDIO_MIME.has(mime)) return json({ error: 'Audio must be mp4, webm, or wav.' }, 400, env, origin)
+  const hold = await budget(env, { op: 'reserve', maxUsd: estimateCostUsd(4000, 256, TRANSCRIBE_MODEL) }) as { ok?: boolean; id?: string; error?: string }
+  if (!hold.ok || !hold.id) return json({ error: hold.error ?? 'Monthly AI cap of $10 is reached. Manual logging still works.' }, 429, env, origin)
+  let heard
+  try {
+    heard = await transcribeAudio(env, audio, mime)
+  } catch (error) {
+    await budget(env, { op: 'release', id: hold.id })
+    if (error instanceof ProviderError) return providerResponse(error, env, origin)
+    throw error
+  }
+  const inputTokens = heard.inputTokens > 0 ? heard.inputTokens : 800
+  const outputTokens = heard.outputTokens > 0 ? heard.outputTokens : 40
+  const estimatedUsd = estimateCostUsd(inputTokens, outputTokens, TRANSCRIBE_MODEL)
+  await budget(env, { op: 'reconcile', id: hold.id, actualUsd: estimatedUsd, category: 'voice', tokens: inputTokens + outputTokens })
+  return json({ text: heard.text, usage: { inputTokens, outputTokens, estimatedUsd } }, 200, env, origin)
 }
 
 async function generateOnce(env: Env, input: Parameters<typeof generateCapture>[1]) {

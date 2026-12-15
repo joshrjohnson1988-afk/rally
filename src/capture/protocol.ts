@@ -4,6 +4,8 @@ export const CAPTURE_FORMAT = 'rally-capture'
 export const MONTHLY_CAP_USD = 10
 /** Default multimodal model. Override on the worker with GEMINI_MODEL. */
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+/** Cheapest model in the price table that accepts an audio part. */
+export const TRANSCRIBE_MODEL = 'gemini-2.5-flash-lite'
 
 export type CaptureBasis = 'estimate' | 'extracted'
 /** What a photo shows, relative to a usual piece or scoop of that food. Not a household serving. */

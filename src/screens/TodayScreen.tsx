@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Icon, Wordmark } from '../components/Icon.tsx'
 import { Sparkline } from '../components/Sparkline.tsx'
 import { ProgressBar, ProgressRing } from '../components/system.tsx'
@@ -12,8 +12,11 @@ import { loggedCalories } from '../domain/food.ts'
 import { buildToday } from '../domain/today.ts'
 import { formatWater, formatWeight } from '../domain/units.ts'
 import { useRally } from '../state/store.tsx'
+import { VoiceButton } from '../components/VoiceButton.tsx'
+import { VOICE_PENDING } from '../capture/voice.ts'
 
 export function TodayScreen() {
+  const navigate = useNavigate()
   const rally = useRally()
   const data = rally.bundle
   const [quick, setQuick] = useState(false)
@@ -35,6 +38,7 @@ export function TodayScreen() {
         </div>
       </header>
       <h1 className="greeting">{model.greeting}, <em>{data.profile.name}</em></h1>
+      <VoiceButton onText={(text) => { sessionStorage.setItem(VOICE_PENDING, text); navigate('/capture') }} />
       <ChallengeCard model={model} units={units} />
       <Link to="/eat" className="hero-card nutrition-hero" aria-label="Open nutrition">
         <div>

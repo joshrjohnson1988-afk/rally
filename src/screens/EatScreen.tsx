@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/Icon.tsx'
 import { ProgressRing, SegmentedControl } from '../components/system.tsx'
 import { Button, DateStepper, Empty, Field, Sheet } from '../components/ui.tsx'
@@ -15,9 +15,12 @@ import { loggedFoodAmount } from '../nutrition/engine.ts'
 import { clearOpenDraft, readOpenDrafts, saveOpenDrafts } from '../pwa/drafts.ts'
 import { readSavedMeals, recognizeSavedMeal, upsertSavedMeal } from '../nutrition/savedMeals.ts'
 import { FoodSearch } from './FoodSearch.tsx'
+import { VoiceButton } from '../components/VoiceButton.tsx'
+import { VOICE_PENDING } from '../capture/voice.ts'
 
 export function EatScreen() {
   const rally = useRally()
+  const navigate = useNavigate()
   const data = rally.bundle
   const [tab, setTab] = useState<'food' | 'drinks'>('food')
   const [meal, setMeal] = useState<MealType>(defaultMealForHour(new Date().getHours(), new Date().getMinutes()))
@@ -111,6 +114,7 @@ export function EatScreen() {
   return (
     <main className="page eat-page">
       <header className="topbar"><h1>Eat</h1></header>
+      <VoiceButton onText={(text) => { sessionStorage.setItem(VOICE_PENDING, text); navigate('/capture') }} />
       <DateStepper date={rally.viewDate} onShift={rally.shiftDate} />
       <NutritionSummary data={data} date={rally.viewDate} />
       <SegmentedControl

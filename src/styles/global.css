@@ -463,6 +463,8 @@ textarea { min-height: 84px; resize: vertical; }
   padding-bottom: 12px;
 }
 .toast.eat-undo { bottom: calc(76px + var(--safe-bot)); }
+.voice-box { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.voice-live { color: var(--danger, #c4493a); font-weight: 700; }
 .tabbar {
   position: fixed;
   left: 50%;

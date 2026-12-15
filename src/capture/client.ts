@@ -114,6 +114,20 @@ export async function analyzeCapture(input: { text?: string; imageBase64?: strin
   return validated.value
 }
 
+export async function transcribeAudio(audioBase64: string, mime: string): Promise<{ text: string; usage?: { estimatedUsd: number } }> {
+  const base = captureUrl()
+  if (!base) throw new Error('Add the capture worker URL in Settings. Manual logging still works.')
+  const response = await captureFetch(`${base}/v1/transcribe`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ audioBase64, mime }),
+  })
+  if (response.status === 401) throw new Error(PASSPHRASE_PROMPT)
+  const body = await response.json().catch(() => ({})) as { text?: string; error?: string; usage?: { estimatedUsd: number } }
+  if (!response.ok || !body.text) throw new Error(body.error || 'Transcription failed. Type the note instead.')
+  return { text: body.text, usage: body.usage }
+}
+
 export async function compressImage(file: Blob): Promise<{ base64: string; hash: string }> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height))
