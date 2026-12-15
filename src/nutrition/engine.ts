@@ -1,6 +1,6 @@
 import type { CaptureItem, CaptureResult, PortionSizeClass } from '../capture/protocol.ts'
 import type { FoodHit } from '../food/model.ts'
-import { plateTotals, withoutPart } from '../food/plate.ts'
+import { withoutPart } from '../food/plate.ts'
 import type { PlatePart } from '../food/plate.ts'
 import { matchGeneric, perUnit, stem } from './reference.ts'
 import type { MealType } from '../domain/types.ts'
@@ -785,6 +785,73 @@ function captureParts(items: CaptureItem[]): PlatePart[] {
   }))
 }
 
+function splitClauses(raw: string): string[] {
+  return raw.split(/\s*,\s*|\s+\band\b\s+/i).map((part) => part.replace(/^(?:and|also)\s+/, '').replace(/[.?!]+$/g, '').trim()).filter(Boolean)
+}
+
+function wordQuantity(token: string): number | null {
+  const value = WORDS[token.toLowerCase()] ?? Number(token)
+  return Number.isFinite(value) ? value : null
+}
+
+/** One matching food or drink. Several matches, or none, are not a deterministic edit. */
+function findOneItem(items: CaptureItem[], name: string): number | null {
+  const needle = name.trim().toLowerCase().replace(/^(the|my|a|an)\s+/, '')
+  if (!needle) return null
+  const hits = items.flatMap((item, index) => {
+    if (item.recordType !== 'food' && item.recordType !== 'drink') return []
+    const label = item.name.toLowerCase()
+    const hit = label === needle || label.includes(needle) || needle.includes(label) || namesShare(label, needle)
+    return hit ? [index] : []
+  })
+  return hits.length === 1 ? hits[0] ?? null : null
+}
+
+function halfAll(items: CaptureItem[]): CaptureItem[] {
+  return items.map((item) => {
+    const next = applyPortion(item, (item.quantity && item.quantity > 0 ? item.quantity : 1) / 2)
+    if (item.calories != null && item.quantity && item.quantity > 0) next.calories = Math.round(item.calories / 2)
+    return next
+  })
+}
+
+/** A single clause. Null means this clause is not a sure edit. */
+function applyClause(clause: string, items: CaptureItem[]): CaptureItem[] | null {
+  const raw = clause.trim().toLowerCase()
+  const itemHalf = /^(?:i\s+)?(?:only\s+)?ate\s+half(?:\s+of)?\s+(?:the|my)\s+(.+)$/.exec(raw)
+    ?? /^half(?:\s+of)?\s+(?:the|my)\s+(.+)$/.exec(raw)
+  if (itemHalf?.[1]) {
+    const index = findOneItem(items, itemHalf[1])
+    if (index == null) return null
+    const current = items[index]
+    if (!current) return null
+    const next = applyPortion(current, (current.quantity && current.quantity > 0 ? current.quantity : 1) / 2)
+    if (current.calories != null) next.calories = Math.round(current.calories / 2)
+    const copy = items.slice()
+    copy[index] = next
+    return copy
+  }
+  if (/^(?:i\s+)?only ate half$|^ate half$|^i ate half$|^half$/.test(raw)) return halfAll(items)
+  const setTo = /^(?:actually\s+)?(?:make that|make it|actually)\s+(\d+|one|two|three|four|five|six)\s+(.+)$/.exec(raw)
+  if (setTo?.[1] && setTo[2]) {
+    const quantity = wordQuantity(setTo[1])
+    const index = quantity == null ? null : findOneItem(items, setTo[2])
+    if (quantity == null || index == null) return null
+    const current = items[index]
+    if (!current) return null
+    const copy = items.slice()
+    copy[index] = applyPortion(current, quantity)
+    return copy
+  }
+  const dropped = /^no\s+(?:the\s+|my\s+)?(.+)$/.exec(raw)
+  if (dropped?.[1]) {
+    const index = findOneItem(items, dropped[1])
+    if (index == null) return null
+    return items.filter((_, itemIndex) => itemIndex !== index)
+  }
+  return null
+}
+
 /** Deterministic edits to the open draft. Does not create a second meal. */
 export function applyCorrection(
   text: string,
@@ -792,31 +859,33 @@ export function applyCorrection(
   memory?: PortionMemory | null,
   today = '2026-12-14',
   savedMeals: { name: string; items: { name: string; quantity: number; unit: string; calories: number; protein?: number; carbs?: number; fat?: number }[] }[] = [],
-): { items: CaptureItem[]; note: string } {
+): { items: CaptureItem[]; note: string; resolved: boolean } {
   const raw = text.trim().toLowerCase()
-  if (!raw) return { items, note: '' }
+  if (!raw) return { items, note: '', resolved: true }
+  const clauses = splitClauses(raw)
+  const clauseShaped = (clause: string) => /half|make that|make it|^actually\s+(?:\d|one|two|three|four|five|six)\b|^no\s+/.test(clause)
+  if (clauses.length > 1 && clauses.some(clauseShaped)) {
+    if (!clauses.every(clauseShaped)) return { items, note: '', resolved: false }
+    let next = items
+    for (const clause of clauses) {
+      const step = applyClause(clause, next)
+      if (!step) return { items, note: '', resolved: false }
+      next = step
+    }
+    return { items: next, note: 'Updated this draft.', resolved: true }
+  }
+  const single = applyClause(raw, items)
+  if (single) return { items: single, note: 'Updated this draft.', resolved: true }
   if (/^remove\b/.test(raw)) {
     const target = raw.replace(/^remove\s+(the\s+)?/, '')
     const kept = new Set(withoutPart(captureParts(items), target).map((part) => part.name.toLowerCase()))
     const next = items.filter((item) => item.recordType !== 'food' && item.recordType !== 'drink' ? true : kept.has(item.name.toLowerCase()))
-    return { items: next, note: next.length === items.length ? 'Nothing matched that name.' : 'Removed from this draft.' }
-  }
-  if (/only ate half|ate half|i ate half/.test(raw)) {
-    const before = plateTotals(captureParts(items), 1)
-    const after = plateTotals(captureParts(items), 0.5)
-    return {
-      items: items.map((item) => {
-        const next = applyPortion(item, (item.quantity && item.quantity > 0 ? item.quantity : 1) / 2)
-        if (before.calories > 0 && item.calories != null) next.calories = Math.round(after.calories * (item.calories / before.calories))
-        return next
-      }),
-      note: 'Halved this draft.',
-    }
+    return { items: next, note: next.length === items.length ? 'Nothing matched that name.' : 'Removed from this draft.', resolved: next.length !== items.length }
   }
   if (/yesterday/.test(raw)) {
     const date = shiftDay(today, -1)
     const meal = /dinner/.test(raw) ? 'dinner' : /lunch/.test(raw) ? 'lunch' : /breakfast/.test(raw) ? 'breakfast' : undefined
-    return { items: items.map((item) => ({ ...item, date, meal: meal ?? item.meal })), note: 'Moved this draft.' }
+    return { items: items.map((item) => ({ ...item, date, meal: meal ?? item.meal })), note: 'Moved this draft.', resolved: true }
   }
   if (/another egg|add an egg/.test(raw)) {
     const index = items.findIndex((item) => /\beggs?\b/i.test(item.name) && !/eggplant/i.test(item.name))
@@ -825,37 +894,37 @@ export function applyCorrection(
       const next = applyPortion(current, (current.quantity && current.quantity > 0 ? current.quantity : 1) + 1)
       const copy = items.slice()
       copy[index] = next
-      return { items: copy, note: 'Added an egg.' }
+      return { items: copy, note: 'Added an egg.', resolved: true }
     }
     const added = resolveCaptureItem({ recordType: 'food', name: 'egg', basis: 'estimate', confidence: 0.8, quantity: 1, unit: 'each', portionLocked: true })
-    return { items: [...items, added], note: 'Added an egg.' }
+    return { items: [...items, added], note: 'Added an egg.', resolved: true }
   }
   if (/peanut butter/.test(raw) && /forgot|add/.test(raw)) {
-    if (items.some((item) => /peanut/i.test(item.name))) return { items, note: 'Peanut butter is already on this draft.' }
+    if (items.some((item) => /peanut/i.test(item.name))) return { items, note: 'Peanut butter is already on this draft.', resolved: true }
     const added = resolveCaptureItem({ recordType: 'food', name: 'peanut butter', basis: 'estimate', confidence: 0.8, quantity: 1, unit: 'tbsp', portionLocked: true })
-    return { items: [...items, added], note: 'Added peanut butter.' }
+    return { items: [...items, added], note: 'Added peanut butter.', resolved: true }
   }
   if (/walk/.test(raw) && /minute/.test(raw)) {
     const minutes = Number(/(\d+)\s*minute/.exec(raw)?.[1] ?? 30)
     const walk: CaptureItem = { recordType: 'workout', name: 'Walk', basis: 'estimate', confidence: 0.85, workoutType: 'walk', minutes, quantity: 1, nutritionSource: 'estimate' }
-    return { items: [...items, walk], note: 'Added a walk.' }
+    return { items: [...items, walk], note: 'Added a walk.', resolved: true }
   }
   if (/usual/.test(raw) && /yogurt/.test(raw)) {
     const meal = savedMeals.find((item) => /yogurt/i.test(item.name))
-    if (!meal) return { items, note: 'No saved yogurt bowl on this profile.' }
+    if (!meal) return { items, note: 'No saved yogurt bowl on this profile.', resolved: true }
     const foods = meal.items.map((item) => ({
       ...resolveCaptureItem({ recordType: 'food', name: item.name, basis: 'estimate', confidence: 0.9, quantity: item.quantity, unit: item.unit, portionLocked: true }),
       nutritionSource: 'saved' as const,
     }))
-    return { items: [...items.filter((item) => item.recordType !== 'food'), ...foods], note: 'Used the saved yogurt bowl.' }
+    return { items: [...items.filter((item) => item.recordType !== 'food'), ...foods], note: 'Used the saved yogurt bowl.', resolved: true }
   }
   if (/coke zero|diet coke/.test(raw) && /^add\b/.test(raw)) {
-    return { items: [...items, resolveDrink({ recordType: 'drink', name: 'Coke Zero', basis: 'estimate', confidence: 0.9, drinkKind: 'soda-zero', quantity: 1 })], note: 'Added to this draft.' }
+    return { items: [...items, resolveDrink({ recordType: 'drink', name: 'Coke Zero', basis: 'estimate', confidence: 0.9, drinkKind: 'soda-zero', quantity: 1 })], note: 'Added to this draft.', resolved: true }
   }
   if (/usual protein powder/.test(raw)) {
     const usual = memory?.usual.find((row) => row.match.toLowerCase().includes('protein'))
     const powder = resolveCaptureItem({ recordType: 'food', name: 'protein powder', basis: 'estimate', confidence: 0.8, quantity: usual?.quantity ?? 1, unit: usual?.unit ?? 'scoop', nutritionSource: 'saved' }, memory)
-    return { items: [...items.filter((item) => !/protein powder/i.test(item.name)), { ...powder, nutritionSource: 'saved' }], note: 'Used the saved protein powder.' }
+    return { items: [...items.filter((item) => !/protein powder/i.test(item.name)), { ...powder, nutritionSource: 'saved' }], note: 'Used the saved protein powder.', resolved: true }
   }
   const parsed = leadingQuantity(raw.replace(/tablespoons?/, 'tbsp').replace(/tablespoon of /, 'tbsp '))
   if (parsed) {
@@ -867,12 +936,12 @@ export function applyCorrection(
       const next = applyPortion({ ...current, unit: unit ?? current.unit }, parsed.quantity)
       const copy = items.slice()
       copy[index] = next
-      return { items: copy, note: 'Updated this draft.' }
+      return { items: copy, note: 'Updated this draft.', resolved: true }
     }
     const added = resolveCaptureItem({ recordType: 'food', name: rest, basis: 'estimate', confidence: 0.7, quantity: parsed.quantity, unit }, memory)
-    return { items: [...items, added], note: 'Added to this draft.' }
+    return { items: [...items, added], note: 'Added to this draft.', resolved: true }
   }
-  return { items, note: 'That note needs a clearer quantity or name.' }
+  return { items, note: 'That note needs a clearer quantity or name.', resolved: false }
 }
 
 function shiftDay(iso: string, days: number): string {

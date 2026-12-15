@@ -2,10 +2,10 @@
 
 export const CAPTURE_FORMAT = 'rally-capture'
 export const MONTHLY_CAP_USD = 10
-/** Default multimodal model. Override on the worker with GEMINI_MODEL. */
+/** Default multimodal model for photos, text, and voice transcription. Override on the worker with GEMINI_MODEL. */
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-/** Cheapest model in the price table that accepts an audio part. */
-export const TRANSCRIBE_MODEL = 'gemini-2.5-flash-lite'
+/** Voice audio uses the capture model so the two cannot point at different generations. Audio input tokens use this model's input price. */
+export const TRANSCRIBE_MODEL = DEFAULT_GEMINI_MODEL
 
 export type CaptureBasis = 'estimate' | 'extracted'
 /** What a photo shows, relative to a usual piece or scoop of that food. Not a household serving. */
@@ -203,6 +203,7 @@ export function bytesSha256(bytes: Uint8Array): Promise<string> {
 
 /** USD per token. Unknown models use the highest rate so the cap cannot be under-counted. */
 const MODEL_PRICE_PER_MILLION: Record<string, { input: number; output: number }> = {
+  // Audio input is the same $0.30 / million as text. A 60s note stays well under the $10 cap.
   'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
   'gemini-3.1-flash-lite': { input: 0.25, output: 1.50 },
   'gemini-3.5-flash': { input: 1.50, output: 9 },

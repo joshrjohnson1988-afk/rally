@@ -49,7 +49,8 @@ export function draftFollowUp(
   today = '2026-12-14',
 ): { items: CaptureItem[]; note: string; handled: boolean } {
   const corrected = applyCorrection(utterance, items, memory, today, savedMeals)
-  if (corrected.note && !/clearer quantity or name/.test(corrected.note)) return { ...corrected, handled: true }
+  if (!corrected.resolved && !corrected.note) return { items, note: '', handled: false }
+  if (corrected.resolved && corrected.note && !/clearer quantity or name/.test(corrected.note)) return { ...corrected, handled: true }
   const raw = utterance.trim().toLowerCase()
   if (!raw) return { items, note: '', handled: false }
   let next = items.slice()

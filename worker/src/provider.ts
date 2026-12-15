@@ -49,14 +49,7 @@ export async function generateCapture(env: GeminiEnv, input: ProviderInput): Pro
       },
     }),
   })
-  if (!response.ok) {
-    await response.arrayBuffer().catch(() => undefined)
-    if (response.status === 429) {
-      throw new ProviderError('AI is busy, try again in a minute.', 429, response.headers.get('retry-after') ?? undefined)
-    }
-    if (response.status >= 500) throw new ProviderError('AI service unavailable.', 503)
-    throw new ProviderError('The model request failed. Nothing was saved.', 502)
-  }
+  if (!response.ok) await failProvider(response, model)
   const payload = await response.json() as {
     usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
     candidates?: { content?: { parts?: { text?: string }[] } }[]
@@ -88,12 +81,7 @@ export async function transcribeAudio(env: GeminiEnv, audioBase64: string, mime:
       generationConfig: { temperature: 0, maxOutputTokens: 256 },
     }),
   })
-  if (!response.ok) {
-    await response.arrayBuffer().catch(() => undefined)
-    if (response.status === 429) throw new ProviderError('AI is busy, try again in a minute.', 429, response.headers.get('retry-after') ?? undefined)
-    if (response.status >= 500) throw new ProviderError('AI service unavailable.', 503)
-    throw new ProviderError('The model request failed. Nothing was saved.', 502)
-  }
+  if (!response.ok) await failProvider(response, model)
   const payload = await response.json() as {
     usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
     candidates?: { content?: { parts?: { text?: string }[] } }[]
@@ -106,6 +94,21 @@ export async function transcribeAudio(env: GeminiEnv, audioBase64: string, mime:
     outputTokens: payload.usageMetadata?.candidatesTokenCount ?? 0,
     thoughtTokens: payload.usageMetadata?.thoughtsTokenCount ?? 0,
   }
+}
+
+/** A retired or unknown model is a configuration error. The person only hears that nothing was saved. */
+export function providerFailure(status: number, body: string): { status: number; message: string; configuration: boolean } {
+  const configuration = status === 404 || /no longer available|not found|is not found|unknown model/i.test(body)
+  if (status === 429) return { status: 429, message: 'AI is busy, try again in a minute.', configuration: false }
+  if (status >= 500) return { status: 503, message: 'AI service unavailable.', configuration }
+  return { status: 502, message: 'The model request failed. Nothing was saved.', configuration }
+}
+
+async function failProvider(response: Response, model: string): Promise<never> {
+  const body = await response.text().catch(() => '')
+  const failure = providerFailure(response.status, body)
+  if (failure.configuration) console.error('gemini_model_config', model, response.status)
+  throw new ProviderError(failure.message, failure.status, response.headers.get('retry-after') ?? undefined)
 }
 
 export class ProviderError extends Error {

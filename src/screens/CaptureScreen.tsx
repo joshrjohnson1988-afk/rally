@@ -598,8 +598,12 @@ export function CaptureScreen() {
                 if (event.key !== 'Enter') return
                 const value = event.currentTarget.value
                 const corrected = applyCorrection(value, items, readPortionMemory(profileId), todayIso())
-                setItems(corrected.items.map((item) => ({ ...item })))
                 event.currentTarget.value = ''
+                if (!corrected.resolved) {
+                  void acceptVoice(value)
+                  return
+                }
+                setItems(corrected.items.map((item) => ({ ...item })))
               }} />
             </label>
             <Button tone="ghost" onClick={() => setItems([...items, { recordType: 'food', name: 'Food', basis: 'estimate', confidence: 0.5, quantity: 1, meal: 'snack', date: sharedDate || todayIso(), assumedToday: !sharedDate }])}>Add food</Button>

@@ -13,7 +13,7 @@ describe('voice corrections', () => {
   it('applies the spoken edits in code', () => {
     const half = applyCorrection('I only ate half', eggs)
     expect(half.items[0]?.quantity).toBe(1)
-    expect(half.note).toMatch(/Halved/)
+    expect(half.note).toMatch(/Updated|Halved/)
 
     const added = applyCorrection('add another egg', eggs)
     expect(added.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(3)
@@ -39,6 +39,16 @@ describe('voice corrections', () => {
 
     const walk = applyCorrection('I also walked 30 minutes', eggs)
     expect(walk.items.find((item) => item.recordType === 'workout')).toMatchObject({ minutes: 30, workoutType: 'walk' })
+  })
+
+  it('leaves an unresolved correction for the model instead of editing part of the draft', () => {
+    const plate = [
+      food({ name: 'scrambled eggs', quantity: 2, unit: 'each', calories: 180 }),
+      food({ name: 'toast', quantity: 1, unit: 'slice', calories: 80 }),
+    ]
+    const local = draftFollowUp('Actually make that three eggs, and rearrange the plate.', plate, null)
+    expect(local.handled).toBe(false)
+    expect(local.items.map((item) => item.quantity)).toEqual([2, 1])
   })
 
   it('answers a toast question without another model call', () => {

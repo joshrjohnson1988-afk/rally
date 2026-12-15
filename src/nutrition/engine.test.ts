@@ -248,6 +248,38 @@ describe('nutrition engine', () => {
     expect(powder.items.find((item) => /protein powder/i.test(item.name))?.nutritionSource).toBe('saved')
   })
 
+  it('changes only the item a clause names', () => {
+    const plate = [
+      food({ name: 'scrambled eggs', quantity: 2, unit: 'each', calories: 180 }),
+      food({ name: 'toast', quantity: 1, unit: 'slice', calories: 80 }),
+      food({ name: 'butter', quantity: 1, unit: 'tsp', calories: 36 }),
+      food({ name: 'black coffee', recordType: 'drink', quantity: 1, unit: 'cup', calories: 5 }),
+    ]
+    const spoken = applyCorrection('Actually make that three eggs, and I only ate half the toast.', plate)
+    expect(spoken.resolved).toBe(true)
+    expect(spoken.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(3)
+    expect(spoken.items.find((item) => /egg/i.test(item.name))?.calories).toBe(270)
+    expect(spoken.items.find((item) => /toast/i.test(item.name))?.quantity).toBe(0.5)
+    expect(spoken.items.find((item) => /toast/i.test(item.name))?.calories).toBe(40)
+    expect(spoken.items.find((item) => /^butter$/i.test(item.name))?.quantity).toBe(1)
+    expect(spoken.items.find((item) => /coffee/i.test(item.name))?.quantity).toBe(1)
+    const doubled = plate.map((item) => /egg/i.test(item.name) ? { ...item, quantity: 4, calories: 360 } : item)
+    expect(applyCorrection('make it 2 eggs', doubled).items.find((item) => /egg/i.test(item.name))?.quantity).toBe(2)
+    const rice = [food({ name: 'rice', quantity: 1, unit: 'cup', calories: 200 }), food({ name: 'beans', quantity: 1, unit: 'cup', calories: 120 })]
+    const halfRice = applyCorrection('half the rice', rice)
+    expect(halfRice.items.find((item) => /rice/i.test(item.name))?.quantity).toBe(0.5)
+    expect(halfRice.items.find((item) => /beans/i.test(item.name))?.quantity).toBe(1)
+    const whole = applyCorrection('I only ate half', plate)
+    expect(whole.items.every((item, index) => item.quantity === (plate[index]?.quantity ?? 1) / 2)).toBe(true)
+    const without = applyCorrection('no butter', plate)
+    expect(without.items.some((item) => /^butter$/i.test(item.name))).toBe(false)
+    expect(without.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(2)
+    const unclear = applyCorrection('Actually make that three eggs, and rearrange the plate.', plate)
+    expect(unclear.resolved).toBe(false)
+    expect(unclear.items.find((item) => /egg/i.test(item.name))?.quantity).toBe(2)
+    expect(unclear.items.find((item) => /toast/i.test(item.name))?.quantity).toBe(1)
+  })
+
   it('recognizes a repeated plan meal and keeps another profile’s plan separate', () => {
     expect(planOverlap(['greek yogurt', 'strawberries', 'granola'], 'Greek Yogurt Bowl with Strawberries, Granola and Peanut Butter')).toBeGreaterThan(0.4)
     const first = householdMealPlans('profile-a', 1, '2026-12-14T00:00:00.000Z')

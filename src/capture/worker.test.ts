@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { signGate } from '../../worker/src/cookie.ts'
 import worker from '../../worker/src/index.ts'
+import { providerFailure } from '../../worker/src/provider.ts'
 
 const env = { TOKEN_SECRET: 'secret', ACCESS_PASSPHRASE: 'household-pass' }
 
@@ -12,6 +13,14 @@ function cookieHeader(response: Response): string {
 }
 
 describe('capture worker', () => {
+  it('treats a retired transcription model as a configuration error and saves nothing', () => {
+    const failure = providerFailure(404, 'models/gemini-2.5-flash-lite is no longer available to new users. use models/gemini-3.5-flash-lite')
+    expect(failure.configuration).toBe(true)
+    expect(failure.message).toMatch(/Nothing was saved/)
+    expect(failure.message).not.toMatch(/gemini|no longer available/i)
+    expect(providerFailure(502, 'upstream').configuration).toBe(false)
+  })
+
   it('rejects a bad passphrase and refuses analysis without a provider key', async () => {
     const denied = await worker.fetch(new Request('https://capture.test/v1/session', {
       method: 'POST',
